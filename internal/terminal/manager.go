@@ -89,7 +89,7 @@ func (m *Manager) CloseAll() {
 	for _, t := range terminals {
 		select {
 		case <-t.Done():
-		case <-time.After(2 * time.Second):
+		case <-time.After(killGrace + time.Second):
 		}
 	}
 }

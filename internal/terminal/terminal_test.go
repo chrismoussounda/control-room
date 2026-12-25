@@ -166,6 +166,32 @@ func TestCloseKillsTheProcessAndForgetsTheTerminal(t *testing.T) {
 	}
 }
 
+func TestKillHangsUpWithoutWaitingForTheGracePeriod(t *testing.T) {
+	m := NewManager()
+	term, err := m.Start(interactiveSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, output, detach := term.Attach()
+	defer detach()
+	if err := term.Write([]byte("echo ready-marker\r")); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, output, nil, "ready-marker")
+
+	killedAt := time.Now()
+	term.Kill()
+	term.Kill()
+
+	waitDone(t, term)
+	if took := time.Since(killedAt); took >= killGrace {
+		t.Errorf("the shell took %s to end, so it was killed and not hung up", took)
+	}
+	if err := term.Resize(80, 24); !errors.Is(err, ErrExited) {
+		t.Errorf("Resize after Kill = %v, want ErrExited", err)
+	}
+}
+
 func TestStartReportsACommandThatDoesNotExist(t *testing.T) {
 	m := NewManager()
 	if _, err := m.Start(Spec{Command: "regie-no-such-command"}); err == nil {

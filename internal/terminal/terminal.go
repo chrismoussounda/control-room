@@ -19,6 +19,7 @@ const (
 	replayLineSearch = 4 << 10
 	drainQuiet       = 200 * time.Millisecond
 	drainLimit       = 2 * time.Second
+	killGrace        = 2 * time.Second
 	maxDimension     = 1000
 )
 
@@ -125,10 +126,7 @@ func (t *Terminal) waitForExit(read <-chan struct{}) {
 	err := t.cmd.Wait()
 	t.drainOutput(read)
 	// On Windows the read end reports nothing when the process exits: only closing the pseudo-terminal ends the read.
-	t.sizeMu.Lock()
-	t.closed = true
-	_ = t.pty.Close()
-	t.sizeMu.Unlock()
+	t.closePty()
 	<-read
 
 	code := 0
@@ -253,10 +251,30 @@ func (t *Terminal) Resize(cols, rows int) error {
 	return nil
 }
 
-func (t *Terminal) Kill() {
-	if t.cmd.Process != nil {
-		_ = t.cmd.Process.Kill()
+func (t *Terminal) closePty() {
+	t.sizeMu.Lock()
+	defer t.sizeMu.Unlock()
+	if t.closed {
+		return
 	}
+	t.closed = true
+	_ = t.pty.Close()
+}
+
+// Kill hangs up first: closing the pseudo-terminal tells the program and what it started to end
+// (SIGHUP, CTRL_CLOSE_EVENT), which killing the top process alone does not. The kill is for a program
+// that ignores it.
+func (t *Terminal) Kill() {
+	t.closePty()
+	go func() {
+		select {
+		case <-t.done:
+		case <-time.After(killGrace):
+			if t.cmd.Process != nil {
+				_ = t.cmd.Process.Kill()
+			}
+		}
+	}()
 }
 
 func (t *Terminal) Done() <-chan struct{} { return t.done }
