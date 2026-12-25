@@ -1,7 +1,6 @@
 package session
 
 import (
-	"errors"
 	"math"
 	"strconv"
 
@@ -17,8 +16,8 @@ func Alive(pid int, procStart string) bool {
 	}
 	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
-		// The user can always open their own process, so a refusal next to a start time means the pid was reused.
-		return procStart == "" && errors.Is(err, windows.ERROR_ACCESS_DENIED)
+		// The user can always open their own process, so a refusal means the pid now belongs to something else.
+		return false
 	}
 	defer windows.CloseHandle(handle) //nolint:errcheck
 

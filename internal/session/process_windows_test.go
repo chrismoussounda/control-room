@@ -11,9 +11,11 @@ func TestAliveIsFalseForAnotherStartTime(t *testing.T) {
 	}
 }
 
-func TestAliveIsFalseForAProtectedProcessWithAnotherStartTime(t *testing.T) {
+func TestAliveIsFalseForAProtectedProcess(t *testing.T) {
 	const systemProcess = 4
-	if Alive(systemProcess, "1") {
-		t.Error("the System process is taken for a session")
+	for _, procStart := range []string{"", "1"} {
+		if Alive(systemProcess, procStart) {
+			t.Errorf("the System process is taken for a session (procStart %q)", procStart)
+		}
 	}
 }
