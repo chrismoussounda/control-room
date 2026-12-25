@@ -1,0 +1,99 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { expect, it } from "vitest";
+import { renderApp } from "@/test/render-app";
+import { server } from "@/test/server";
+
+const minutesAgo = (minutes: number) =>
+  new Date(Date.now() - minutes * 60_000).toISOString();
+
+function session(overrides: Record<string, unknown>) {
+  return {
+    profile: "claude-profile3",
+    pid: 100,
+    id: "a",
+    name: "bank",
+    cwd: "C:\\Users\\me\\projects\\bank",
+    status: "busy",
+    startedAt: minutesAgo(300),
+    statusSince: minutesAgo(12),
+    contextTokens: 176709,
+    ...overrides,
+  };
+}
+
+function agentAnswers(sessions: unknown[]) {
+  server.use(http.get("*/api/sessions", () => HttpResponse.json({ sessions })));
+}
+
+it("lists the sessions, the ones waiting for the user first", async () => {
+  agentAnswers([
+    session({}),
+    session({
+      id: "b",
+      pid: 200,
+      name: "shop",
+      profile: "claude-profile4",
+      cwd: "/work/shop",
+      status: "waiting",
+      waitingFor: "input needed",
+      statusSince: minutesAgo(3),
+      contextTokens: 0,
+    }),
+  ]);
+
+  renderApp("/");
+
+  const table = await screen.findByRole("table");
+  const [, first, second] = within(table).getAllByRole("row");
+  expect(
+    within(first)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual([
+    "shop",
+    "claude-profile4",
+    "Waiting for you",
+    "3 min",
+    "Unknown",
+    "shop",
+  ]);
+  expect(
+    within(second)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["bank", "claude-profile3", "Working", "12 min", "177k", "bank"]);
+  expect(screen.getByText("2 open sessions")).toBeInTheDocument();
+  expect(screen.getByText("Connected")).toBeInTheDocument();
+});
+
+it("says so when no session is open", async () => {
+  agentAnswers([]);
+
+  renderApp("/");
+
+  expect(
+    await screen.findByText("No Claude session is open on this machine."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
+it("reports an unreachable agent and retries on demand", async () => {
+  server.use(
+    http.get("*/api/sessions", () => new HttpResponse(null, { status: 500 })),
+  );
+
+  renderApp("/");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Cannot reach the agent on this machine.",
+  );
+  expect(screen.getByText("Agent unreachable")).toBeInTheDocument();
+
+  agentAnswers([session({})]);
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByRole("table")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
