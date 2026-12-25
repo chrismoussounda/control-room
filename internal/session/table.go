@@ -1,8 +1,10 @@
 package session
 
 import (
+	"cmp"
 	"fmt"
 	"io"
+	"slices"
 	"text/tabwriter"
 	"time"
 )
@@ -15,6 +17,21 @@ func WriteTable(w io.Writer, sessions []Session, now time.Time) error {
 			s.Profile, s.Status, formatSince(now, s.StatusSince), formatTokens(s.ContextTokens), s.Name, s.Cwd, s.PID)
 	}
 	return tw.Flush()
+}
+
+func WaitingFirst(sessions []Session) []Session {
+	ordered := slices.Clone(sessions)
+	slices.SortStableFunc(ordered, func(a, b Session) int {
+		return cmp.Compare(waitingRank(a), waitingRank(b))
+	})
+	return ordered
+}
+
+func waitingRank(s Session) int {
+	if s.Status == StatusWaiting {
+		return 0
+	}
+	return 1
 }
 
 func formatSince(now, since time.Time) string {

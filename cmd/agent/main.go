@@ -61,7 +61,7 @@ func printSessions(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("list the sessions: %w", err)
 	}
-	return session.WriteTable(os.Stdout, sessions, time.Now())
+	return session.WriteTable(os.Stdout, session.WaitingFirst(sessions), time.Now())
 }
 
 func serve(ctx context.Context, args []string) error {

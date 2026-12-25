@@ -39,3 +39,24 @@ func TestWriteTable(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
+
+func TestWaitingFirstKeepsTheOrderOtherwise(t *testing.T) {
+	sessions := []Session{
+		{Name: "a", Status: StatusBusy},
+		{Name: "b", Status: StatusWaiting},
+		{Name: "c", Status: StatusIdle},
+		{Name: "d", Status: StatusWaiting},
+	}
+
+	var names string
+	for _, s := range WaitingFirst(sessions) {
+		names += s.Name
+	}
+
+	if names != "bdac" {
+		t.Errorf("order %q, want %q", names, "bdac")
+	}
+	if sessions[0].Name != "a" {
+		t.Error("the given list was reordered")
+	}
+}
