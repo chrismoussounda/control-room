@@ -72,8 +72,6 @@ pnpm test
 pnpm build
 ```
 
-`-race` needs cgo: on a Windows machine without a C compiler, run the tests without it and let CI cover the race detector.
-
 ## Private details
 
 No machine names, IP addresses, tailnet names, tokens or keys in the repository: they go in local config files or CI secrets.
