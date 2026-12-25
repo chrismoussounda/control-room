@@ -1,0 +1,41 @@
+export const fr = {
+  app: {
+    name: "Régie",
+    connected: "Connecté",
+    disconnected: "Agent injoignable",
+  },
+  sessions: {
+    title: "Sessions",
+    subtitle_zero: "Aucune session ouverte",
+    subtitle_one: "{{count}} session ouverte",
+    subtitle_other: "{{count}} sessions ouvertes",
+    loading: "Chargement des sessions…",
+    error: "Impossible de joindre l'agent sur cette machine.",
+    retry: "Réessayer",
+    empty: "Aucune session Claude n'est ouverte sur cette machine.",
+    columns: {
+      name: "Session",
+      profile: "Profil",
+      status: "État",
+      since: "Depuis",
+      context: "Contexte",
+      folder: "Dossier",
+    },
+    status: {
+      idle: "En pause",
+      busy: "Au travail",
+      shell: "Commande en cours",
+      waiting: "Attend ta réponse",
+    },
+    context: "{{count}}k",
+    noContext: "Inconnu",
+  },
+  since: {
+    unknown: "Inconnu",
+    now: "À l'instant",
+    minutes: "{{minutes}} min",
+    hours: "{{hours}} h {{minutes}}",
+    days_one: "{{count}} jour",
+    days_other: "{{count}} jours",
+  },
+};
