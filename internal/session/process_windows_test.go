@@ -3,7 +3,11 @@ package session
 import (
 	"os"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
+
+const systemProcess = 4
 
 func TestAliveIsFalseForAnotherStartTime(t *testing.T) {
 	if Alive(os.Getpid(), "1") {
@@ -11,11 +15,19 @@ func TestAliveIsFalseForAnotherStartTime(t *testing.T) {
 	}
 }
 
-func TestAliveIsFalseForAProtectedProcess(t *testing.T) {
-	const systemProcess = 4
-	for _, procStart := range []string{"", "1"} {
-		if Alive(systemProcess, procStart) {
-			t.Errorf("the System process is taken for a session (procStart %q)", procStart)
-		}
+func TestAliveIsFalseForAProtectedProcessWithAnotherStartTime(t *testing.T) {
+	if Alive(systemProcess, "1") {
+		t.Error("the System process is taken for a session")
+	}
+}
+
+func TestAliveIsFalseForAProcessThatCannotBeOpened(t *testing.T) {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, systemProcess)
+	if err == nil {
+		windows.CloseHandle(handle) //nolint:errcheck
+		t.Skip("this account can open the System process (elevated, as on CI runners)")
+	}
+	if Alive(systemProcess, "") {
+		t.Error("a process that cannot be opened is reported alive")
 	}
 }
