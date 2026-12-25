@@ -1,0 +1,163 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+)
+
+func everyProcessAlive(int, string) bool { return true }
+
+func writeSessionFile(t *testing.T, home, profileDir, name, content string) {
+	t.Helper()
+	dir := filepath.Join(home, profileDir, "sessions")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func linkDir(t *testing.T, target, link string) {
+	t.Helper()
+	err := os.Symlink(target, link)
+	if err == nil {
+		return
+	}
+	if runtime.GOOS != "windows" {
+		t.Fatal(err)
+	}
+	// Windows refuses symlinks without a privilege, but junctions need none.
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+		t.Fatalf("mklink /J: %v: %s", err, out)
+	}
+}
+
+func TestListReadsEveryProfile(t *testing.T) {
+	home := t.TempDir()
+	writeSessionFile(t, home, ".claude-profile3", "200.json",
+		`{"pid":200,"sessionId":"b","cwd":"/work/shop","name":"shop","status":"busy","startedAt":2000,"statusUpdatedAt":2500,"procStart":"p200"}`)
+	writeSessionFile(t, home, ".claude-profile3", "100.json",
+		`{"pid":100,"sessionId":"a","cwd":"/work/bank","name":"bank","status":"idle","startedAt":1000,"statusUpdatedAt":1500,"procStart":"p100"}`)
+	writeSessionFile(t, home, ".claude", "300.json",
+		`{"pid":300,"sessionId":"c","cwd":"/work/site","name":"site","status":"waiting","waitingFor":"input needed","startedAt":3000,"statusUpdatedAt":3500,"procStart":"p300"}`)
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "notes", "sessions"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Lister{Home: home, Alive: everyProcessAlive}.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []Session{
+		{Profile: "claude", PID: 300, ID: "c", Name: "site", Cwd: "/work/site", Status: StatusWaiting, WaitingFor: "input needed",
+			StartedAt: time.UnixMilli(3000).UTC(), StatusSince: time.UnixMilli(3500).UTC()},
+		{Profile: "claude-profile3", PID: 100, ID: "a", Name: "bank", Cwd: "/work/bank", Status: StatusIdle,
+			StartedAt: time.UnixMilli(1000).UTC(), StatusSince: time.UnixMilli(1500).UTC()},
+		{Profile: "claude-profile3", PID: 200, ID: "b", Name: "shop", Cwd: "/work/shop", Status: StatusBusy,
+			StartedAt: time.UnixMilli(2000).UTC(), StatusSince: time.UnixMilli(2500).UTC()},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d sessions, want %d: %+v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("session %d:\n got %+v\nwant %+v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestListReadsTheContextSize(t *testing.T) {
+	home := t.TempDir()
+	writeSessionFile(t, home, ".claude-profile3", "100.json", `{"pid":100,"sessionId":"a"}`)
+	writeTranscript(t, filepath.Join(home, ".claude-profile3"), "C--work-bank", "a",
+		`{"type":"assistant","message":{"usage":{"input_tokens":7,"cache_read_input_tokens":50000}}}`)
+
+	got, err := Lister{Home: home, Alive: everyProcessAlive}.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 1 || got[0].ContextTokens != 50007 {
+		t.Fatalf("got %+v, want one session with 50007 context tokens", got)
+	}
+}
+
+func TestListCountsLinkedSessionFoldersOnce(t *testing.T) {
+	home := t.TempDir()
+	writeSessionFile(t, home, ".claude", "100.json", `{"pid":100,"sessionId":"a"}`)
+	if err := os.Mkdir(filepath.Join(home, ".claude-profile2"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	linkDir(t, filepath.Join(home, ".claude", "sessions"), filepath.Join(home, ".claude-profile2", "sessions"))
+
+	got, err := Lister{Home: home, Alive: everyProcessAlive}.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 1 || got[0].Profile != "claude" {
+		t.Fatalf("got %+v, want session a once, under the claude profile", got)
+	}
+}
+
+func TestListSkipsDeadProcessesAndUnreadableFiles(t *testing.T) {
+	home := t.TempDir()
+	writeSessionFile(t, home, ".claude-profile2", "100.json",
+		`{"pid":100,"sessionId":"a","procStart":"p100"}`)
+	writeSessionFile(t, home, ".claude-profile2", "200.json",
+		`{"pid":200,"sessionId":"b","procStart":"p200"}`)
+	writeSessionFile(t, home, ".claude-profile2", "300.json", `{"pid":300,"sess`)
+	writeSessionFile(t, home, ".claude-profile2", "400.json", `{"pid":400}`)
+	writeSessionFile(t, home, ".claude-profile2", "100.abc.key", `secret`)
+
+	alive := func(pid int, procStart string) bool { return pid == 200 && procStart == "p200" }
+	got, err := Lister{Home: home, Alive: alive}.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 1 || got[0].ID != "b" {
+		t.Fatalf("got %+v, want only session b", got)
+	}
+}
+
+func TestListWithoutProfilesIsEmptyNotNil(t *testing.T) {
+	got, err := Lister{Home: t.TempDir(), Alive: everyProcessAlive}.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || len(got) != 0 {
+		t.Fatalf("got %#v, want an empty, non-nil list", got)
+	}
+}
+
+func TestListStopsWhenTheContextIsCancelled(t *testing.T) {
+	home := t.TempDir()
+	writeSessionFile(t, home, ".claude", "100.json", `{"pid":100,"sessionId":"a"}`)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := Lister{Home: home, Alive: everyProcessAlive}.List(ctx)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+}
+
+func TestListFailsWhenTheHomeFolderIsMissing(t *testing.T) {
+	_, err := Lister{Home: filepath.Join(t.TempDir(), "gone"), Alive: everyProcessAlive}.List(t.Context())
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("got %v, want a not-exist error", err)
+	}
+}

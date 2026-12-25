@@ -1,0 +1,144 @@
+package session
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+type Status string
+
+const (
+	StatusIdle    Status = "idle"
+	StatusBusy    Status = "busy"
+	StatusShell   Status = "shell"
+	StatusWaiting Status = "waiting"
+)
+
+type Session struct {
+	Profile       string    `json:"profile"`
+	PID           int       `json:"pid"`
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	Cwd           string    `json:"cwd"`
+	Status        Status    `json:"status"`
+	WaitingFor    string    `json:"waitingFor,omitempty"`
+	StartedAt     time.Time `json:"startedAt"`
+	StatusSince   time.Time `json:"statusSince"`
+	ContextTokens int       `json:"contextTokens"`
+}
+
+type Lister struct {
+	Home string
+	// Domain is this machine's pid namespace; when empty, sessions of every namespace are checked here.
+	Domain string
+	Alive  func(pid int, procStart string) bool
+}
+
+type record struct {
+	PID             int    `json:"pid"`
+	SessionID       string `json:"sessionId"`
+	Cwd             string `json:"cwd"`
+	Name            string `json:"name"`
+	Status          Status `json:"status"`
+	WaitingFor      string `json:"waitingFor"`
+	StartedAt       int64  `json:"startedAt"`
+	StatusUpdatedAt int64  `json:"statusUpdatedAt"`
+	ProcStart       string `json:"procStart"`
+	PIDDomain       string `json:"pidDomain"`
+}
+
+func (l Lister) List(ctx context.Context) ([]Session, error) {
+	profileDirs, err := l.profileDirs()
+	if err != nil {
+		return nil, err
+	}
+	sessions := []Session{}
+	for _, profileDir := range profileDirs {
+		sessionsDir := filepath.Join(profileDir, "sessions")
+		entries, err := os.ReadDir(sessionsDir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if filepath.Ext(entry.Name()) != ".json" {
+				continue
+			}
+			// Claude Code removes and rewrites these files while it runs.
+			data, err := os.ReadFile(filepath.Join(sessionsDir, entry.Name())) //nolint:gosec // name comes from the folder listing
+			if err != nil {
+				continue
+			}
+			var r record
+			if json.Unmarshal(data, &r) != nil || r.SessionID == "" {
+				continue
+			}
+			if l.Domain != "" && r.PIDDomain != "" && !sameDomain(l.Domain, r.PIDDomain) {
+				continue
+			}
+			if !l.Alive(r.PID, r.ProcStart) {
+				continue
+			}
+			sessions = append(sessions, Session{
+				Profile:       strings.TrimPrefix(filepath.Base(profileDir), "."),
+				PID:           r.PID,
+				ID:            r.SessionID,
+				Name:          r.Name,
+				Cwd:           r.Cwd,
+				Status:        r.Status,
+				WaitingFor:    r.WaitingFor,
+				StartedAt:     time.UnixMilli(r.StartedAt).UTC(),
+				StatusSince:   time.UnixMilli(r.StatusUpdatedAt).UTC(),
+				ContextTokens: ContextTokens(profileDir, r.SessionID),
+			})
+		}
+	}
+	sort.SliceStable(sessions, func(i, j int) bool {
+		if sessions[i].Profile != sessions[j].Profile {
+			return sessions[i].Profile < sessions[j].Profile
+		}
+		return sessions[i].StartedAt.Before(sessions[j].StartedAt)
+	})
+	return sessions, nil
+}
+
+func (l Lister) profileDirs() ([]string, error) {
+	entries, err := os.ReadDir(l.Home)
+	if err != nil {
+		return nil, fmt.Errorf("read the home folder: %w", err)
+	}
+	var dirs []string
+	var seen []os.FileInfo
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), ".claude") {
+			continue
+		}
+		dir := filepath.Join(l.Home, entry.Name())
+		info, err := os.Stat(filepath.Join(dir, "sessions"))
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		// Profiles can link their folders to another profile's.
+		linked := false
+		for _, other := range seen {
+			if os.SameFile(info, other) {
+				linked = true
+				break
+			}
+		}
+		if linked {
+			continue
+		}
+		seen = append(seen, info)
+		dirs = append(dirs, dir)
+	}
+	return dirs, nil
+}
