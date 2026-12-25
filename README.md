@@ -15,12 +15,16 @@ go run ./cmd/agent sessions
 go run ./cmd/agent serve
 ```
 
-Then, in `web/`, open the session list on http://localhost:5173:
+Then, in `web/`, open the app on http://localhost:5173:
 
 ```sh
 pnpm install
 pnpm dev
 ```
+
+The page lists the open sessions, kept up to date by the agent, and opens terminals on this machine: a shell, or a new Claude session under the profile you pick. A terminal keeps running when the page is closed; open it again from the list.
+
+The agent has no login yet: it listens on the loopback interface only and refuses requests that come from other sites.
 
 ## Contributing
 
