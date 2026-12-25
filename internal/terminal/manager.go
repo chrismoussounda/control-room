@@ -1,0 +1,95 @@
+package terminal
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+)
+
+const maxTerminals = 32
+
+var (
+	ErrNotFound = errors.New("no such terminal")
+	ErrTooMany  = errors.New("too many terminals are open")
+)
+
+type Manager struct {
+	mu        sync.Mutex
+	terminals map[string]*Terminal
+}
+
+func NewManager() *Manager {
+	return &Manager{terminals: map[string]*Terminal{}}
+}
+
+func (m *Manager) Start(spec Spec) (*Terminal, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.terminals) >= maxTerminals {
+		return nil, ErrTooMany
+	}
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return nil, fmt.Errorf("make a terminal id: %w", err)
+	}
+	id := hex.EncodeToString(raw)
+	t, err := start(id, spec, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	m.terminals[id] = t
+	return t, nil
+}
+
+func (m *Manager) Get(id string) (*Terminal, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, found := m.terminals[id]
+	if !found {
+		return nil, ErrNotFound
+	}
+	return t, nil
+}
+
+func (m *Manager) List() []Info {
+	m.mu.Lock()
+	infos := make([]Info, 0, len(m.terminals))
+	for _, t := range m.terminals {
+		infos = append(infos, t.Info())
+	}
+	m.mu.Unlock()
+	sort.Slice(infos, func(i, j int) bool { return infos[i].StartedAt.Before(infos[j].StartedAt) })
+	return infos
+}
+
+func (m *Manager) Close(id string) error {
+	m.mu.Lock()
+	t, found := m.terminals[id]
+	delete(m.terminals, id)
+	m.mu.Unlock()
+	if !found {
+		return ErrNotFound
+	}
+	t.Kill()
+	return nil
+}
+
+func (m *Manager) CloseAll() {
+	m.mu.Lock()
+	terminals := m.terminals
+	m.terminals = map[string]*Terminal{}
+	m.mu.Unlock()
+	for _, t := range terminals {
+		t.Kill()
+	}
+	for _, t := range terminals {
+		select {
+		case <-t.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
