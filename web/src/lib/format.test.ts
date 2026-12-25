@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { folderName, since, thousands } from "./format";
+
+const now = new Date("2026-12-25T12:00:00Z");
+const ago = (ms: number) => new Date(now.getTime() - ms);
+
+describe("since", () => {
+  it.each([
+    [30_000, { unit: "now" }],
+    [12 * 60_000, { unit: "minutes", minutes: 12 }],
+    [59 * 60_000 + 59_000, { unit: "minutes", minutes: 59 }],
+    [3 * 3_600_000 + 5 * 60_000, { unit: "hours", hours: 3, minutes: 5 }],
+    [50 * 3_600_000, { unit: "days", days: 2 }],
+    [-5_000, { unit: "now" }],
+  ])("%d ms ago", (elapsed, expected) => {
+    expect(since(now, ago(elapsed))).toEqual(expected);
+  });
+
+  it("is unknown for a missing date", () => {
+    expect(since(now, new Date(0))).toEqual({ unit: "unknown" });
+  });
+});
+
+describe("thousands", () => {
+  it.each([
+    [176_709, 177],
+    [9_400, 9],
+    [400, 0],
+    [0, null],
+  ])("%d tokens", (tokens, expected) => {
+    expect(thousands(tokens)).toBe(expected);
+  });
+});
+
+describe("folderName", () => {
+  it.each([
+    ["C:\\Users\\me\\projects\\shop", "shop"],
+    ["/home/me/projects/shop/", "shop"],
+    ["shop", "shop"],
+    ["", ""],
+  ])("%s", (path, expected) => {
+    expect(folderName(path)).toBe(expected);
+  });
+});
