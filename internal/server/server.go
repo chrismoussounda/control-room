@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/coder/websocket"
+
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
@@ -19,6 +21,7 @@ type SessionLister interface {
 
 type Deps struct {
 	Sessions  SessionLister
+	Feed      *session.Feed
 	Profiles  func() ([]string, error)
 	Launcher  TerminalLauncher
 	Terminals *terminal.Manager
@@ -34,6 +37,14 @@ func New(deps Deps) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string][]session.Session{"sessions": list})
+	})
+	mux.HandleFunc("GET /api/sessions/stream", func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.CloseNow() //nolint:errcheck
+		streamSessions(conn.CloseRead(r.Context()), conn, deps.Feed)
 	})
 	terminalRoutes(mux, deps)
 	// Without this, any web page open in the browser could start a terminal with a plain form post.
@@ -93,6 +104,33 @@ func loopbackListenAddr(ctx context.Context, addr string) (string, error) {
 		}
 	}
 	return net.JoinHostPort(listenIP.String(), port), nil
+}
+
+// Every frame is the whole list, in the shape of the sessions endpoint.
+func streamSessions(ctx context.Context, conn *websocket.Conn, feed *session.Feed) {
+	current, known, updates, cancel := feed.Subscribe()
+	defer cancel()
+	if known && writeSessions(ctx, conn, current) != nil {
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case list := <-updates:
+			if writeSessions(ctx, conn, list) != nil {
+				return
+			}
+		}
+	}
+}
+
+func writeSessions(ctx context.Context, conn *websocket.Conn, list []session.Session) error {
+	frame, err := json.Marshal(map[string][]session.Session{"sessions": list})
+	if err != nil {
+		return err
+	}
+	return writeFrame(ctx, conn, websocket.MessageText, frame)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
@@ -38,6 +39,7 @@ func startTerminalServer(t *testing.T) *httptest.Server {
 	terminals := terminal.NewManager()
 	srv := httptest.NewServer(New(Deps{
 		Sessions:  fakeLister{},
+		Feed:      session.NewFeed(),
 		Profiles:  func() ([]string, error) { return []string{"claude", "claude-profile2"}, nil },
 		Launcher:  fakeLauncher{},
 		Terminals: terminals,
@@ -81,6 +83,46 @@ func createTerminal(t *testing.T, srv *httptest.Server) terminal.Info {
 		t.Fatalf("create: body %s (%v)", body, err)
 	}
 	return info
+}
+
+func TestSessionsStreamSendsTheListAndEveryChange(t *testing.T) {
+	feed := session.NewFeed()
+	feed.Publish([]session.Session{{ID: "a", Status: session.StatusBusy}})
+	srv := httptest.NewServer(New(Deps{Sessions: fakeLister{}, Feed: feed, Terminals: terminal.NewManager()}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), streamTimeout)
+	defer cancel()
+
+	conn, res, err := websocket.Dial(ctx, srv.URL+"/api/sessions/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Body != nil {
+		defer res.Body.Close() //nolint:errcheck
+	}
+	defer conn.CloseNow() //nolint:errcheck
+
+	if first, err := readStreamUntil(ctx, conn, websocket.MessageText, `"id":"a"`); err != nil {
+		t.Fatalf("no first list: %v; got %q", err, first)
+	}
+	feed.Publish([]session.Session{{ID: "b", Status: session.StatusWaiting}})
+	if second, err := readStreamUntil(ctx, conn, websocket.MessageText, `"status":"waiting"`); err != nil {
+		t.Fatalf("no update: %v; got %q", err, second)
+	}
+}
+
+func TestSessionsStreamRefusesAnotherSite(t *testing.T) {
+	srv := startTerminalServer(t)
+
+	_, res, err := websocket.Dial(t.Context(), srv.URL+"/api/sessions/stream",
+		&websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
+	if res != nil && res.Body != nil {
+		defer res.Body.Close() //nolint:errcheck
+	}
+
+	if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
+		t.Errorf("dial from another origin: err %v, response %v, want 403", err, res)
+	}
 }
 
 func TestProfilesEndpoint(t *testing.T) {

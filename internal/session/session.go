@@ -110,6 +110,17 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 	return sessions, nil
 }
 
+func (l Lister) SessionDirs() ([]string, error) {
+	dirs, err := l.profileDirs()
+	if err != nil {
+		return nil, err
+	}
+	for i, dir := range dirs {
+		dirs[i] = filepath.Join(dir, "sessions")
+	}
+	return dirs, nil
+}
+
 func profileName(profileDir string) string {
 	return strings.TrimPrefix(filepath.Base(profileDir), ".")
 }

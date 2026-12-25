@@ -22,7 +22,7 @@ type fakeLister struct {
 func (f fakeLister) List(context.Context) ([]session.Session, error) { return f.sessions, f.err }
 
 func newServer(sessions SessionLister) http.Handler {
-	return New(Deps{Sessions: sessions, Terminals: terminal.NewManager()})
+	return New(Deps{Sessions: sessions, Feed: session.NewFeed(), Terminals: terminal.NewManager()})
 }
 
 func get(handler http.Handler, method, host string) *httptest.ResponseRecorder {

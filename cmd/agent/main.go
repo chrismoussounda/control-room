@@ -18,6 +18,8 @@ import (
 
 var version = "dev"
 
+const sessionRefresh = 5 * time.Second
+
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
@@ -84,8 +86,11 @@ func serve(ctx context.Context, args []string) error {
 	}
 	terminals := terminal.NewManager()
 	defer terminals.CloseAll()
+	feed := session.NewFeed()
+	go feed.Run(ctx, lister, sessionRefresh)
 	handler := server.New(server.Deps{
 		Sessions:  lister,
+		Feed:      feed,
 		Profiles:  lister.Profiles,
 		Launcher:  terminal.Launcher{Home: home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()},
 		Terminals: terminals,
