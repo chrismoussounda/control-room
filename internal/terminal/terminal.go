@@ -265,6 +265,9 @@ func (t *Terminal) closePty() {
 // (SIGHUP, CTRL_CLOSE_EVENT), which killing the top process alone does not. The kill is for a program
 // that ignores it.
 func (t *Terminal) Kill() {
+	if t.cmd.Process != nil {
+		hangUp(t.cmd.Process)
+	}
 	t.closePty()
 	go func() {
 		select {
