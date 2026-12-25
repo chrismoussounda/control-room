@@ -4,6 +4,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "react";
 import { terminalsApi } from "@/lib/api";
 import {
+  endsReplay,
   exitCodeOf,
   inputFrames,
   reconnectDelay,
@@ -37,15 +38,19 @@ export function useTerminalStream(id: string) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let finished = false;
+    // xterm.js answers the terminal queries found in a replay; sent on, the answers would be typed into the program.
+    let replaying = false;
 
     const send = (frame: string | Uint8Array<ArrayBuffer>) => {
       if (socket?.readyState === WebSocket.OPEN) socket.send(frame);
     };
 
     const connect = () => {
-      socket = terminalsApi.openStream(id);
+      const opened = terminalsApi.openStream(id);
+      socket = opened;
       socket.onopen = () => {
         attempt = 0;
+        replaying = true;
         // The agent replays its recent output on every connection.
         terminal.reset();
         setState("open");
@@ -56,6 +61,12 @@ export function useTerminalStream(id: string) {
       socket.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
         if (typeof event.data !== "string") {
           terminal.write(new Uint8Array(event.data));
+          return;
+        }
+        if (endsReplay(event.data)) {
+          terminal.write("", () => {
+            if (socket === opened) replaying = false;
+          });
           return;
         }
         const code = exitCodeOf(event.data);
@@ -73,6 +84,7 @@ export function useTerminalStream(id: string) {
     };
 
     const typed = terminal.onData((data) => {
+      if (replaying) return;
       for (const frame of inputFrames(encoder.encode(data))) send(frame);
     });
     const resized = terminal.onResize(({ cols, rows }) =>

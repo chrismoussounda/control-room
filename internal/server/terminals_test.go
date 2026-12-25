@@ -237,6 +237,9 @@ func TestStreamCarriesInputOutputResizeAndExit(t *testing.T) {
 	}
 	defer conn.CloseNow() //nolint:errcheck
 
+	if _, err := readStreamUntil(ctx, conn, websocket.MessageText, `{"type":"ready"}`); err != nil {
+		t.Fatalf("the end of the replay is not announced: %v", err)
+	}
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"resize","cols":0,"rows":0}`)); err != nil {
 		t.Fatal(err)
 	}

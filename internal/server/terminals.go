@@ -100,7 +100,7 @@ func terminalRoutes(mux *http.ServeMux, deps Deps) {
 	})
 }
 
-// Terminal bytes travel in binary frames, control messages (resize, exit) in JSON text frames.
+// Terminal bytes travel in binary frames, control messages (resize, ready, exit) in JSON text frames.
 func streamTerminal(ctx context.Context, conn *websocket.Conn, term *terminal.Terminal) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -113,6 +113,11 @@ func streamTerminal(ctx context.Context, conn *websocket.Conn, term *terminal.Te
 	}()
 
 	if len(replay) > 0 && writeFrame(ctx, conn, websocket.MessageBinary, replay) != nil {
+		return
+	}
+	// The replay holds the questions programs once asked the terminal; the page must not answer them
+	// again as keyboard input, so it is told where the replay ends.
+	if writeFrame(ctx, conn, websocket.MessageText, []byte(`{"type":"ready"}`)) != nil {
 		return
 	}
 	for {

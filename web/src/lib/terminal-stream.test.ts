@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  endsReplay,
   exitCodeOf,
   inputFrames,
   reconnectDelay,
@@ -24,6 +25,14 @@ describe("reconnectDelay", () => {
     expect([0, 1, 2, 5, 12].map(reconnectDelay)).toEqual([
       1_000, 2_000, 4_000, 30_000, 30_000,
     ]);
+  });
+});
+
+describe("endsReplay", () => {
+  it("recognises only the frame that ends the replay", () => {
+    expect(endsReplay('{"type":"ready"}')).toBe(true);
+    expect(endsReplay('{"type":"exit","code":0}')).toBe(false);
+    expect(endsReplay("not json")).toBe(false);
   });
 });
 

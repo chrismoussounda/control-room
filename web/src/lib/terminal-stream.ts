@@ -1,4 +1,4 @@
-import { exitMessageSchema } from "./terminal-schema";
+import { exitMessageSchema, readyMessageSchema } from "./terminal-schema";
 
 const firstDelay = 1_000;
 const longestDelay = 30_000;
@@ -22,6 +22,14 @@ export function exitCodeOf(frame: string): number | undefined {
     return message.success ? message.data.code : undefined;
   } catch {
     return undefined;
+  }
+}
+
+export function endsReplay(frame: string): boolean {
+  try {
+    return readyMessageSchema.safeParse(JSON.parse(frame)).success;
+  } catch {
+    return false;
   }
 }
 

@@ -21,6 +21,8 @@ export const exitMessageSchema = z.object({
   code: z.number(),
 });
 
+export const readyMessageSchema = z.object({ type: z.literal("ready") });
+
 export type Terminal = z.infer<typeof terminalSchema>;
 
 export type TerminalRequest =
