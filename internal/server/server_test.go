@@ -102,6 +102,20 @@ func TestRequestsAreServedOnlyForLoopbackHosts(t *testing.T) {
 	}
 }
 
+func TestLoopbackListenAddrPrefersIPv4ForAName(t *testing.T) {
+	listenAddr, err := loopbackListenAddr(t.Context(), "localhost:7421")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ips, err := net.DefaultResolver.LookupIP(t.Context(), "ip4", "localhost")
+	if err != nil || len(ips) == 0 {
+		t.Skip("localhost has no IPv4 address on this machine")
+	}
+	if host, _, _ := net.SplitHostPort(listenAddr); net.ParseIP(host).To4() == nil {
+		t.Errorf("loopbackListenAddr(localhost) = %q, want an IPv4 address", listenAddr)
+	}
+}
+
 func TestLoopbackListenAddr(t *testing.T) {
 	tests := []struct {
 		addr    string

@@ -70,12 +70,17 @@ func loopbackListenAddr(ctx context.Context, addr string) (string, error) {
 	if len(ips) == 0 {
 		return "", fmt.Errorf("address %q resolves to nothing", addr)
 	}
+	listenIP := ips[0].IP
 	for _, ip := range ips {
 		if !ip.IP.IsLoopback() {
 			return "", fmt.Errorf("address %q resolves outside the loopback interface", addr)
 		}
+		// Clients that are given 127.0.0.1 cannot reach a server that listens on ::1 only.
+		if listenIP.To4() == nil && ip.IP.To4() != nil {
+			listenIP = ip.IP
+		}
 	}
-	return net.JoinHostPort(ips[0].IP.String(), port), nil
+	return net.JoinHostPort(listenIP.String(), port), nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
