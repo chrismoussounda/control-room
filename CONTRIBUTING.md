@@ -62,7 +62,15 @@ golangci-lint run
 go test -race -count=1 ./...
 ```
 
-`-race` needs cgo: on a Windows machine without a C compiler, run the tests without it and let CI cover the race detector.
+In `web/`:
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test
+pnpm build
+```
 
 ## Private details
 

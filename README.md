@@ -11,8 +11,15 @@ A control room for Claude Code sessions: see and drive every session of every pr
 ## Run it
 
 ```sh
-go run ./cmd/agent -version
-go run ./cmd/hub -version
+go run ./cmd/agent sessions
+go run ./cmd/agent serve
+```
+
+Then, in `web/`, open the session list on http://localhost:5173:
+
+```sh
+pnpm install
+pnpm dev
 ```
 
 ## Contributing

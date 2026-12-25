@@ -1,0 +1,90 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+
+	"github.com/chrismoussounda/control-room/internal/session"
+)
+
+type SessionLister interface {
+	List(ctx context.Context) ([]session.Session, error)
+}
+
+func New(sessions SessionLister) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
+		list, err := sessions.List(r.Context())
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list the sessions"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string][]session.Session{"sessions": list})
+	})
+	return loopbackHostOnly(mux)
+}
+
+// A page on another site can reach a loopback server through DNS rebinding; its requests carry that site's Host.
+func loopbackHostOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(r.Host); err == nil {
+			host = h
+		}
+		if !isLoopbackHost(strings.Trim(host, "[]")) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "host not allowed"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isLoopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// The API has no authentication yet, so it listens only where other machines cannot reach it.
+func loopbackListenAddr(ctx context.Context, addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("read the address %q: %w", addr, err)
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if !ip.IsLoopback() {
+			return "", fmt.Errorf("address %q is not a loopback address", addr)
+		}
+		return addr, nil
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return "", fmt.Errorf("resolve %q: %w", host, err)
+	}
+	if len(ips) == 0 {
+		return "", fmt.Errorf("address %q resolves to nothing", addr)
+	}
+	listenIP := ips[0].IP
+	for _, ip := range ips {
+		if !ip.IP.IsLoopback() {
+			return "", fmt.Errorf("address %q resolves outside the loopback interface", addr)
+		}
+		// Clients that are given 127.0.0.1 cannot reach a server that listens on ::1 only.
+		if listenIP.To4() == nil && ip.IP.To4() != nil {
+			listenIP = ip.IP
+		}
+	}
+	return net.JoinHostPort(listenIP.String(), port), nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
