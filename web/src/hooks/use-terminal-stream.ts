@@ -1,0 +1,98 @@
+import { FitAddon } from "@xterm/addon-fit";
+import { Terminal } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
+import { useEffect, useRef, useState } from "react";
+import { terminalsApi } from "@/lib/api";
+import {
+  exitCodeOf,
+  inputFrames,
+  reconnectDelay,
+  resizeFrame,
+} from "@/lib/terminal-stream";
+
+export type StreamState = "connecting" | "open" | "reconnecting" | "exited";
+
+export function useTerminalStream(id: string) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<StreamState>("connecting");
+  const [exitCode, setExitCode] = useState<number>();
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const terminal = new Terminal({
+      cursorBlink: true,
+      fontFamily: "ui-monospace, 'Cascadia Mono', Consolas, monospace",
+      fontSize: 14,
+      scrollback: 5_000,
+    });
+    const fit = new FitAddon();
+    terminal.loadAddon(fit);
+    terminal.open(container);
+    fit.fit();
+
+    const encoder = new TextEncoder();
+    let socket: WebSocket | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+    let finished = false;
+
+    const send = (frame: string | Uint8Array<ArrayBuffer>) => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send(frame);
+    };
+
+    const connect = () => {
+      socket = terminalsApi.openStream(id);
+      socket.onopen = () => {
+        attempt = 0;
+        // The agent replays its recent output on every connection.
+        terminal.reset();
+        setState("open");
+        // A replay can have lost the start of what a full-screen program drew: a real change of size makes it draw again.
+        send(resizeFrame(terminal.cols, Math.max(terminal.rows - 1, 1)));
+        send(resizeFrame(terminal.cols, terminal.rows));
+      };
+      socket.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
+        if (typeof event.data !== "string") {
+          terminal.write(new Uint8Array(event.data));
+          return;
+        }
+        const code = exitCodeOf(event.data);
+        if (code === undefined) return;
+        finished = true;
+        setExitCode(code);
+        setState("exited");
+      };
+      socket.onclose = () => {
+        if (finished) return;
+        setState("reconnecting");
+        retry = setTimeout(connect, reconnectDelay(attempt));
+        attempt += 1;
+      };
+    };
+
+    const typed = terminal.onData((data) => {
+      for (const frame of inputFrames(encoder.encode(data))) send(frame);
+    });
+    const resized = terminal.onResize(({ cols, rows }) =>
+      send(resizeFrame(cols, rows)),
+    );
+    const observer = new ResizeObserver(() => fit.fit());
+    observer.observe(container);
+    connect();
+    terminal.focus();
+
+    return () => {
+      finished = true;
+      clearTimeout(retry);
+      observer.disconnect();
+      typed.dispose();
+      resized.dispose();
+      socket?.close();
+      terminal.dispose();
+    };
+  }, [id]);
+
+  return { containerRef, state, exitCode };
+}
