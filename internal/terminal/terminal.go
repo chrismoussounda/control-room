@@ -57,6 +57,7 @@ type Terminal struct {
 
 	mu          sync.Mutex
 	replay      []byte
+	dropped     modeTracker
 	subscribers map[chan []byte]struct{}
 	cutOff      map[chan []byte]struct{}
 	exited      bool
@@ -173,6 +174,7 @@ func (t *Terminal) publish(chunk []byte) {
 		if end := bytes.IndexByte(head, '\n'); end >= 0 {
 			extra += end + 1
 		}
+		t.dropped.feed(t.replay[:extra])
 		t.replay = append([]byte(nil), t.replay[extra:]...)
 	}
 	for ch := range t.subscribers {
@@ -205,7 +207,7 @@ func (t *Terminal) FellBehind(output <-chan []byte) bool {
 func (t *Terminal) Attach() (replay []byte, output <-chan []byte, detach func()) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	replay = append([]byte(nil), t.replay...)
+	replay = append(t.dropped.sequences(), t.replay...)
 	ch := make(chan []byte, subscriberSlack)
 	if t.exited {
 		close(ch)
