@@ -1,0 +1,8 @@
+/bin/
+*.exe
+*.db
+*.db-*
+coverage.out
+.env
+node_modules/
+web/dist/
