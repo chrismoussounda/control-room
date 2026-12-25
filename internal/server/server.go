@@ -4,28 +4,40 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
 
 	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
 type SessionLister interface {
 	List(ctx context.Context) ([]session.Session, error)
 }
 
-func New(sessions SessionLister) http.Handler {
+type Deps struct {
+	Sessions  SessionLister
+	Profiles  func() ([]string, error)
+	Launcher  TerminalLauncher
+	Terminals *terminal.Manager
+}
+
+func New(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
-		list, err := sessions.List(r.Context())
+		list, err := deps.Sessions.List(r.Context())
 		if err != nil {
+			slog.ErrorContext(r.Context(), "list the sessions", "error", err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list the sessions"})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string][]session.Session{"sessions": list})
 	})
-	return loopbackHostOnly(mux)
+	terminalRoutes(mux, deps)
+	// Without this, any web page open in the browser could start a terminal with a plain form post.
+	return loopbackHostOnly(http.NewCrossOriginProtection().Handler(mux))
 }
 
 // A page on another site can reach a loopback server through DNS rebinding; its requests carry that site's Host.

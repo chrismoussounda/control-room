@@ -13,6 +13,7 @@ import (
 
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
 var version = "dev"
@@ -77,7 +78,19 @@ func serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, *addr, server.New(lister), func(listening net.Addr) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("find the home folder: %w", err)
+	}
+	terminals := terminal.NewManager()
+	defer terminals.CloseAll()
+	handler := server.New(server.Deps{
+		Sessions:  lister,
+		Profiles:  lister.Profiles,
+		Launcher:  terminal.Launcher{Home: home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()},
+		Terminals: terminals,
+	})
+	return server.Run(ctx, *addr, handler, func(listening net.Addr) {
 		fmt.Printf("listening on http://%s\n", listening)
 	})
 }

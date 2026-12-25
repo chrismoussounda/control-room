@@ -88,7 +88,7 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 				continue
 			}
 			sessions = append(sessions, Session{
-				Profile:       strings.TrimPrefix(filepath.Base(profileDir), "."),
+				Profile:       profileName(profileDir),
 				PID:           r.PID,
 				ID:            r.SessionID,
 				Name:          r.Name,
@@ -108,6 +108,33 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 		return sessions[i].StartedAt.Before(sessions[j].StartedAt)
 	})
 	return sessions, nil
+}
+
+func profileName(profileDir string) string {
+	return strings.TrimPrefix(filepath.Base(profileDir), ".")
+}
+
+// Profiles lists what a session can be started under, which is more than profileDirs: a profile with no
+// session yet, or with a sessions folder linked to another profile's, is still one.
+func (l Lister) Profiles() ([]string, error) {
+	entries, err := os.ReadDir(l.Home)
+	if err != nil {
+		return nil, fmt.Errorf("read the home folder: %w", err)
+	}
+	names := []string{}
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), ".claude") {
+			continue
+		}
+		dir := filepath.Join(l.Home, entry.Name())
+		for _, marker := range []string{"sessions", ".credentials.json", ".claude.json"} {
+			if _, err := os.Stat(filepath.Join(dir, marker)); err == nil {
+				names = append(names, profileName(dir))
+				break
+			}
+		}
+	}
+	return names, nil
 }
 
 func (l Lister) profileDirs() ([]string, error) {

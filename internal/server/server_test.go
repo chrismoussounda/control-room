@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
 type fakeLister struct {
@@ -19,6 +20,10 @@ type fakeLister struct {
 }
 
 func (f fakeLister) List(context.Context) ([]session.Session, error) { return f.sessions, f.err }
+
+func newServer(sessions SessionLister) http.Handler {
+	return New(Deps{Sessions: sessions, Terminals: terminal.NewManager()})
+}
 
 func get(handler http.Handler, method, host string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "/api/sessions", nil)
@@ -35,7 +40,7 @@ func TestSessionsEndpoint(t *testing.T) {
 		StartedAt: time.UnixMilli(2000).UTC(), StatusSince: time.UnixMilli(2500).UTC(), ContextTokens: 176709,
 	}}}
 
-	rec := get(New(lister), http.MethodGet, "127.0.0.1:7421")
+	rec := get(newServer(lister), http.MethodGet, "127.0.0.1:7421")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", rec.Code)
@@ -52,7 +57,7 @@ func TestSessionsEndpoint(t *testing.T) {
 }
 
 func TestSessionsEndpointWithoutSessions(t *testing.T) {
-	rec := get(New(fakeLister{sessions: []session.Session{}}), http.MethodGet, "localhost:7421")
+	rec := get(newServer(fakeLister{sessions: []session.Session{}}), http.MethodGet, "localhost:7421")
 
 	if got := strings.TrimSpace(rec.Body.String()); got != `{"sessions":[]}` {
 		t.Errorf("body %s, want an empty list", got)
@@ -60,7 +65,7 @@ func TestSessionsEndpointWithoutSessions(t *testing.T) {
 }
 
 func TestSessionsEndpointReportsAFailure(t *testing.T) {
-	rec := get(New(fakeLister{err: errors.New("disk gone")}), http.MethodGet, "127.0.0.1:7421")
+	rec := get(newServer(fakeLister{err: errors.New("disk gone")}), http.MethodGet, "127.0.0.1:7421")
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status %d, want 500", rec.Code)
@@ -71,7 +76,7 @@ func TestSessionsEndpointReportsAFailure(t *testing.T) {
 }
 
 func TestSessionsEndpointRejectsOtherMethods(t *testing.T) {
-	rec := get(New(fakeLister{}), http.MethodPost, "127.0.0.1:7421")
+	rec := get(newServer(fakeLister{}), http.MethodPost, "127.0.0.1:7421")
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status %d, want 405", rec.Code)
@@ -94,7 +99,7 @@ func TestRequestsAreServedOnlyForLoopbackHosts(t *testing.T) {
 		{"192.168.1.10:7421", http.StatusForbidden},
 		{"", http.StatusForbidden},
 	}
-	handler := New(fakeLister{sessions: []session.Session{}})
+	handler := newServer(fakeLister{sessions: []session.Session{}})
 	for _, tt := range tests {
 		if rec := get(handler, http.MethodGet, tt.host); rec.Code != tt.want {
 			t.Errorf("host %q: status %d, want %d", tt.host, rec.Code, tt.want)

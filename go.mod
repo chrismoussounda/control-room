@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/aymanbagabas/go-pty v0.2.3
+	github.com/coder/websocket v1.8.17
 	golang.org/x/sys v0.51.0
 )
 
