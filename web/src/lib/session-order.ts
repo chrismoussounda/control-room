@@ -8,6 +8,12 @@ export function groupOf(status: string): SessionGroup {
   return status === "busy" || status === "shell" ? "active" : "idle";
 }
 
+export function waitingCount(sessions: Session[] | undefined): number {
+  return (sessions ?? []).filter(
+    (session) => groupOf(session.status) === "waiting",
+  ).length;
+}
+
 export function groupSessions(
   sessions: Session[],
 ): { group: SessionGroup; sessions: Session[] }[] {

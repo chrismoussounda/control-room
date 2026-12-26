@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Session } from "./session-schema";
-import { groupSessions } from "./session-order";
+import { groupSessions, waitingCount } from "./session-order";
 
 function session(id: string, status: string, since: string): Session {
   return {
@@ -45,4 +45,15 @@ it("leaves out a group that has no session", () => {
   ]);
 
   expect(groups.map((entry) => entry.group)).toEqual(["idle"]);
+});
+
+it("counts the sessions that wait for the user", () => {
+  expect(
+    waitingCount([
+      session("a", "waiting", "2026-12-25T08:00:00Z"),
+      session("b", "busy", "2026-12-25T08:00:00Z"),
+      session("c", "waiting", "2026-12-25T08:00:00Z"),
+    ]),
+  ).toBe(2);
+  expect(waitingCount(undefined)).toBe(0);
 });

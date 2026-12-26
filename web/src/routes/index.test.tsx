@@ -88,6 +88,7 @@ it("says so when no session is open", async () => {
   expect(
     await screen.findByText("No Claude session is open on this machine."),
   ).toBeInTheDocument();
+  expect(document.title).toBe("Régie");
   expect(
     screen.queryByRole("region", { name: "Idle" }),
   ).not.toBeInTheDocument();
@@ -104,6 +105,7 @@ it("reports an unreachable agent and retries on demand", async () => {
     "Cannot reach the agent on this machine.",
   );
   expect(screen.getByText("Agent unreachable")).toBeInTheDocument();
+  expect(document.title).toBe("Régie");
 
   agentAnswers([session({})]);
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -130,5 +132,6 @@ it("shows the list the agent pushes, without waiting for the next poll", async (
 
   const yours = await screen.findByRole("region", { name: "Your turn" });
   expect(within(yours).getByText("pushed")).toBeInTheDocument();
+  expect(document.title).toBe("(1) Régie");
   expect(within(yours).getByText("Waiting for you")).toBeInTheDocument();
 });
