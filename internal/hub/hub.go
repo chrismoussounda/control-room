@@ -30,6 +30,8 @@ type Config struct {
 	URL *url.URL
 	// Web serves the app's pages; nil leaves the hub with its API only.
 	Web http.Handler
+	// Notifier tells the owner's devices about a session that waits; nil sends nothing.
+	Notifier Notifier
 }
 
 type Hub struct {
@@ -41,6 +43,7 @@ type Hub struct {
 	url   *url.URL
 	web   http.Handler
 
+	notifier   Notifier
 	pingEvery  time.Duration
 	inputLimit int
 
@@ -69,6 +72,7 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		now:        cfg.Now,
 		url:        cfg.URL,
 		web:        cfg.Web,
+		notifier:   cfg.Notifier,
 		pingEvery:  pagePingEvery,
 		inputLimit: channelInputLimit,
 		machines:   make(map[string]store.Machine, len(known)),

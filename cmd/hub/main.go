@@ -16,6 +16,7 @@ import (
 
 	"github.com/chrismoussounda/control-room/internal/auth"
 	"github.com/chrismoussounda/control-room/internal/hub"
+	"github.com/chrismoussounda/control-room/internal/push"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/store"
 	"github.com/chrismoussounda/control-room/internal/webui"
@@ -108,7 +109,11 @@ func serve(ctx context.Context, args []string) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	h, err := hub.New(ctx, hub.Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: publicURL, Web: web})
+	notifier, err := push.New(ctx, db, http.DefaultClient, time.Now)
+	if err != nil {
+		return err
+	}
+	h, err := hub.New(ctx, hub.Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: publicURL, Web: web, Notifier: notifier})
 	if err != nil {
 		return err
 	}
