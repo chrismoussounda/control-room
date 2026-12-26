@@ -22,6 +22,7 @@ type SessionLister interface {
 type Deps struct {
 	Sessions  SessionLister
 	Messages  MessageReader
+	Takeover  SessionTaker
 	Feed      *session.Feed
 	Profiles  func() ([]string, error)
 	Launcher  TerminalLauncher
@@ -56,6 +57,7 @@ func API(deps Deps) http.Handler {
 		streamSessions(conn.CloseRead(r.Context()), conn, deps.Feed)
 	})
 	messageRoutes(mux, deps)
+	takeoverRoutes(mux, deps)
 	terminalRoutes(mux, deps)
 	return mux
 }
