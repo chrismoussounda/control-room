@@ -8,6 +8,24 @@ export const fr = {
       en: "Passer en anglais",
     },
   },
+  login: {
+    title: "Connexion",
+    signIn: "Se connecter avec une passkey",
+    code: "Code à usage unique",
+    create: "Créer la passkey",
+    codeHint:
+      "Le code est affiché par le hub dans sa console, ou donné par un appareil déjà connecté.",
+    addDevice: "Ajouter cet appareil avec un code",
+    haveOne: "J'ai déjà une passkey sur cet appareil",
+    signOut: "Se déconnecter",
+    unsupported: "Ce navigateur ne sait pas utiliser les passkeys.",
+    failure: {
+      code: "Ce code est faux ou a expiré.",
+      tries: "Trop d'essais. Réessayez dans un moment.",
+      hub: "Le hub n'a pas répondu.",
+      passkey: "La passkey n'a pas été acceptée.",
+    },
+  },
   theme: {
     change: "Changer de thème",
     system: "Auto",

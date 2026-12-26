@@ -3,9 +3,15 @@ import { useMemo } from "react";
 import { machinesApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { useMachineStore } from "@/stores/machine";
+import { useSignedIn } from "./use-auth";
 
 export function useMachines() {
-  return useQuery({ queryKey: queryKeys.machines, queryFn: machinesApi.list });
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: queryKeys.machines,
+    queryFn: machinesApi.list,
+    enabled: signedIn,
+  });
 }
 
 export function useMachineScope() {

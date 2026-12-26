@@ -5,10 +5,11 @@ import { createChannel } from "@/lib/channel";
 import { queryKeys } from "@/lib/query-keys";
 import { resetChannelStore, useChannelStore } from "@/stores/channel";
 
-export function useChannel() {
+export function useChannel(enabled: boolean) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    if (!enabled) return;
     const channel = createChannel({
       connect: channelApi.open,
       onState: (link) => useChannelStore.setState({ link }),
@@ -28,6 +29,9 @@ export function useChannel() {
         useChannelStore.setState(({ sessions }) => ({
           sessions: { ...sessions, [machine]: list },
         })),
+      // The hub refuses the channel once the login has ended; the state says which it was.
+      onDown: () =>
+        void queryClient.invalidateQueries({ queryKey: queryKeys.auth }),
     });
     useChannelStore.setState({ channel });
     channel.start();
@@ -36,5 +40,5 @@ export function useChannel() {
       channel.stop();
       resetChannelStore();
     };
-  }, [queryClient]);
+  }, [enabled, queryClient]);
 }

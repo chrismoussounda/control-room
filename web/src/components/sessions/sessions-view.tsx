@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { SessionsList } from "@/components/sessions/sessions-list";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMachineScope } from "@/hooks/use-machines";
 import { useSessions } from "@/hooks/use-sessions";
@@ -38,23 +38,7 @@ export function SessionsView() {
         </div>
       )}
 
-      {sessions.isError && (
-        <div
-          role="alert"
-          className="mt-6 flex flex-wrap items-center gap-4 border-y border-destructive py-4"
-        >
-          <p className="font-semibold text-destructive">
-            {t("sessions.error")}
-          </p>
-          <Button
-            variant="outline"
-            className="h-11 px-4 text-base"
-            onClick={sessions.retry}
-          >
-            {t("sessions.retry")}
-          </Button>
-        </div>
-      )}
+      {sessions.isError && <HubUnreachable retry={sessions.retry} />}
 
       {count === 0 && (
         <p className="border-b py-10 font-heading text-lg text-muted-foreground italic">

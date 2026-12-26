@@ -10,6 +10,24 @@ export const en: typeof fr = {
       en: "Switch to English",
     },
   },
+  login: {
+    title: "Sign in",
+    signIn: "Sign in with a passkey",
+    code: "One-time code",
+    create: "Create the passkey",
+    codeHint:
+      "The hub shows the code in its console, or a device that is already signed in gives one.",
+    addDevice: "Add this device with a code",
+    haveOne: "I already have a passkey on this device",
+    signOut: "Sign out",
+    unsupported: "This browser cannot use passkeys.",
+    failure: {
+      code: "This code is wrong or has expired.",
+      tries: "Too many tries. Try again in a moment.",
+      hub: "The hub did not answer.",
+      passkey: "The passkey was not accepted.",
+    },
+  },
   theme: {
     change: "Change the theme",
     system: "Auto",

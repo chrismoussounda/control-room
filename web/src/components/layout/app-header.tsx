@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Mark } from "@/components/layout/mark";
 import { MachinePicker } from "@/components/machines/machine-picker";
+import { useLogout, useSignedIn } from "@/hooks/use-auth";
 import { useHubStatus } from "@/hooks/use-hub-status";
 import { useLanguage } from "@/hooks/use-language";
 import { useTheme } from "@/hooks/use-theme";
@@ -12,6 +13,8 @@ const control =
 export function AppHeader() {
   const { t } = useTranslation();
   const status = useHubStatus();
+  const signedIn = useSignedIn();
+  const logout = useLogout();
   const { other, switchLanguage } = useLanguage();
   const { theme, cycle } = useTheme();
 
@@ -23,8 +26,8 @@ export function AppHeader() {
           {t("app.name")}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-x-4">
-          <MachinePicker />
-          {status !== "unknown" && (
+          {signedIn && <MachinePicker />}
+          {signedIn && status !== "unknown" && (
             <span
               className={cn(
                 "text-sm",
@@ -52,6 +55,16 @@ export function AppHeader() {
           >
             {t(`theme.${theme}`)}
           </button>
+          {signedIn && (
+            <button
+              type="button"
+              className={control}
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+            >
+              {t("login.signOut")}
+            </button>
+          )}
         </div>
       </div>
     </header>
