@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
 import { renderApp } from "@/test/render-app";
-import { server } from "@/test/server";
+import { server, sessionsStream } from "@/test/server";
 
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -24,7 +24,11 @@ function session(overrides: Record<string, unknown>) {
 }
 
 function agentAnswers(sessions: unknown[]) {
-  server.use(http.get("*/api/sessions", () => HttpResponse.json({ sessions })));
+  server.use(
+    http.get("*/api/sessions", () => HttpResponse.json({ sessions })),
+    http.get("*/api/profiles", () => HttpResponse.json({ profiles: [] })),
+    http.get("*/api/terminals", () => HttpResponse.json({ terminals: [] })),
+  );
 }
 
 it("lists the sessions, the ones waiting for the user first", async () => {
@@ -96,4 +100,23 @@ it("reports an unreachable agent and retries on demand", async () => {
 
   expect(await screen.findByRole("table")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("shows the list the agent pushes, without waiting for the next poll", async () => {
+  agentAnswers([session({})]);
+  server.use(
+    sessionsStream.addEventListener("connection", ({ client }) => {
+      client.send(
+        JSON.stringify({
+          sessions: [session({ name: "pushed", status: "waiting" })],
+        }),
+      );
+    }),
+  );
+
+  renderApp("/");
+
+  const table = await screen.findByRole("table");
+  expect(await within(table).findByText("pushed")).toBeInTheDocument();
+  expect(within(table).getByText("Waiting for you")).toBeInTheDocument();
 });

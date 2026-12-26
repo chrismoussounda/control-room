@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -159,5 +160,35 @@ func TestListFailsWhenTheHomeFolderIsMissing(t *testing.T) {
 	_, err := Lister{Home: filepath.Join(t.TempDir(), "gone"), Alive: everyProcessAlive}.List(t.Context())
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("got %v, want a not-exist error", err)
+	}
+}
+
+func TestProfilesIncludeOnesWithoutSessionsAndSkipOtherFolders(t *testing.T) {
+	home := t.TempDir()
+	for _, path := range []string{
+		filepath.Join(".claude", "sessions"),
+		filepath.Join(".claude-profile2", "sessions"),
+		".claude-profile5",
+		".claude-server-commander",
+		"projects",
+	} {
+		if err := os.MkdirAll(filepath.Join(home, path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{filepath.Join(".claude-profile5", ".credentials.json"), ".claude.json"} {
+		if err := os.WriteFile(filepath.Join(home, path), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	profiles, err := Lister{Home: home}.Profiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"claude", "claude-profile2", "claude-profile5"}
+	if !slices.Equal(profiles, want) {
+		t.Errorf("profiles = %q, want %q", profiles, want)
 	}
 }
