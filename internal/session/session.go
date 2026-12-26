@@ -57,12 +57,49 @@ type record struct {
 	PIDDomain       string `json:"pidDomain"`
 }
 
+type openRecord struct {
+	record
+	profileDir string
+	terminalID string
+}
+
 func (l Lister) List(ctx context.Context) ([]Session, error) {
+	open, err := l.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sessions := make([]Session, 0, len(open))
+	for _, r := range open {
+		sessions = append(sessions, Session{
+			Profile:       profileName(r.profileDir),
+			PID:           r.PID,
+			ID:            r.SessionID,
+			Name:          r.Name,
+			Cwd:           r.Cwd,
+			Status:        r.Status,
+			WaitingFor:    r.WaitingFor,
+			StartedAt:     time.UnixMilli(r.StartedAt).UTC(),
+			StatusSince:   time.UnixMilli(r.StatusUpdatedAt).UTC(),
+			ContextTokens: ContextTokens(r.profileDir, r.SessionID),
+			TerminalID:    r.terminalID,
+		})
+	}
+	sort.SliceStable(sessions, func(i, j int) bool {
+		if sessions[i].Profile != sessions[j].Profile {
+			return sessions[i].Profile < sessions[j].Profile
+		}
+		return sessions[i].StartedAt.Before(sessions[j].StartedAt)
+	})
+	return sessions, nil
+}
+
+// open reads the records of the sessions whose process still runs.
+func (l Lister) open(ctx context.Context) ([]openRecord, error) {
 	profileDirs, err := l.profileDirs()
 	if err != nil {
 		return nil, err
 	}
-	sessions := []Session{}
+	var open []openRecord
 	for _, profileDir := range profileDirs {
 		sessionsDir := filepath.Join(profileDir, "sessions")
 		entries, err := os.ReadDir(sessionsDir)
@@ -95,28 +132,10 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 			if l.TerminalOf != nil {
 				terminalID = l.TerminalOf(r.PID)
 			}
-			sessions = append(sessions, Session{
-				Profile:       profileName(profileDir),
-				PID:           r.PID,
-				ID:            r.SessionID,
-				Name:          r.Name,
-				Cwd:           r.Cwd,
-				Status:        r.Status,
-				WaitingFor:    r.WaitingFor,
-				StartedAt:     time.UnixMilli(r.StartedAt).UTC(),
-				StatusSince:   time.UnixMilli(r.StatusUpdatedAt).UTC(),
-				ContextTokens: ContextTokens(profileDir, r.SessionID),
-				TerminalID:    terminalID,
-			})
+			open = append(open, openRecord{record: r, profileDir: profileDir, terminalID: terminalID})
 		}
 	}
-	sort.SliceStable(sessions, func(i, j int) bool {
-		if sessions[i].Profile != sessions[j].Profile {
-			return sessions[i].Profile < sessions[j].Profile
-		}
-		return sessions[i].StartedAt.Before(sessions[j].StartedAt)
-	})
-	return sessions, nil
+	return open, nil
 }
 
 func (l Lister) SessionDirs() ([]string, error) {
