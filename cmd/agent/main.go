@@ -96,6 +96,7 @@ func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
 	go feed.Run(ctx, lister, sessionRefresh)
 	return server.Deps{
 		Sessions:  lister,
+		Messages:  lister,
 		Feed:      feed,
 		Profiles:  lister.Profiles,
 		Launcher:  terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()},
