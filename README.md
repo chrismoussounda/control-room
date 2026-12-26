@@ -34,7 +34,9 @@ bin/agent connect
 
 The page lists the open sessions of every linked machine, kept up to date as they change, and opens terminals on the machine you pick: a shell, or a new Claude session under one of its profiles. A terminal keeps running when the page is closed; open it again from the list. On a phone or a touch screen, a bar under the terminal gives the keys its keyboard lacks: Esc, Tab, Shift+Tab, Ctrl, ^C and the arrows. While its Claude session waits for an answer, it also offers 1, 2, 3 and Enter.
 
-The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal if it runs in one. The page can be installed as an app from the browser's menu.
+The name of a session opens its conversation, which follows what is said while the page is open; tool calls are folded, and long texts are shortened. A session opened by hand can only be read there until **Take over** moves it: the agent ends the original Claude process, leaves the programs it had started alone, and goes on with the same session in a terminal of its own. A session at work or waiting for an answer asks for a second press, since what it is doing, or its question, is cut.
+
+The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal, or its conversation if it runs in none. The page can be installed as an app from the browser's menu.
 
 `hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
 
@@ -54,7 +56,7 @@ Agents on other machines enrol with that same address. A passkey belongs to one 
 - Every route but the agents' and the login ones needs a login; requests that come from another site or under another host name are refused.
 - A machine holds a token of its own, kept in its user's settings folder; revoking the machine in the Machines page cuts its link at once.
 - One-time codes last 10 minutes and work once; five wrong codes lock the door for a minute.
-- The journal keeps sign-ins, new passkeys, enrolments, revocations and each terminal opened or closed through the hub. It does not keep what is typed.
+- The journal keeps sign-ins, new passkeys, enrolments, revocations each terminal opened or closed and each session taken over through the hub. It does not keep what is typed.
 
 ## Develop
 
