@@ -5,6 +5,16 @@ export const en: typeof fr = {
     name: "Régie",
     connected: "Connected",
     disconnected: "Agent unreachable",
+    language: {
+      fr: "Switch to French",
+      en: "Switch to English",
+    },
+  },
+  theme: {
+    change: "Change the theme",
+    system: "Auto",
+    light: "Light",
+    dark: "Dark",
   },
   sessions: {
     title: "Sessions",

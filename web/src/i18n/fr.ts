@@ -3,6 +3,16 @@ export const fr = {
     name: "Régie",
     connected: "Connecté",
     disconnected: "Agent injoignable",
+    language: {
+      fr: "Passer en français",
+      en: "Passer en anglais",
+    },
+  },
+  theme: {
+    change: "Changer de thème",
+    system: "Auto",
+    light: "Clair",
+    dark: "Sombre",
   },
   sessions: {
     title: "Sessions",
