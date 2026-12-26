@@ -1,10 +1,15 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, expect, it, vi } from "vitest";
 import { hubAnswers } from "@/test/hub";
 import { renderApp } from "@/test/render-app";
 import { server } from "@/test/server";
+
+// xterm draws on a canvas and measures fonts, which jsdom cannot do.
+vi.mock("@/hooks/use-terminal-stream", () => ({
+  useTerminalStream: () => ({ containerRef: { current: null }, state: "open" }),
+}));
 
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
@@ -137,6 +142,30 @@ it("loads the earlier messages on request", async () => {
   ).not.toBeInTheDocument();
 });
 
+it("says so beside the button when the earlier messages do not come", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/messages", ({ request }) =>
+      new URL(request.url).searchParams.has("before")
+        ? new HttpResponse(null, { status: 503 })
+        : undefined,
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(
+    await screen.findByRole("button", { name: "Earlier messages" }),
+  );
+
+  expect(
+    await screen.findByText(/earlier messages could not be loaded/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("The conversation could not be refreshed."),
+  ).not.toBeInTheDocument();
+});
+
 it("shows the question a session waits on, and leads to its terminal", async () => {
   sessionAnswers(
     () => ({
@@ -167,18 +196,32 @@ it("shows the question a session waits on, and leads to its terminal", async () 
 
 it("tells a session without a conversation from a hub that fails", async () => {
   let status = 404;
+  let tries = 0;
   hubAnswers({ sessions: { m1: [session] } });
   server.use(
-    http.get(
-      "*/api/machines/m1/sessions/a/messages",
-      () => new HttpResponse(null, { status }),
-    ),
+    http.get("*/api/machines/m1/sessions/a/messages", () => {
+      tries++;
+      return new HttpResponse(null, { status });
+    }),
   );
   renderApp("/machines/m1/sessions/a");
 
   expect(
     await screen.findByText("Nothing has been said in this session yet."),
   ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Take over" }),
+  ).not.toBeInTheDocument();
+  let blinked = false;
+  const watch = new MutationObserver(() => {
+    blinked ||= !screen.queryByText(
+      "Nothing has been said in this session yet.",
+    );
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+  await waitFor(() => expect(tries).toBeGreaterThan(1), { timeout: 6000 });
+  watch.disconnect();
+  expect(blinked).toBe(false);
   status = 503;
   await waitFor(
     () =>
@@ -187,4 +230,160 @@ it("tells a session without a conversation from a hub that fails", async () => {
       ),
     { timeout: 6000 },
   );
+});
+
+const taken = {
+  id: "t9",
+  title: "claude-profile3 · bank",
+  startedAt: at,
+  exited: false,
+  exitCode: 0,
+};
+
+function takeoverAnswers(answers: number[]) {
+  const asked: unknown[] = [];
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/takeover", async ({ request }) => {
+      asked.push(await request.json());
+      return HttpResponse.json(taken, { status: answers.shift() ?? 201 });
+    }),
+    http.get("*/api/machines/m1/terminals", () =>
+      HttpResponse.json({ terminals: [taken] }),
+    ),
+  );
+  return asked;
+}
+
+it("takes over an idle session at once and shows its terminal", async () => {
+  sessionAnswers(() => latest, { status: "idle" });
+  const asked = takeoverAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(await screen.findByRole("button", { name: "Take over" }));
+
+  expect(
+    await screen.findByRole("heading", { name: taken.title }),
+  ).toBeInTheDocument();
+  expect(asked).toEqual([{ confirmed: false }]);
+});
+
+it("asks twice before it cuts a session at work", async () => {
+  sessionAnswers(() => latest);
+  const asked = takeoverAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(await screen.findByRole("button", { name: "Take over" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("cuts what it is doing");
+  expect(asked).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+  expect(
+    await screen.findByRole("heading", { name: taken.title }),
+  ).toBeInTheDocument();
+  expect(asked).toEqual([{ confirmed: true }]);
+});
+
+it("asks twice before it drops the question of a waiting session", async () => {
+  sessionAnswers(() => latest, { status: "waiting" });
+  const asked = takeoverAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(await screen.findByRole("button", { name: "Take over" }));
+
+  expect(screen.getByRole("alert")).toHaveTextContent("drops its question");
+  expect(asked).toEqual([]);
+});
+
+it("asks for a second press when the machine says the session is at work", async () => {
+  sessionAnswers(() => latest, { status: "idle" });
+  const asked = takeoverAnswers([409, 422, 409]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(await screen.findByRole("button", { name: "Take over" }));
+  await user.click(await screen.findByRole("button", { name: "Confirm" }));
+
+  expect(
+    await screen.findByText(/Claude could not resume it/),
+  ).toBeInTheDocument();
+  expect(asked).toEqual([{ confirmed: false }, { confirmed: true }]);
+
+  await user.click(screen.getByRole("button", { name: "Take over" }));
+  expect(await screen.findByText(/cuts what it is doing/)).toBeInTheDocument();
+  expect(screen.queryByText(/could not resume it/)).not.toBeInTheDocument();
+});
+
+it("offers no take over for a session that has a terminal", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findByRole("link", { name: "Terminal" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Take over" }),
+  ).not.toBeInTheDocument();
+});
+
+function layout(sizes: { height: number; scrollY: number }) {
+  vi.spyOn(document.documentElement, "scrollHeight", "get").mockImplementation(
+    () => sizes.height,
+  );
+  vi.stubGlobal("innerHeight", 700);
+  vi.stubGlobal("scrollY", sizes.scrollY);
+  fireEvent.scroll(window);
+}
+
+it("keeps the reader's place when an earlier page comes in after a tool call was opened", async () => {
+  sessionAnswers((query) =>
+    query.has("before")
+      ? {
+          ...latest,
+          from: 0,
+          to: 50,
+          messages: [{ id: "0-0", kind: "user", at, text: "Hello" }],
+        }
+      : query.has("after")
+        ? nothingNew
+        : latest,
+  );
+  const scrollBy = vi.fn();
+  vi.stubGlobal("scrollBy", scrollBy);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+  const call = (await screen.findByText("go test")).closest("details")!;
+
+  const sizes = { height: 3000, scrollY: 100 };
+  layout(sizes);
+  sizes.height = 3700;
+  fireEvent(call, new Event("toggle"));
+  server.events.on("response:mocked", () => (sizes.height = 4200));
+  await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+
+  await screen.findByText("Hello");
+  expect(scrollBy).toHaveBeenCalledWith(0, 500);
+  server.events.removeAllListeners();
+  vi.restoreAllMocks();
+});
+
+it("stops following when a tool call opened at the end is taller than the page", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  renderApp("/machines/m1/sessions/a");
+  const call = (await screen.findByText("go test")).closest("details")!;
+
+  const sizes = { height: 3000, scrollY: 2300 };
+  layout(sizes);
+  expect(
+    screen.queryByRole("button", { name: "Latest messages" }),
+  ).not.toBeInTheDocument();
+  sizes.height = 3700;
+  fireEvent(call, new Event("toggle"));
+
+  expect(
+    await screen.findByRole("button", { name: "Latest messages" }),
+  ).toBeInTheDocument();
+  vi.restoreAllMocks();
 });

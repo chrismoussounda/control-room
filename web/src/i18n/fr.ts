@@ -79,6 +79,20 @@ export const fr = {
       "Les messages précédents n'ont pas pu être chargés. Réessayez.",
     newest: "Derniers messages",
     terminal: "Terminal",
+    takeOver: "Prendre la main",
+    confirmTakeOver: "Confirmer",
+    takingOver: "Reprise en cours…",
+    cutsWork:
+      "Cette session travaille : prendre la main coupe ce qui est en cours.",
+    cutsQuestion:
+      "Cette session attend une réponse : prendre la main annule sa question, que Claude devra reposer.",
+    takeOverFailure: {
+      closed: "Cette session n'est plus ouverte.",
+      unresumable:
+        "Cette session reste telle quelle : Claude ne pourrait pas la reprendre d'ici.",
+      offline: "Cette machine est hors ligne.",
+      agent: "La machine n'a pas pu reprendre la session.",
+    },
     result: "Résultat",
     toolFailed: "Échec",
     toolPending: "Pas encore de résultat",
@@ -180,6 +194,7 @@ export const fr = {
       machine_revoked: "Machine révoquée",
       terminal_opened: "Terminal ouvert",
       terminal_closed: "Terminal fermé",
+      session_taken: "Session reprise en main",
     },
   },
   since: {

@@ -80,6 +80,19 @@ export const en: typeof fr = {
     olderFailed: "The earlier messages could not be loaded. Try again.",
     newest: "Latest messages",
     terminal: "Terminal",
+    takeOver: "Take over",
+    confirmTakeOver: "Confirm",
+    takingOver: "Taking over…",
+    cutsWork: "This session is at work: taking over cuts what it is doing.",
+    cutsQuestion:
+      "This session waits for your answer: taking over drops its question, which Claude will have to ask again.",
+    takeOverFailure: {
+      closed: "This session is no longer open.",
+      unresumable:
+        "This session was left as it is: Claude could not resume it from here.",
+      offline: "This machine is offline.",
+      agent: "The machine could not take over the session.",
+    },
     result: "Result",
     toolFailed: "Failed",
     toolPending: "No result yet",
@@ -181,6 +194,7 @@ export const en: typeof fr = {
       machine_revoked: "Machine revoked",
       terminal_opened: "Terminal opened",
       terminal_closed: "Terminal closed",
+      session_taken: "Session taken over",
     },
   },
   since: {

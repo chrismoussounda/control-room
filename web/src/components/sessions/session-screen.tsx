@@ -7,6 +7,7 @@ import { useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
 import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
 import { MessageList } from "./message-list";
 
@@ -28,6 +29,7 @@ export function SessionScreen({
     messages.entries[0]?.message.id,
     messages.entries,
   );
+  const takeOver = useTakeOver(machineId, id, session?.status);
   const waiting = session?.status === "waiting";
 
   return (
@@ -36,13 +38,13 @@ export function SessionScreen({
         <Link to="/" className={cn(control, "text-muted-foreground")}>
           {t("terminals.back")}
         </Link>
-        <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-semibold">
+        <h1 className="order-last min-w-0 basis-full truncate pb-2 font-heading text-lg font-semibold md:order-none md:flex-1 md:basis-0 md:pb-0">
           {session?.name || t("conversation.one")}
         </h1>
         <p
           role="status"
           className={cn(
-            "text-sm",
+            "ml-auto text-sm md:ml-0",
             waiting ? "font-semibold text-primary" : "text-muted-foreground",
           )}
         >
@@ -58,6 +60,37 @@ export function SessionScreen({
           >
             {t(waiting ? "sessions.answer" : "conversation.terminal")}
           </Link>
+        )}
+        {session && !session.terminalId && !messages.unwritten && (
+          <button
+            type="button"
+            className={cn(
+              control,
+              "font-semibold",
+              takeOver.armed && "text-destructive",
+            )}
+            disabled={takeOver.isPending}
+            onClick={takeOver.press}
+          >
+            {t(
+              takeOver.armed
+                ? "conversation.confirmTakeOver"
+                : takeOver.isPending
+                  ? "conversation.takingOver"
+                  : "conversation.takeOver",
+            )}
+          </button>
+        )}
+        {(takeOver.armed || takeOver.failure) && (
+          <p role="alert" className="basis-full pb-2 text-sm text-destructive">
+            {t(
+              takeOver.failure && !takeOver.armed
+                ? `conversation.takeOverFailure.${takeOver.failure}`
+                : waiting
+                  ? "conversation.cutsQuestion"
+                  : "conversation.cutsWork",
+            )}
+          </p>
         )}
       </div>
 

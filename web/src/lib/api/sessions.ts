@@ -1,5 +1,6 @@
 import { messagePageSchema, type MessagePage } from "@/lib/message-schema";
-import { call, machinePath } from "./http";
+import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
+import { call, machinePath, post } from "./http";
 
 export type MessagePosition = { transcript: string } & (
   { after: number } | { before: number }
@@ -21,5 +22,17 @@ export const sessionsApi = {
       `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/messages?${query}`,
     );
     return messagePageSchema.parse(await response.json());
+  },
+
+  async takeOver(input: {
+    machine: string;
+    session: string;
+    confirmed: boolean;
+  }): Promise<Terminal> {
+    const response = await call(
+      `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/takeover`,
+      post({ confirmed: input.confirmed }),
+    );
+    return terminalSchema.parse(await response.json());
   },
 };
