@@ -4,6 +4,7 @@ import { useConfirmClose } from "@/hooks/use-confirm-close";
 import { useTerminalStream } from "@/hooks/use-terminal-stream";
 import { useTerminal } from "@/hooks/use-terminals";
 import { cn } from "@/lib/utils";
+import { TerminalKeyBar } from "./terminal-key-bar";
 
 const control = "min-h-11 text-sm underline underline-offset-4";
 
@@ -16,7 +17,8 @@ export function TerminalScreen({
 }) {
   const { t } = useTranslation();
   const { terminal, missing } = useTerminal(machineId, id);
-  const { containerRef, state, exitCode } = useTerminalStream(machineId, id);
+  const { containerRef, state, exitCode, takesKeys, press, ctrl, toggleCtrl } =
+    useTerminalStream(machineId, id);
   const closing = useConfirmClose(machineId, id);
 
   return (
@@ -58,6 +60,12 @@ export function TerminalScreen({
           className="absolute inset-2 overflow-hidden"
         />
       </div>
+      <TerminalKeyBar
+        press={press}
+        ctrl={ctrl}
+        toggleCtrl={toggleCtrl}
+        disabled={!takesKeys}
+      />
     </section>
   );
 }

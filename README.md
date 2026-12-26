@@ -32,7 +32,7 @@ bin/agent enrol -hub http://localhost:7420 -code XXXX-XXXX
 bin/agent connect
 ```
 
-The page lists the open sessions of every linked machine, kept up to date as they change, and opens terminals on the machine you pick: a shell, or a new Claude session under one of its profiles. A terminal keeps running when the page is closed; open it again from the list.
+The page lists the open sessions of every linked machine, kept up to date as they change, and opens terminals on the machine you pick: a shell, or a new Claude session under one of its profiles. A terminal keeps running when the page is closed; open it again from the list. On a phone or a touch screen, a bar under the terminal gives the keys its keyboard lacks: Esc, Tab, Shift+Tab, Ctrl, ^C and the arrows.
 
 `hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
 

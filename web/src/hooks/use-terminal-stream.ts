@@ -1,8 +1,15 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TerminalLine } from "@/lib/channel";
+import { watchComposition } from "@/lib/terminal-composition";
+import {
+  isReport,
+  keySequence,
+  type TerminalKey,
+  withCtrl,
+} from "@/lib/terminal-keys";
 import { muteQueries } from "@/lib/terminal-queries";
 import { terminalTheme } from "@/lib/terminal-theme";
 import { useChannelStore } from "@/stores/channel";
@@ -15,6 +22,32 @@ export function useTerminalStream(machine: string, id: string) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<StreamState>("connecting");
   const [exitCode, setExitCode] = useState<number>();
+  const terminalRef = useRef<Terminal>(undefined);
+  const compositionRef = useRef<ReturnType<typeof watchComposition>>(undefined);
+  const ctrlRef = useRef(false);
+  const [ctrl, setCtrl] = useState(false);
+  const [replayed, setReplayed] = useState(false);
+
+  const holdCtrl = useCallback((held: boolean) => {
+    ctrlRef.current = held;
+    setCtrl(held);
+  }, []);
+
+  const press = useCallback(
+    (key: TerminalKey) => {
+      const terminal = terminalRef.current;
+      if (!terminal) return;
+      const ctrl = ctrlRef.current;
+      holdCtrl(false);
+      compositionRef.current?.finish();
+      const sequence = keySequence(key, {
+        ctrl,
+        applicationCursor: terminal.modes.applicationCursorKeysMode,
+      });
+      terminal.input(sequence);
+    },
+    [holdCtrl],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -30,6 +63,13 @@ export function useTerminalStream(machine: string, id: string) {
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(container);
+    terminalRef.current = terminal;
+    const composition = watchComposition(terminal.textarea!, (letters) => {
+      if (!ctrlRef.current || letters.length > 1) return false;
+      terminal.input(letters);
+      return true;
+    });
+    compositionRef.current = composition;
     fit.fit();
 
     const encoder = new TextEncoder();
@@ -50,6 +90,7 @@ export function useTerminalStream(machine: string, id: string) {
         line = opened;
         opening += 1;
         replaying = true;
+        setReplayed(false);
         answering = false;
         // The agent replays its recent output each time the terminal is opened.
         terminal.reset();
@@ -70,6 +111,7 @@ export function useTerminalStream(machine: string, id: string) {
       control(message) {
         if (message.type === "replay") {
           replaying = !message.answer;
+          setReplayed(message.answer);
           answering = message.answer;
         } else if (message.type === "ready") {
           answering = message.answers;
@@ -77,6 +119,7 @@ export function useTerminalStream(machine: string, id: string) {
           terminal.write("", () => {
             if (opening !== current) return;
             replaying = false;
+            setReplayed(true);
             if (document.hasFocus()) claim();
           });
         } else if (message.type === "answers") {
@@ -98,9 +141,11 @@ export function useTerminalStream(machine: string, id: string) {
 
     window.addEventListener("focus", claim);
     const typed = terminal.onData((data) => {
-      if (replaying) return;
+      if (replaying || composition.isEnding()) return;
       claim();
-      line?.write(encoder.encode(data));
+      const held = ctrlRef.current && !isReport(data);
+      line?.write(encoder.encode(held ? withCtrl(data) : data));
+      if (held) holdCtrl(false);
     });
     const resized = terminal.onResize(({ cols, rows }) =>
       line?.control({ type: "resize", cols, rows }),
@@ -116,9 +161,23 @@ export function useTerminalStream(machine: string, id: string) {
       muted.dispose();
       resized.dispose();
       closeLine();
+      composition.dispose();
+      compositionRef.current = undefined;
+      terminalRef.current = undefined;
       terminal.dispose();
     };
-  }, [channel, machine, id]);
+  }, [channel, machine, id, holdCtrl]);
 
-  return { containerRef, state, exitCode };
+  return {
+    containerRef,
+    state,
+    exitCode,
+    takesKeys: state === "open" && replayed,
+    press,
+    ctrl,
+    toggleCtrl() {
+      compositionRef.current?.finish();
+      holdCtrl(!ctrlRef.current);
+    },
+  };
 }

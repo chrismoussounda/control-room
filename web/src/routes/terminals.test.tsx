@@ -7,12 +7,17 @@ import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
 
+const keys = vi.hoisted(() => ({ press: vi.fn(), toggleCtrl: vi.fn() }));
+
 // xterm draws on a canvas and measures fonts, which jsdom cannot do.
 vi.mock("@/hooks/use-terminal-stream", () => ({
   useTerminalStream: () => ({
     containerRef: { current: null },
     state: "open",
     exitCode: undefined,
+    takesKeys: true,
+    ctrl: false,
+    ...keys,
   }),
 }));
 
@@ -325,6 +330,28 @@ it("shows a new terminal without waiting for the other machines", async () => {
   expect(
     await screen.findByRole("heading", { name: "shell · bank" }),
   ).toBeInTheDocument();
+});
+
+it("sends the keys a phone's keyboard lacks without taking the focus", async () => {
+  agentAnswers([shell]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/terminals/ab12");
+  const bar = await screen.findByRole("toolbar", { name: "Terminal keys" });
+
+  for (const name of ["Escape", "Tab", "Shift+Tab", "Ctrl+C", "Up"])
+    await user.click(within(bar).getByRole("button", { name }));
+  expect(keys.press.mock.calls.flat()).toEqual([
+    "escape",
+    "tab",
+    "backTab",
+    "interrupt",
+    "up",
+  ]);
+  await user.click(
+    within(bar).getByRole("button", { name: "Ctrl for the next key" }),
+  );
+  expect(keys.toggleCtrl).toHaveBeenCalledOnce();
+  expect(document.body).toHaveFocus();
 });
 
 it("leaves a terminal the whole height of a phone", async () => {
