@@ -4,6 +4,7 @@ package terminal
 
 import (
 	"os"
+	"strings"
 	"syscall"
 )
 
@@ -17,4 +18,18 @@ func hangUp(process *os.Process) {
 
 func killTree(process *os.Process) {
 	_ = syscall.Kill(-process.Pid, syscall.SIGKILL)
+}
+
+// The page is always xterm.js, whatever terminal the agent itself was started from, if any.
+func terminalEnviron(environ []string) []string {
+	if environ == nil {
+		environ = os.Environ()
+	}
+	kept := make([]string, 0, len(environ)+2)
+	for _, entry := range environ {
+		if !strings.HasPrefix(entry, "TERM=") && !strings.HasPrefix(entry, "COLORTERM=") {
+			kept = append(kept, entry)
+		}
+	}
+	return append(kept, "TERM=xterm-256color", "COLORTERM=truecolor")
 }

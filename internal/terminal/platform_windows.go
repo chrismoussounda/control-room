@@ -8,3 +8,5 @@ func hangUp(*os.Process) {}
 func killTree(process *os.Process) {
 	_ = process.Kill()
 }
+
+func terminalEnviron(environ []string) []string { return environ }
