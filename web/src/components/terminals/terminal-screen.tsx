@@ -2,18 +2,24 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useConfirmClose } from "@/hooks/use-confirm-close";
 import { useTerminalStream } from "@/hooks/use-terminal-stream";
-import { useTerminals } from "@/hooks/use-terminals";
+import { useTerminal } from "@/hooks/use-terminals";
 import { cn } from "@/lib/utils";
+import { TerminalKeyBar } from "./terminal-key-bar";
 
 const control = "min-h-11 text-sm underline underline-offset-4";
 
-export function TerminalScreen({ id }: { id: string }) {
+export function TerminalScreen({
+  machineId,
+  id,
+}: {
+  machineId: string;
+  id: string;
+}) {
   const { t } = useTranslation();
-  const terminals = useTerminals();
-  const { containerRef, state, exitCode } = useTerminalStream(id);
-  const closing = useConfirmClose(id);
-  const terminal = terminals.data?.find((candidate) => candidate.id === id);
-  const missing = terminals.isSuccess && !terminal;
+  const { terminal, missing } = useTerminal(machineId, id);
+  const { containerRef, state, exitCode, takesKeys, press, ctrl, toggleCtrl } =
+    useTerminalStream(machineId, id);
+  const closing = useConfirmClose(machineId, id);
 
   return (
     <section className="flex flex-1 flex-col">
@@ -25,7 +31,7 @@ export function TerminalScreen({ id }: { id: string }) {
           {terminal?.title ?? t("terminals.one")}
         </h1>
         <p role="status" className="ml-auto text-sm text-muted-foreground">
-          {missing
+          {missing || state === "gone"
             ? t("terminals.missing")
             : state === "exited"
               ? t("terminals.exited", { code: exitCode ?? 0 })
@@ -54,6 +60,12 @@ export function TerminalScreen({ id }: { id: string }) {
           className="absolute inset-2 overflow-hidden"
         />
       </div>
+      <TerminalKeyBar
+        press={press}
+        ctrl={ctrl}
+        toggleCtrl={toggleCtrl}
+        disabled={!takesKeys}
+      />
     </section>
   );
 }

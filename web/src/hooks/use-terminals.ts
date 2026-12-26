@@ -1,22 +1,55 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { terminalsApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import { useMachineScope } from "./use-machines";
 
 const refreshEvery = 5_000;
 const profilesRefreshEvery = 30_000;
 
 export function useTerminals() {
-  return useQuery({
-    queryKey: queryKeys.terminals,
-    queryFn: terminalsApi.list,
-    refetchInterval: refreshEvery,
+  const { shown } = useMachineScope();
+  const online = shown.filter((machine) => machine.online);
+  return useQueries({
+    queries: online.map((machine) => ({
+      queryKey: queryKeys.terminals(machine.id),
+      queryFn: () => terminalsApi.list(machine.id),
+      refetchInterval: refreshEvery,
+    })),
+    combine: (results) =>
+      results.flatMap((result, index) =>
+        (result.data ?? []).map((terminal) => ({
+          ...terminal,
+          machine: online[index],
+        })),
+      ),
   });
 }
 
-export function useProfiles() {
+export function useTerminal(machine: string, id: string) {
+  const { machines } = useMachineScope();
+  const online = machines.some(
+    (candidate) => candidate.id === machine && candidate.online,
+  );
+  const terminals = useQuery({
+    queryKey: queryKeys.terminals(machine),
+    queryFn: () => terminalsApi.list(machine),
+    enabled: online,
+    refetchInterval: refreshEvery,
+  });
+  const terminal = terminals.data?.find((candidate) => candidate.id === id);
+  return { terminal, missing: terminals.isSuccess && !terminal };
+}
+
+export function useProfiles(machine: string | undefined) {
   return useQuery({
-    queryKey: queryKeys.profiles,
-    queryFn: terminalsApi.profiles,
+    queryKey: queryKeys.profiles(machine ?? ""),
+    queryFn: () => terminalsApi.profiles(machine ?? ""),
+    enabled: machine !== undefined,
     refetchInterval: profilesRefreshEvery,
   });
 }
@@ -25,8 +58,8 @@ export function useCreateTerminal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: terminalsApi.create,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.terminals }),
+    onSuccess: (_answer, { machine }) =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.terminals(machine) }),
   });
 }
 
@@ -34,7 +67,7 @@ export function useCloseTerminal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: terminalsApi.close,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.terminals }),
+    onSuccess: (_answer, { machine }) =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.terminals(machine) }),
   });
 }

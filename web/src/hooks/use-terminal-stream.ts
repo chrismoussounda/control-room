@@ -1,28 +1,57 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useRef, useState } from "react";
-import { terminalsApi } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TerminalLine } from "@/lib/channel";
+import { watchComposition } from "@/lib/terminal-composition";
+import {
+  isReport,
+  keySequence,
+  type TerminalKey,
+  withCtrl,
+} from "@/lib/terminal-keys";
 import { muteQueries } from "@/lib/terminal-queries";
 import { terminalTheme } from "@/lib/terminal-theme";
-import {
-  claimFrame,
-  controlMessageOf,
-  inputFrames,
-  reconnectDelay,
-  resizeFrame,
-} from "@/lib/terminal-stream";
+import { useChannelStore } from "@/stores/channel";
 
-export type StreamState = "connecting" | "open" | "reconnecting" | "exited";
+export type StreamState =
+  "connecting" | "open" | "reconnecting" | "exited" | "gone";
 
-export function useTerminalStream(id: string) {
+export function useTerminalStream(machine: string, id: string) {
+  const channel = useChannelStore((state) => state.channel);
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<StreamState>("connecting");
   const [exitCode, setExitCode] = useState<number>();
+  const terminalRef = useRef<Terminal>(undefined);
+  const compositionRef = useRef<ReturnType<typeof watchComposition>>(undefined);
+  const ctrlRef = useRef(false);
+  const [ctrl, setCtrl] = useState(false);
+  const [replayed, setReplayed] = useState(false);
+
+  const holdCtrl = useCallback((held: boolean) => {
+    ctrlRef.current = held;
+    setCtrl(held);
+  }, []);
+
+  const press = useCallback(
+    (key: TerminalKey) => {
+      const terminal = terminalRef.current;
+      if (!terminal) return;
+      const ctrl = ctrlRef.current;
+      holdCtrl(false);
+      compositionRef.current?.finish();
+      const sequence = keySequence(key, {
+        ctrl,
+        applicationCursor: terminal.modes.applicationCursorKeysMode,
+      });
+      terminal.input(sequence);
+    },
+    [holdCtrl],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !channel) return;
 
     const terminal = new Terminal({
       cursorBlink: true,
@@ -34,98 +63,121 @@ export function useTerminalStream(id: string) {
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(container);
+    terminalRef.current = terminal;
+    const composition = watchComposition(terminal.textarea!, (letters) => {
+      if (!ctrlRef.current || letters.length > 1) return false;
+      terminal.input(letters);
+      return true;
+    });
+    compositionRef.current = composition;
     fit.fit();
 
     const encoder = new TextEncoder();
-    let socket: WebSocket | undefined;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let attempt = 0;
-    let finished = false;
+    let line: TerminalLine | undefined;
+    let opening = 0;
     // xterm.js answers the terminal queries found in a replay; sent on, the answers would be typed into the program.
     let replaying = false;
     let answering = false;
     const muted = muteQueries(terminal, () => replaying || !answering);
 
-    const send = (frame: string | Uint8Array<ArrayBuffer>) => {
-      if (socket?.readyState === WebSocket.OPEN) socket.send(frame);
+    // A browser slows a hidden page down too much to answer a program in time: the page in use takes the role.
+    const claim = () => {
+      if (!replaying && !answering) line?.control({ type: "claim" });
     };
 
-    const connect = () => {
-      const opened = terminalsApi.openStream(id);
-      socket = opened;
-      socket.onopen = () => {
-        attempt = 0;
+    const closeLine = channel.openTerminal(machine, id, {
+      opened(opened) {
+        line = opened;
+        opening += 1;
         replaying = true;
+        setReplayed(false);
         answering = false;
-        // The agent replays its recent output on every connection.
+        // The agent replays its recent output each time the terminal is opened.
         terminal.reset();
         setState("open");
         // A replay can have lost the start of what a full-screen program drew: a real change of size makes it draw again.
-        send(resizeFrame(terminal.cols, Math.max(terminal.rows - 1, 1)));
-        send(resizeFrame(terminal.cols, terminal.rows));
-      };
-      socket.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
-        if (typeof event.data !== "string") {
-          terminal.write(new Uint8Array(event.data));
-          return;
-        }
-        const message = controlMessageOf(event.data);
-        if (message?.type === "replay") {
+        opened.control({
+          type: "resize",
+          cols: terminal.cols,
+          rows: Math.max(terminal.rows - 1, 1),
+        });
+        opened.control({
+          type: "resize",
+          cols: terminal.cols,
+          rows: terminal.rows,
+        });
+      },
+      data: (bytes) => terminal.write(bytes),
+      control(message) {
+        if (message.type === "replay") {
           replaying = !message.answer;
+          setReplayed(message.answer);
           answering = message.answer;
-        } else if (message?.type === "ready") {
+        } else if (message.type === "ready") {
           answering = message.answers;
+          const current = opening;
           terminal.write("", () => {
-            if (socket !== opened) return;
+            if (opening !== current) return;
             replaying = false;
+            setReplayed(true);
             if (document.hasFocus()) claim();
           });
-        } else if (message?.type === "answers") {
+        } else if (message.type === "answers") {
           answering = message.value;
-        } else if (message?.type === "exit") {
-          finished = true;
+        } else {
           setExitCode(message.code);
           setState("exited");
         }
-      };
-      socket.onclose = () => {
-        if (finished) return;
+      },
+      lost() {
+        line = undefined;
         setState("reconnecting");
-        retry = setTimeout(connect, reconnectDelay(attempt));
-        attempt += 1;
-      };
-    };
+      },
+      closed(reason) {
+        line = undefined;
+        if (reason === "gone") setState("gone");
+      },
+    }).close;
 
-    // A browser slows a hidden page down too much to answer a program in time: the page in use takes the role.
-    const claim = () => {
-      if (!replaying && !answering) send(claimFrame);
-    };
     window.addEventListener("focus", claim);
     const typed = terminal.onData((data) => {
-      if (replaying) return;
+      if (replaying || composition.isEnding()) return;
       claim();
-      for (const frame of inputFrames(encoder.encode(data))) send(frame);
+      const held = ctrlRef.current && !isReport(data);
+      line?.write(encoder.encode(held ? withCtrl(data) : data));
+      if (held) holdCtrl(false);
     });
     const resized = terminal.onResize(({ cols, rows }) =>
-      send(resizeFrame(cols, rows)),
+      line?.control({ type: "resize", cols, rows }),
     );
     const observer = new ResizeObserver(() => fit.fit());
     observer.observe(container);
-    connect();
     terminal.focus();
 
     return () => {
-      finished = true;
-      clearTimeout(retry);
       observer.disconnect();
       window.removeEventListener("focus", claim);
       typed.dispose();
       muted.dispose();
       resized.dispose();
-      socket?.close();
+      closeLine();
+      composition.dispose();
+      compositionRef.current = undefined;
+      terminalRef.current = undefined;
       terminal.dispose();
     };
-  }, [id]);
+  }, [channel, machine, id, holdCtrl]);
 
-  return { containerRef, state, exitCode };
+  return {
+    containerRef,
+    state,
+    exitCode,
+    takesKeys: state === "open" && replayed,
+    press,
+    ctrl,
+    toggleCtrl() {
+      compositionRef.current?.finish();
+      holdCtrl(!ctrlRef.current);
+    },
+  };
 }

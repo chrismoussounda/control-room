@@ -1,0 +1,7 @@
+CREATE TABLE journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    detail TEXT NOT NULL
+) STRICT;

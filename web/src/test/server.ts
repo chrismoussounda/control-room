@@ -1,8 +1,15 @@
-import { ws } from "msw";
+import { HttpResponse, http, ws } from "msw";
 import { setupServer } from "msw/node";
 
-export const sessionsStream = ws.link("ws://*/api/sessions/stream");
+export const channel = ws.link("ws://*/api/channel");
+
+export function signedIn(authenticated: boolean, registered = true) {
+  return http.get("*/api/auth/state", () =>
+    HttpResponse.json({ authenticated, registered }),
+  );
+}
 
 export const server = setupServer(
-  sessionsStream.addEventListener("connection", () => {}),
+  signedIn(true),
+  channel.addEventListener("connection", () => {}),
 );

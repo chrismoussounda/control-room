@@ -1,19 +1,25 @@
 import { Outlet, createRootRoute } from "@tanstack/react-router";
-import { useSessionsStream } from "@/hooks/use-sessions";
-import { useTabTitle } from "@/hooks/use-tab-title";
+import { AppFooter } from "@/components/layout/app-footer";
 import { AppHeader } from "@/components/layout/app-header";
+import { HubUnreachable } from "@/components/layout/hub-unreachable";
+import { useAuthGate } from "@/hooks/use-auth";
+import { useChannel } from "@/hooks/use-channel";
+import { useTabTitle } from "@/hooks/use-tab-title";
 
 export const Route = createRootRoute({ component: RootLayout });
 
 function RootLayout() {
-  useSessionsStream();
+  const gate = useAuthGate();
+  useChannel(gate.signedIn);
   useTabTitle();
   return (
     <div className="flex min-h-svh flex-col bg-background text-base text-foreground">
       <AppHeader />
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 md:px-7">
-        <Outlet />
+        {gate.unreachable && <HubUnreachable retry={gate.retry} />}
+        {gate.showPage && <Outlet />}
       </main>
+      <AppFooter />
     </div>
   );
 }

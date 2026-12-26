@@ -1,3 +1,6 @@
+export { authApi } from "./auth";
+export { channelApi } from "./channel";
 export { ApiError } from "./errors";
-export { sessionsApi } from "./sessions";
+export { journalApi } from "./journal";
+export { machinesApi } from "./machines";
 export { terminalsApi } from "./terminals";

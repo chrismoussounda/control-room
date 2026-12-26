@@ -1,15 +1,24 @@
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { SessionsList } from "@/components/sessions/sessions-list";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMachineScope } from "@/hooks/use-machines";
 import { useSessions } from "@/hooks/use-sessions";
 import { useSessionGroups } from "@/hooks/use-session-groups";
 
 export function SessionsView() {
   const { t } = useTranslation();
   const sessions = useSessions();
-  const groups = useSessionGroups(sessions.data);
+  const scope = useMachineScope();
+  const groups = useSessionGroups(sessions.data, scope.several);
   const count = sessions.data?.length;
+  const empty =
+    scope.machines.length === 0
+      ? "noMachine"
+      : scope.shown.length > 1
+        ? "emptyAll"
+        : "empty";
 
   return (
     <section aria-labelledby="sessions-title">
@@ -30,27 +39,19 @@ export function SessionsView() {
         </div>
       )}
 
-      {sessions.isError && (
-        <div
-          role="alert"
-          className="mt-6 flex flex-wrap items-center gap-4 border-y border-destructive py-4"
-        >
-          <p className="font-semibold text-destructive">
-            {t("sessions.error")}
-          </p>
-          <Button
-            variant="outline"
-            className="h-11 px-4 text-base"
-            onClick={() => void sessions.refetch()}
-          >
-            {t("sessions.retry")}
-          </Button>
-        </div>
-      )}
+      {sessions.isError && <HubUnreachable retry={sessions.retry} />}
 
       {count === 0 && (
         <p className="border-b py-10 font-heading text-lg text-muted-foreground italic">
-          {t("sessions.empty")}
+          {t(`sessions.${empty}`)}
+          {empty === "noMachine" && (
+            <Link
+              to="/machines"
+              className="ml-3 font-sans text-base text-foreground not-italic underline underline-offset-4"
+            >
+              {t("machines.enrol")}
+            </Link>
+          )}
         </p>
       )}
 

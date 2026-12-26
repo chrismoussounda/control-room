@@ -1,0 +1,201 @@
+package hub
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/chrismoussounda/control-room/internal/auth"
+	"github.com/chrismoussounda/control-room/internal/store"
+)
+
+const (
+	relayTimeout      = 15 * time.Second
+	relayRequestLimit = 4 << 10
+	relayAnswerLimit  = 1 << 20
+	journalShown      = 100
+)
+
+func (h *Hub) machineRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/machines", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string][]Machine{"machines": h.Machines()})
+	})
+	mux.HandleFunc("POST /api/machines/codes", func(w http.ResponseWriter, r *http.Request) {
+		h.issueCode(w, r, auth.PurposeMachine)
+	})
+	mux.HandleFunc("DELETE /api/machines/{machine}", h.revoke)
+
+	mux.HandleFunc("GET /api/machines/{machine}/profiles", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/profiles")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/terminals", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/terminals")
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/terminals", func(w http.ResponseWriter, r *http.Request) {
+		status, asked, answer := h.relay(w, r, "/api/terminals")
+		if status == http.StatusCreated {
+			h.record(r, store.KindTerminalOpened, r.PathValue("machine"), h.opened(r.PathValue("machine"), asked, answer))
+		}
+	})
+	mux.HandleFunc("DELETE /api/machines/{machine}/terminals/{terminal}", func(w http.ResponseWriter, r *http.Request) {
+		status, _, _ := h.relay(w, r, "/api/terminals/"+url.PathEscape(r.PathValue("terminal")))
+		if status == http.StatusNoContent {
+			h.record(r, store.KindTerminalClosed, r.PathValue("machine"), h.closed(r.PathValue("machine"), r.PathValue("terminal")))
+		}
+	})
+	mux.HandleFunc("GET /api/journal", func(w http.ResponseWriter, r *http.Request) {
+		entries, err := h.store.Journal(r.Context(), journalShown)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "read the journal", "error", err)
+			writeError(w, http.StatusInternalServerError, "could not read the journal")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string][]store.Entry{"entries": entries})
+	})
+}
+
+// record never fails the request it describes: what was asked has already been done.
+func (h *Hub) record(r *http.Request, kind, machineID, detail string) {
+	h.mu.Lock()
+	name := h.machines[machineID].Name
+	h.mu.Unlock()
+	h.recordNamed(r, kind, name, detail)
+}
+
+func (h *Hub) recordNamed(r *http.Request, kind, machineName, detail string) {
+	entry := store.Entry{At: h.now().UTC(), Kind: kind, Machine: machineName, Detail: detail}
+	// What is recorded has been done, whether or not the client is still there to hear of it.
+	if err := h.store.Record(context.WithoutCancel(r.Context()), entry); err != nil {
+		slog.ErrorContext(r.Context(), "write the journal", "error", err)
+	}
+}
+
+// opened remembers the terminal's title and returns the journal's words for its start.
+func (h *Hub) opened(machineID string, asked, answer []byte) string {
+	var request struct {
+		Cwd string `json:"cwd"`
+	}
+	var info struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	_ = json.Unmarshal(asked, &request)
+	_ = json.Unmarshal(answer, &info)
+	h.mu.Lock()
+	if h.titles[machineID] == nil {
+		h.titles[machineID] = map[string]string{}
+	}
+	h.titles[machineID][info.ID] = info.Title
+	h.mu.Unlock()
+	if request.Cwd == "" {
+		return info.Title
+	}
+	return info.Title + " in " + request.Cwd
+}
+
+// closed names the terminal by its title; one started before the hub did has only its id.
+func (h *Hub) closed(machineID, terminalID string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	title, known := h.titles[machineID][terminalID]
+	delete(h.titles[machineID], terminalID)
+	if !known {
+		return terminalID
+	}
+	return title
+}
+
+func (h *Hub) issueCode(w http.ResponseWriter, r *http.Request, purpose string) {
+	code, expiresAt, err := h.codes.Issue(r.Context(), purpose)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "issue a code", "purpose", purpose, "error", err)
+		writeError(w, http.StatusInternalServerError, "could not issue a code")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"code": code, "expiresAt": expiresAt})
+}
+
+func (h *Hub) revoke(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("machine")
+	// A client that leaves midway must not leave a machine that is removed but still linked.
+	err := h.store.RemoveMachine(context.WithoutCancel(r.Context()), id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		slog.ErrorContext(r.Context(), "revoke a machine", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not revoke the machine")
+		return
+	}
+	h.mu.Lock()
+	machine, known := h.machines[id]
+	link := h.links[id]
+	delete(h.links, id)
+	delete(h.machines, id)
+	delete(h.sessions, id)
+	delete(h.titles, id)
+	h.mu.Unlock()
+	if !known {
+		writeError(w, http.StatusNotFound, "unknown machine")
+		return
+	}
+	if link != nil {
+		_ = link.Close()
+	}
+	h.machinesChanged()
+	h.recordNamed(r, store.KindMachineRevoked, machine.Name, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// relay sends the request to the machine's agent, copies the answer back and returns what was
+// exchanged; the status is 0 when the agent was not reached.
+func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (status int, asked, answer []byte) {
+	link, known := h.link(r.PathValue("machine"))
+	if !known {
+		writeError(w, http.StatusNotFound, "unknown machine")
+		return 0, nil, nil
+	}
+	if link == nil {
+		writeError(w, http.StatusServiceUnavailable, "machine offline")
+		return 0, nil, nil
+	}
+	asked, err := io.ReadAll(http.MaxBytesReader(w, r.Body, relayRequestLimit))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "the request is too large")
+		return 0, nil, nil
+	}
+	// A client that hangs up must not hide from the journal what its request went on to do.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), relayTimeout)
+	defer cancel()
+	// The host is a placeholder: the link's client reaches the agent whatever the name, so the
+	// request cannot be steered to another server.
+	//nolint:gosec
+	req, err := http.NewRequestWithContext(ctx, r.Method, "http://agent"+agentPath, bytes.NewReader(asked))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not relay the request")
+		return 0, nil, nil
+	}
+	if contentType := r.Header.Get("Content-Type"); contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := link.Client().Do(req) //nolint:gosec
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "machine offline")
+		return 0, nil, nil
+	}
+	defer resp.Body.Close() //nolint:errcheck
+	answer, err = io.ReadAll(io.LimitReader(resp.Body, relayAnswerLimit))
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "machine offline")
+		return 0, nil, nil
+	}
+	if contentType := resp.Header.Get("Content-Type"); contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	}
+	w.WriteHeader(resp.StatusCode)
+	_, _ = w.Write(answer)
+	return resp.StatusCode, asked, answer
+}

@@ -6,3 +6,4 @@ coverage.out
 .env
 node_modules/
 web/dist/
+internal/webui/dist/

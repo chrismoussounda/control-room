@@ -27,7 +27,15 @@ type Deps struct {
 	Terminals *terminal.Manager
 }
 
+// New is the API for a browser on the same machine.
 func New(deps Deps) http.Handler {
+	// Without this, any web page open in the browser could start a terminal with a plain form post.
+	return loopbackHostOnly(http.NewCrossOriginProtection().Handler(API(deps)))
+}
+
+// API has no guard of its own: it is for a caller that has already decided who may come in, as the
+// hub does for the requests it relays.
+func API(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
 		list, err := deps.Sessions.List(r.Context())
@@ -47,8 +55,7 @@ func New(deps Deps) http.Handler {
 		streamSessions(conn.CloseRead(r.Context()), conn, deps.Feed)
 	})
 	terminalRoutes(mux, deps)
-	// Without this, any web page open in the browser could start a terminal with a plain form post.
-	return loopbackHostOnly(http.NewCrossOriginProtection().Handler(mux))
+	return mux
 }
 
 // A page on another site can reach a loopback server through DNS rebinding; its requests carry that site's Host.

@@ -14,9 +14,9 @@ export function waitingCount(sessions: Session[] | undefined): number {
   ).length;
 }
 
-export function groupSessions(
-  sessions: Session[],
-): { group: SessionGroup; sessions: Session[] }[] {
+export function groupSessions<T extends Session>(
+  sessions: T[],
+): { group: SessionGroup; sessions: T[] }[] {
   return sessionGroups
     .map((group) => ({
       group,

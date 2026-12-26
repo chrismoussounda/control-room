@@ -1,0 +1,94 @@
+// Package agent holds what a machine keeps about its hub and how it gets it.
+package agent
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+)
+
+var ErrNotEnrolled = errors.New("this machine is not enrolled, run: agent enrol -hub <url> -code <code>")
+
+type Config struct {
+	Hub       string `json:"hub"`
+	MachineID string `json:"machineId"`
+	Token     string `json:"token"`
+}
+
+func DefaultConfigPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("find the settings folder: %w", err)
+	}
+	return filepath.Join(dir, "regie", "agent.json"), nil
+}
+
+func Load(path string) (Config, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's own choice
+	if errors.Is(err, fs.ErrNotExist) {
+		return Config{}, ErrNotEnrolled
+	}
+	if err != nil {
+		return Config{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	var cfg Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return Config{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	if cfg.Hub == "" || cfg.Token == "" {
+		return Config{}, fmt.Errorf("read %s: %w", path, ErrNotEnrolled)
+	}
+	return cfg, nil
+}
+
+// Save keeps the file for its owner alone: the token in it opens a link that can start shells.
+func Save(path string, cfg Config) error {
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := replaceFile(path, data); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
+// replaceFile puts a new file in place of the old one, whose wider permissions would otherwise stay.
+func replaceFile(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	if err = errors.Join(err, file.Close()); err == nil {
+		err = os.Rename(file.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(file.Name())
+	}
+	return err
+}
+
+// ConnectURL is the address the agent dials to open its link.
+func (c Config) ConnectURL() (string, error) {
+	return hubURL(c.Hub, "/api/agents/connect", map[string]string{"http": "ws", "https": "wss"})
+}
+
+func hubURL(hub, path string, schemes map[string]string) (string, error) {
+	u, err := url.Parse(hub)
+	if err != nil {
+		return "", fmt.Errorf("read the hub address %q: %w", hub, err)
+	}
+	scheme, known := schemes[u.Scheme]
+	if !known || u.Host == "" {
+		return "", fmt.Errorf("the hub address %q must start with http:// or https://", hub)
+	}
+	return (&url.URL{Scheme: scheme, Host: u.Host, Path: path}).String(), nil
+}

@@ -5,7 +5,7 @@
 ```
 cmd/agent/            entry point of the per-machine agent
 cmd/hub/              entry point of the hub
-internal/<domain>/    one package per domain (session, terminal, relay, auth, ...)
+internal/<domain>/    one package per domain (session, terminal, relay, auth, store, hub, ...)
 web/                  React app, served by the hub
 ```
 
@@ -60,6 +60,13 @@ go mod tidy -diff
 go vet ./...
 golangci-lint run
 go test -race -count=1 ./...
+```
+
+The hub's embedded web app sits behind the `webui` build tag; with a built app in `internal/webui/dist`:
+
+```sh
+go vet -tags webui ./...
+go test -tags webui -count=1 ./internal/webui
 ```
 
 In `web/`:

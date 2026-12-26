@@ -31,35 +31,51 @@ export function SessionsList({
           {rows.map((row) => (
             <li
               key={row.key}
-              className="grid grid-cols-[0.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-b py-3 md:grid-cols-[0.5rem_minmax(0,1fr)_11rem_4rem_6rem]"
+              className="grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 border-b py-3 md:grid-cols-[0.5rem_minmax(0,1fr)_11rem_4rem_6rem]"
             >
               <span
                 aria-hidden
-                className={cn("size-2 self-center", marks[group])}
+                className={cn(
+                  "mt-2 size-2 self-start md:mt-0 md:self-center",
+                  marks[group],
+                )}
               />
-              <p className="min-w-0 break-words">
+              <div className="contents md:block md:min-w-0 md:break-words">
                 <span
                   className={cn(
-                    "font-semibold",
+                    "min-w-0 font-semibold break-words",
                     waiting && "font-heading text-lg",
                   )}
                 >
                   {row.name}
                 </span>
-                <span
-                  className={cn(
-                    waiting ? "block" : "ml-3 text-muted-foreground",
-                  )}
-                >
-                  {row.detail}
-                </span>
-                {row.folder && (
-                  <span className="ml-3 font-mono text-sm text-muted-foreground">
-                    {row.folder}
+                <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground md:contents">
+                  <span
+                    className={cn(
+                      "md:text-base",
+                      waiting
+                        ? "text-foreground md:block"
+                        : "md:ml-3 md:text-muted-foreground",
+                    )}
+                  >
+                    {row.detail}
                   </span>
-                )}
-              </p>
-              <p className="col-start-2 flex flex-wrap gap-x-4 text-sm text-muted-foreground md:contents">
+                  {row.machine && (
+                    <span className="md:ml-3 md:text-sm md:text-muted-foreground">
+                      <span className="sr-only">
+                        {t("sessions.fields.machine")}{" "}
+                      </span>
+                      {row.machine}
+                    </span>
+                  )}
+                  {row.folder && (
+                    <span className="font-mono md:ml-3 md:text-sm md:text-muted-foreground">
+                      {row.folder}
+                    </span>
+                  )}
+                </span>
+              </div>
+              <p className="col-span-2 col-start-2 row-start-3 flex flex-wrap gap-x-4 text-xs text-muted-foreground md:contents md:text-sm">
                 <span className="font-mono">
                   <span className="sr-only">
                     {t("sessions.fields.profile")}{" "}
@@ -72,10 +88,10 @@ export function SessionsList({
                   </span>
                   {row.context}
                 </span>
-                <span className="md:text-right">
-                  <span className="sr-only">{t("sessions.fields.since")} </span>
-                  {row.since}
-                </span>
+              </p>
+              <p className="col-start-3 row-start-1 text-sm whitespace-nowrap text-muted-foreground md:col-start-auto md:row-start-auto md:text-right">
+                <span className="sr-only">{t("sessions.fields.since")} </span>
+                {row.since}
               </p>
             </li>
           ))}

@@ -98,7 +98,7 @@ func start(id string, spec Spec, now time.Time) (*Terminal, error) {
 	cmd := p.Command(command, spec.Args...)
 	cmd.Dir = spec.Dir
 	cmd.Env = terminalEnviron(spec.Env)
-	if err := cmd.Start(); err != nil {
+	if err := startHeedingCtrlC(cmd.Start); err != nil {
 		_ = p.Close()
 		return nil, fmt.Errorf("start %s: %w", spec.Command, err)
 	}

@@ -1,5 +1,7 @@
 export const queryKeys = {
-  sessions: ["sessions"] as const,
-  terminals: ["terminals"] as const,
-  profiles: ["profiles"] as const,
+  auth: ["auth"] as const,
+  journal: ["journal"] as const,
+  machines: ["machines"] as const,
+  terminals: (machine: string) => ["terminals", machine] as const,
+  profiles: (machine: string) => ["profiles", machine] as const,
 };

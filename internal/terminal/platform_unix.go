@@ -41,3 +41,5 @@ func terminalEnviron(environ []string) []string {
 	}
 	return append(kept, "TERM=xterm-256color", "COLORTERM=truecolor")
 }
+
+func startHeedingCtrlC(start func() error) error { return start() }

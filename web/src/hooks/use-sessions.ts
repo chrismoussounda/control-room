@@ -1,55 +1,29 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { sessionsApi } from "@/lib/api";
-import { queryKeys } from "@/lib/query-keys";
-import { reconnectDelay } from "@/lib/terminal-stream";
+import { useMemo } from "react";
+import type { Machine } from "@/lib/machine-schema";
+import type { Session } from "@/lib/session-schema";
+import { useChannelStore } from "@/stores/channel";
+import { useMachineScope } from "./use-machines";
 
-const refreshEvery = 30_000;
+export type MachineSession = Session & { machine: Machine };
 
 export function useSessions() {
-  return useQuery({
-    queryKey: queryKeys.sessions,
-    queryFn: sessionsApi.list,
-    refetchInterval: refreshEvery,
-  });
-}
+  const { known, shown } = useMachineScope();
+  const link = useChannelStore((state) => state.link);
+  const sessions = useChannelStore((state) => state.sessions);
+  const channel = useChannelStore((state) => state.channel);
 
-export function useSessionsStream() {
-  const queryClient = useQueryClient();
+  const data = useMemo((): MachineSession[] | undefined => {
+    if (!known || shown.some((machine) => !sessions[machine.id]))
+      return undefined;
+    return shown.flatMap((machine) =>
+      sessions[machine.id].map((session) => ({ ...session, machine })),
+    );
+  }, [known, shown, sessions]);
 
-  useEffect(() => {
-    let socket: WebSocket | undefined;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let attempt = 0;
-    let stopped = false;
-
-    const connect = () => {
-      socket = sessionsApi.openStream();
-      socket.onopen = () => {
-        attempt = 0;
-      };
-      socket.onmessage = (event: MessageEvent<unknown>) => {
-        if (typeof event.data !== "string") return;
-        const sessions = sessionsApi.readFrame(event.data);
-        if (!sessions) return;
-        // An answer still on its way was asked before this push and would put an older list back.
-        void queryClient.cancelQueries({ queryKey: queryKeys.sessions });
-        queryClient.setQueryData(queryKeys.sessions, sessions);
-      };
-      socket.onclose = () => {
-        if (stopped) return;
-        // Asking the agent at once shows that it is gone without waiting for the next poll.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessions });
-        retry = setTimeout(connect, reconnectDelay(attempt));
-        attempt += 1;
-      };
-    };
-    connect();
-
-    return () => {
-      stopped = true;
-      clearTimeout(retry);
-      socket?.close();
-    };
-  }, [queryClient]);
+  return {
+    data,
+    isPending: data === undefined && link !== "closed",
+    isError: link === "closed",
+    retry: () => channel?.reconnectNow(),
+  };
 }
