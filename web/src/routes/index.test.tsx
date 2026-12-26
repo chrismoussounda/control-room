@@ -39,7 +39,7 @@ it("lists the sessions, the ones waiting for the user first", async () => {
       pid: 200,
       name: "shop",
       profile: "claude-profile4",
-      cwd: "/work/shop",
+      cwd: "/work/storefront",
       status: "waiting",
       waitingFor: "input needed",
       statusSince: minutesAgo(3),
@@ -49,25 +49,33 @@ it("lists the sessions, the ones waiting for the user first", async () => {
 
   renderApp("/");
 
-  const table = await screen.findByRole("table");
-  const [, first, second] = within(table).getAllByRole("row");
+  const yours = await screen.findByRole("region", { name: "Your turn" });
+  const working = screen.getByRole("region", { name: "Working" });
   expect(
-    within(first)
-      .getAllByRole("cell")
-      .map((cell) => cell.textContent),
-  ).toEqual([
+    yours.compareDocumentPosition(working) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const [waiting] = within(yours).getAllByRole("listitem");
+  for (const text of [
     "shop",
-    "claude-profile4",
-    "Waiting for you",
-    "3 min",
-    "Unknown",
-    "shop",
-  ]);
+    "input needed",
+    "Profile claude-profile4",
+    "storefront",
+    "Since 3 min",
+    "Context Unknown",
+  ])
+    expect(waiting).toHaveTextContent(text);
+  const [busy] = within(working).getAllByRole("listitem");
+  for (const text of [
+    "bank",
+    "Working",
+    "Profile claude-profile3",
+    "Since 12 min",
+    "Context 177k",
+  ])
+    expect(busy).toHaveTextContent(text);
   expect(
-    within(second)
-      .getAllByRole("cell")
-      .map((cell) => cell.textContent),
-  ).toEqual(["bank", "claude-profile3", "Working", "12 min", "177k", "bank"]);
+    screen.queryByRole("region", { name: "Idle" }),
+  ).not.toBeInTheDocument();
   expect(screen.getByText("2 open sessions")).toBeInTheDocument();
   expect(screen.getByText("Connected")).toBeInTheDocument();
 });
@@ -80,7 +88,10 @@ it("says so when no session is open", async () => {
   expect(
     await screen.findByText("No Claude session is open on this machine."),
   ).toBeInTheDocument();
-  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(document.title).toBe("Régie");
+  expect(
+    screen.queryByRole("region", { name: "Idle" }),
+  ).not.toBeInTheDocument();
 });
 
 it("reports an unreachable agent and retries on demand", async () => {
@@ -94,11 +105,14 @@ it("reports an unreachable agent and retries on demand", async () => {
     "Cannot reach the agent on this machine.",
   );
   expect(screen.getByText("Agent unreachable")).toBeInTheDocument();
+  expect(document.title).toBe("Régie");
 
   agentAnswers([session({})]);
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("table")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("region", { name: "Working" }),
+  ).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -116,7 +130,8 @@ it("shows the list the agent pushes, without waiting for the next poll", async (
 
   renderApp("/");
 
-  const table = await screen.findByRole("table");
-  expect(await within(table).findByText("pushed")).toBeInTheDocument();
-  expect(within(table).getByText("Waiting for you")).toBeInTheDocument();
+  const yours = await screen.findByRole("region", { name: "Your turn" });
+  expect(within(yours).getByText("pushed")).toBeInTheDocument();
+  expect(document.title).toBe("(1) Régie");
+  expect(within(yours).getByText("Waiting for you")).toBeInTheDocument();
 });

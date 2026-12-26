@@ -55,7 +55,8 @@ it("opens a Claude session for the chosen profile and shows its terminal", async
       name: "Claude (claude-profile3)",
     }),
   );
-  await user.type(within(form).getByRole("textbox"), "C:\\work\\bank");
+  await user.click(within(form).getByRole("textbox"));
+  await user.paste("C:\\work\\bank");
   await user.click(within(form).getByRole("button", { name: "Open" }));
 
   expect(
@@ -121,4 +122,27 @@ it("says when the terminal of the page no longer exists", async () => {
   expect(
     await screen.findByText("This terminal no longer exists."),
   ).toBeInTheDocument();
+});
+
+it("closes the terminal of the page after a second press", async () => {
+  agentAnswers([shell]);
+  const closed: string[] = [];
+  server.use(
+    http.delete("*/api/terminals/:id", ({ params }) => {
+      closed.push(String(params.id));
+      agentAnswers([]);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/terminals/ab12");
+
+  await user.click(await screen.findByRole("button", { name: "Close" }));
+  expect(closed).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Confirm close" }));
+
+  expect(
+    await screen.findByRole("form", { name: "New terminal" }),
+  ).toBeInTheDocument();
+  expect(closed).toEqual(["ab12"]);
 });

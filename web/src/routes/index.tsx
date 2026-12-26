@@ -6,7 +6,7 @@ export const Route = createFileRoute("/")({ component: HomePage });
 
 function HomePage() {
   return (
-    <div className="flex flex-col gap-10">
+    <div className="pb-10">
       <SessionsView />
       <TerminalsPanel />
     </div>

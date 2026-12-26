@@ -3,8 +3,9 @@ import { Button } from "@/components/ui/button";
 import { useTerminalLauncher } from "@/hooks/use-terminal-launcher";
 import { shellTarget } from "@/lib/terminal-stream";
 
-const field =
-  "h-11 rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+// iOS Safari zooms the page when a focused field has text under 16 px.
+const blank =
+  "h-11 border-0 border-b border-rule bg-transparent px-1 font-mono text-base outline-none md:text-sm focus-visible:border-b-2 focus-visible:border-primary";
 
 export function TerminalLauncher() {
   const { t } = useTranslation();
@@ -14,44 +15,45 @@ export function TerminalLauncher() {
     <form
       onSubmit={launcher.submit}
       aria-label={t("terminals.new")}
-      className="flex flex-col gap-3 rounded-lg border p-4 md:flex-row md:items-end"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-4 font-heading text-lg"
     >
-      <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-        {t("terminals.what")}
-        <select
-          className={field}
-          value={launcher.target}
-          onChange={(event) => launcher.setTarget(event.target.value)}
-        >
-          <option value={shellTarget}>{t("terminals.shell")}</option>
-          {launcher.profiles.map((profile) => (
-            <option key={profile} value={profile}>
-              {t("terminals.claude", { profile })}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-1 flex-col gap-1 text-sm text-muted-foreground">
-        {t("terminals.folder")}
-        <input
-          className={field}
-          value={launcher.cwd}
-          onChange={(event) => launcher.setCwd(event.target.value)}
-          placeholder={t("terminals.folderHint")}
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-      </label>
+      <span>{t("terminals.sentence.open")}</span>
+      <select
+        aria-label={t("terminals.what")}
+        className={blank}
+        value={launcher.target}
+        onChange={(event) => launcher.setTarget(event.target.value)}
+      >
+        <option value={shellTarget}>{t("terminals.shell")}</option>
+        {launcher.profiles.map((profile) => (
+          <option key={profile} value={profile}>
+            {t("terminals.claude", { profile })}
+          </option>
+        ))}
+      </select>
+      <span>{t("terminals.sentence.in")}</span>
+      <input
+        aria-label={t("terminals.folder")}
+        className={`${blank} min-w-48 flex-1`}
+        value={launcher.cwd}
+        onChange={(event) => launcher.setCwd(event.target.value)}
+        placeholder={t("terminals.folderHint")}
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+      />
       <Button
         type="submit"
-        className="h-11 px-4 text-base"
+        className="h-11 px-5 font-sans text-base font-semibold"
         disabled={launcher.isPending}
       >
         {t("terminals.open")}
       </Button>
       {launcher.failure && (
-        <p role="alert" className="text-base text-destructive md:self-center">
+        <p
+          role="alert"
+          className="basis-full font-sans text-base font-semibold text-destructive"
+        >
           {t(`terminals.failure.${launcher.failure}`)}
         </p>
       )}

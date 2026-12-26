@@ -5,6 +5,9 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import "./i18n";
 import "./index.css";
+import { applyTheme, readTheme } from "./lib/theme";
+
+applyTheme(readTheme());
 
 const queryClient = new QueryClient({
   defaultOptions: {

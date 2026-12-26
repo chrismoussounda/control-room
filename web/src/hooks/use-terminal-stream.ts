@@ -4,6 +4,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "react";
 import { terminalsApi } from "@/lib/api";
 import { muteQueries } from "@/lib/terminal-queries";
+import { terminalTheme } from "@/lib/terminal-theme";
 import {
   claimFrame,
   controlMessageOf,
@@ -25,7 +26,8 @@ export function useTerminalStream(id: string) {
 
     const terminal = new Terminal({
       cursorBlink: true,
-      fontFamily: "ui-monospace, 'Cascadia Mono', Consolas, monospace",
+      fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace",
+      theme: terminalTheme(getComputedStyle(document.documentElement)),
       fontSize: 14,
       scrollback: 5_000,
     });

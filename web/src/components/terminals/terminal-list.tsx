@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { useCloseTerminal, useTerminals } from "@/hooks/use-terminals";
 
 export function TerminalList() {
@@ -11,16 +10,16 @@ export function TerminalList() {
   if (!terminals.data?.length) return null;
 
   return (
-    <ul aria-label={t("terminals.title")} className="flex flex-col gap-2">
+    <ul aria-label={t("terminals.title")}>
       {terminals.data.map((terminal) => (
         <li
           key={terminal.id}
-          className="flex items-center gap-3 rounded-lg border p-3"
+          className="flex flex-wrap items-baseline gap-x-4 border-b"
         >
           <Link
             to="/terminals/$id"
             params={{ id: terminal.id }}
-            className="flex-1 py-2 text-base font-medium underline-offset-4 hover:underline"
+            className="min-w-0 flex-1 py-3 font-semibold break-words underline-offset-4 hover:underline"
           >
             {terminal.title}
           </Link>
@@ -29,13 +28,13 @@ export function TerminalList() {
               {t("terminals.exited", { code: terminal.exitCode })}
             </span>
           )}
-          <Button
-            variant="outline"
-            className="h-11 px-4 text-base"
+          <button
+            type="button"
+            className="min-h-11 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
             onClick={() => close.mutate(terminal.id)}
           >
             {t("terminals.close")}
-          </Button>
+          </button>
         </li>
       ))}
     </ul>
