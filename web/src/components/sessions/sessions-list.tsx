@@ -42,14 +42,16 @@ export function SessionsList({
                 )}
               />
               <div className="contents md:block md:min-w-0 md:break-words">
-                <span
+                <Link
+                  to="/machines/$machineId/sessions/$id"
+                  params={row.conversation}
                   className={cn(
-                    "min-w-0 font-semibold break-words",
+                    "-my-2.5 min-w-0 py-2.5 font-semibold break-words underline-offset-4 hover:underline",
                     waiting && "font-heading text-lg",
                   )}
                 >
                   {row.name}
-                </span>
+                </Link>
                 <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground md:contents">
                   <span
                     className={cn(

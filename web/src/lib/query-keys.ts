@@ -3,6 +3,8 @@ export const queryKeys = {
   journal: ["journal"] as const,
   machines: ["machines"] as const,
   push: ["push"] as const,
+  messages: (machine: string, session: string) =>
+    ["messages", machine, session] as const,
   terminals: (machine: string) => ["terminals", machine] as const,
   profiles: (machine: string) => ["profiles", machine] as const,
 };

@@ -29,7 +29,8 @@ export function useSessionGroups(
           return {
             key: `${session.machine.id}/${session.profile}/${session.id}/${session.pid}`,
             machine: showMachine ? session.machine.name : undefined,
-            name: session.name,
+            name: session.name || folder,
+            conversation: { machineId: session.machine.id, id: session.id },
             terminal: session.terminalId && {
               machineId: session.machine.id,
               id: session.terminalId,
