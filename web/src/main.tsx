@@ -5,10 +5,12 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import "./i18n";
 import "./index.css";
+import { tellWorkerTheAddress } from "./lib/push";
 import { createQueryClient } from "./lib/query-client";
 import { applyTheme, readTheme } from "./lib/theme";
 
 applyTheme(readTheme());
+tellWorkerTheAddress();
 
 const queryClient = createQueryClient({
   retry: false,

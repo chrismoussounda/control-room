@@ -3,6 +3,10 @@ const plain = {
   tab: "\t",
   backTab: "\x1b[Z",
   interrupt: "\x03",
+  enter: "\r",
+  "1": "1",
+  "2": "2",
+  "3": "3",
 } as const;
 
 const arrows = { up: "A", down: "B", right: "C", left: "D" } as const;

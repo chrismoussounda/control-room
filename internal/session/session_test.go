@@ -55,7 +55,12 @@ func TestListReadsEveryProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Lister{Home: home, Alive: everyProcessAlive}.List(t.Context())
+	got, err := Lister{Home: home, Alive: everyProcessAlive, TerminalOf: func(pid int) string {
+		if pid == 200 {
+			return "t1"
+		}
+		return ""
+	}}.List(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +71,7 @@ func TestListReadsEveryProfile(t *testing.T) {
 		{Profile: "claude-profile3", PID: 100, ID: "a", Name: "bank", Cwd: "/work/bank", Status: StatusIdle,
 			StartedAt: time.UnixMilli(1000).UTC(), StatusSince: time.UnixMilli(1500).UTC()},
 		{Profile: "claude-profile3", PID: 200, ID: "b", Name: "shop", Cwd: "/work/shop", Status: StatusBusy,
-			StartedAt: time.UnixMilli(2000).UTC(), StatusSince: time.UnixMilli(2500).UTC()},
+			StartedAt: time.UnixMilli(2000).UTC(), StatusSince: time.UnixMilli(2500).UTC(), TerminalID: "t1"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d sessions, want %d: %+v", len(got), len(want), got)

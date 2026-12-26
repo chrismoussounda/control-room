@@ -1,0 +1,165 @@
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/chrismoussounda/control-room/internal/push"
+	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/store"
+)
+
+const (
+	subscriptionLimit = 4 << 10
+	// A question answered at once at the keyboard is not worth a buzz in the pocket.
+	notifyAfter  = 10 * time.Second
+	missingLimit = time.Minute
+)
+
+type Notifier interface {
+	PublicKey() string
+	Send(ctx context.Context, message push.Message)
+}
+
+type sessionKey struct {
+	id  string
+	pid int
+}
+
+type question struct {
+	since time.Time
+	// missingSince is when the lists stopped holding the session; zero while they do.
+	missingSince time.Time
+}
+
+func (h *Hub) pushRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/push", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"publicKey": h.notifier.PublicKey()})
+	})
+	mux.HandleFunc("PUT /api/push/subscription", h.subscribe)
+	mux.HandleFunc("DELETE /api/push/subscription", func(w http.ResponseWriter, r *http.Request) {
+		if err := h.store.RemoveSubscriptionOf(r.Context(), h.auth.LoginHash(r)); err != nil {
+			slog.ErrorContext(r.Context(), "stop the notifications of a device", "error", err)
+			writeError(w, http.StatusInternalServerError, "could not stop the notifications")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+func (h *Hub) subscribe(w http.ResponseWriter, r *http.Request) {
+	var asked struct {
+		Endpoint string `json:"endpoint"`
+		Keys     struct {
+			P256dh string `json:"p256dh"`
+			Auth   string `json:"auth"`
+		} `json:"keys"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, subscriptionLimit)).Decode(&asked); err != nil {
+		writeError(w, http.StatusBadRequest, "the body is not a push subscription")
+		return
+	}
+	endpoint, err := url.Parse(asked.Endpoint)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" || asked.Keys.P256dh == "" || asked.Keys.Auth == "" {
+		writeError(w, http.StatusBadRequest, "the body is not a push subscription")
+		return
+	}
+	subscription := store.Subscription{Endpoint: asked.Endpoint, P256dh: asked.Keys.P256dh, Auth: asked.Keys.Auth}
+	if err := h.store.PutSubscription(r.Context(), subscription, h.auth.LoginHash(r)); err != nil {
+		slog.ErrorContext(r.Context(), "notify a device", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not keep the subscription")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// noteWaiting plans a notification for each session that has begun to wait since the machine's last
+// list. The first list of a machine is only the starting point: its questions may be hours old.
+func (h *Hub) noteWaiting(machineID string, list json.RawMessage) {
+	if h.notifier == nil {
+		return
+	}
+	var sessions []session.Session
+	if json.Unmarshal(list, &sessions) != nil {
+		return
+	}
+	now := h.now()
+	noted := make(map[sessionKey]question, len(sessions))
+	var begun []session.Session
+	h.mu.Lock()
+	before, known := h.waiting[machineID]
+	listed := make(map[sessionKey]bool, len(sessions))
+	for _, s := range sessions {
+		key := sessionKey{s.ID, s.PID}
+		listed[key] = true
+		if s.Status != session.StatusWaiting {
+			continue
+		}
+		if q, planned := before[key]; !planned || !q.since.Equal(s.StatusSince) {
+			begun = append(begun, s)
+		}
+		noted[key] = question{since: s.StatusSince}
+	}
+	// A session is missing from a list while Claude Code rewrites its file: that ends no question.
+	for key, q := range before {
+		if listed[key] {
+			continue
+		}
+		if q.missingSince.IsZero() {
+			q.missingSince = now
+		}
+		if now.Sub(q.missingSince) < missingLimit {
+			noted[key] = q
+		}
+	}
+	h.waiting[machineID] = noted
+	h.mu.Unlock()
+	if !known {
+		return
+	}
+	for _, s := range begun {
+		time.AfterFunc(h.notifyAfter, func() { h.notifyIfStillWaiting(machineID, s) })
+	}
+}
+
+func (h *Hub) notifyIfStillWaiting(machineID string, s session.Session) {
+	if h.ctx.Err() != nil {
+		return
+	}
+	key := sessionKey{s.ID, s.PID}
+	h.mu.Lock()
+	machine := h.machines[machineID].Name
+	_, linked := h.sessions[machineID]
+	q, waiting := h.waiting[machineID][key]
+	waiting = waiting && q.since.Equal(s.StatusSince)
+	here := linked && q.missingSince.IsZero()
+	if waiting && !here {
+		// The list that holds the session again plans it again.
+		delete(h.waiting[machineID], key)
+	}
+	h.mu.Unlock()
+	if waiting && here {
+		h.notifier.Send(h.ctx, waitingMessage(machineID, machine, s))
+	}
+}
+
+func waitingMessage(machineID, machine string, s session.Session) push.Message {
+	name := s.Name
+	if name == "" {
+		name = path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
+	}
+	message := push.Message{Title: name + " · " + machine, Body: s.WaitingFor, Path: "/", Tag: s.ID}
+	if message.Body == "" {
+		message.Body = s.Cwd
+	}
+	if s.TerminalID != "" {
+		message.Path = "/machines/" + url.PathEscape(machineID) + "/terminals/" + url.PathEscape(s.TerminalID)
+	}
+	return message
+}

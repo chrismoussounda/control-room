@@ -91,6 +91,7 @@ func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
 		return server.Deps{}, nil, err
 	}
 	terminals := terminal.NewManager()
+	lister.TerminalOf = terminals.Holding
 	feed := session.NewFeed()
 	go feed.Run(ctx, lister, sessionRefresh)
 	return server.Deps{

@@ -201,3 +201,24 @@ it("marks in the picker a machine that is offline", async () => {
   ).toBeInTheDocument();
   expect(within(picker).getByRole("option", { name: "desk" })).toBeVisible();
 });
+
+it("leads to the terminal of the sessions that run in one", async () => {
+  hubAnswers({
+    sessions: {
+      m1: [
+        session({ id: "a", status: "waiting", terminalId: "t1" }),
+        session({ id: "b", pid: 200, name: "shop", terminalId: "t2" }),
+        session({ id: "c", pid: 300, name: "site", status: "waiting" }),
+      ],
+    },
+  });
+  renderApp("/");
+
+  expect(
+    await screen.findByRole("link", { name: "Answer bank" }),
+  ).toHaveAttribute("href", "/machines/m1/terminals/t1");
+  expect(
+    screen.getByRole("link", { name: "Open the terminal of shop" }),
+  ).toHaveAttribute("href", "/machines/m1/terminals/t2");
+  expect(screen.queryByRole("link", { name: "Answer site" })).toBeNull();
+});

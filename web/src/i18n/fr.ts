@@ -61,6 +61,10 @@ export const fr = {
     },
     context: "{{count}}k",
     noContext: "Inconnu",
+    answer: "Répondre",
+    answerTo: "Répondre à {{name}}",
+    open: "Ouvrir",
+    openOf: "Ouvrir le terminal de {{name}}",
   },
   terminals: {
     title: "Terminaux",
@@ -96,6 +100,11 @@ export const fr = {
       right: "Droite",
       short: { escape: "Éch", tab: "Tab", backTab: "⇧Tab" },
     },
+    replies: {
+      title: "Réponses rapides",
+      choice: "Choix {{choice}}",
+      enter: "Entrée",
+    },
     failure: {
       folder: "Ce dossier n'existe pas sur cette machine.",
       offline: "Cette machine est hors ligne.",
@@ -124,6 +133,19 @@ export const fr = {
     shown: "Machines affichées",
     all: "Toutes les machines",
     offlineName: "{{name}} (hors ligne)",
+  },
+  notifications: {
+    title: "Cet appareil",
+    start: "Activer les notifications",
+    stop: "Arrêter les notifications",
+    retry: "Vérifier à nouveau",
+    hint: "Prévient quand une session attend votre réponse.",
+    on: "Cet appareil est prévenu quand une session attend votre réponse.",
+    unsupported: "Ce navigateur ne sait pas recevoir de notifications ici.",
+    blocked:
+      "Les notifications sont bloquées pour cette adresse : autorisez-les dans les réglages du navigateur.",
+    failed: "Les notifications n'ont pas pu être modifiées.",
+    unchecked: "Les notifications de cet appareil n'ont pas pu être vérifiées.",
   },
   journal: {
     title: "Journal",

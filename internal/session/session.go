@@ -31,6 +31,8 @@ type Session struct {
 	StartedAt     time.Time `json:"startedAt"`
 	StatusSince   time.Time `json:"statusSince"`
 	ContextTokens int       `json:"contextTokens"`
+	// TerminalID is the agent's terminal the session runs in; empty for a session opened by hand.
+	TerminalID string `json:"terminalId,omitempty"`
 }
 
 type Lister struct {
@@ -38,6 +40,8 @@ type Lister struct {
 	// Domain is this machine's pid namespace; when empty, sessions of every namespace are checked here.
 	Domain string
 	Alive  func(pid int, procStart string) bool
+	// TerminalOf names the terminal a process runs in; nil when the lister has no terminals.
+	TerminalOf func(pid int) string
 }
 
 type record struct {
@@ -87,6 +91,10 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 			if !l.Alive(r.PID, r.ProcStart) {
 				continue
 			}
+			terminalID := ""
+			if l.TerminalOf != nil {
+				terminalID = l.TerminalOf(r.PID)
+			}
 			sessions = append(sessions, Session{
 				Profile:       profileName(profileDir),
 				PID:           r.PID,
@@ -98,6 +106,7 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 				StartedAt:     time.UnixMilli(r.StartedAt).UTC(),
 				StatusSince:   time.UnixMilli(r.StatusUpdatedAt).UTC(),
 				ContextTokens: ContextTokens(profileDir, r.SessionID),
+				TerminalID:    terminalID,
 			})
 		}
 	}

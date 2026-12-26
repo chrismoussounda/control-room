@@ -30,6 +30,8 @@ type Config struct {
 	URL *url.URL
 	// Web serves the app's pages; nil leaves the hub with its API only.
 	Web http.Handler
+	// Notifier tells the owner's devices about a session that waits; nil sends nothing.
+	Notifier Notifier
 }
 
 type Hub struct {
@@ -41,8 +43,10 @@ type Hub struct {
 	url   *url.URL
 	web   http.Handler
 
-	pingEvery  time.Duration
-	inputLimit int
+	notifier    Notifier
+	notifyAfter time.Duration
+	pingEvery   time.Duration
+	inputLimit  int
 
 	mu       sync.Mutex
 	machines map[string]store.Machine
@@ -51,8 +55,11 @@ type Hub struct {
 	// titles names the terminals opened through the hub, by machine, for the journal. They outlive
 	// a link that drops, as the terminals do.
 	titles map[string]map[string]string
-	pages  map[*page]struct{}
-	linked sync.WaitGroup
+	// waiting keeps the questions already planned or sent, by machine, across links: a question asked while
+	// the link was down is still news.
+	waiting map[string]map[sessionKey]question
+	pages   map[*page]struct{}
+	linked  sync.WaitGroup
 }
 
 // New loads the machines; links opened later live until ctx ends.
@@ -62,20 +69,23 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	h := &Hub{
-		ctx:        ctx,
-		store:      cfg.Store,
-		codes:      cfg.Codes,
-		auth:       cfg.Auth,
-		now:        cfg.Now,
-		url:        cfg.URL,
-		web:        cfg.Web,
-		pingEvery:  pagePingEvery,
-		inputLimit: channelInputLimit,
-		machines:   make(map[string]store.Machine, len(known)),
-		links:      map[string]*relay.Link{},
-		sessions:   map[string]json.RawMessage{},
-		titles:     map[string]map[string]string{},
-		pages:      map[*page]struct{}{},
+		ctx:         ctx,
+		store:       cfg.Store,
+		codes:       cfg.Codes,
+		auth:        cfg.Auth,
+		now:         cfg.Now,
+		url:         cfg.URL,
+		web:         cfg.Web,
+		notifier:    cfg.Notifier,
+		notifyAfter: notifyAfter,
+		pingEvery:   pagePingEvery,
+		inputLimit:  channelInputLimit,
+		machines:    make(map[string]store.Machine, len(known)),
+		links:       map[string]*relay.Link{},
+		sessions:    map[string]json.RawMessage{},
+		titles:      map[string]map[string]string{},
+		waiting:     map[string]map[sessionKey]question{},
+		pages:       map[*page]struct{}{},
 	}
 	for _, m := range known {
 		h.machines[m.ID] = m
