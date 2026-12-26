@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { keptSubscription, subscribe, unsubscribe } from "./push";
+import { keptSubscription, pushBlocked, subscribe, unsubscribe } from "./push";
 
 let standing: ReturnType<typeof subscriptionFor> | null;
 const pushManager = {
@@ -72,4 +72,14 @@ it("does not try again by itself after the user's own try failed", async () => {
   await expect(subscribe("AAAA")).rejects.toThrow("no push service");
 
   expect(await keptSubscription("AAAA")).toBeNull();
+});
+
+it("takes a request the browser turned down unseen for a refusal", async () => {
+  vi.stubGlobal("Notification", {
+    permission: "default",
+    requestPermission: () => Promise.resolve("default"),
+  });
+  await expect(subscribe("AAAA")).rejects.toThrow("notifications refused");
+
+  expect(pushBlocked()).toBe(true);
 });

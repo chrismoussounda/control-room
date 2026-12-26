@@ -155,7 +155,7 @@ it("says why notifications could not be turned on", async () => {
   await user.click(start);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Notifications are blocked for this address",
+    "The browser has not allowed notifications for this address",
   );
 });
 

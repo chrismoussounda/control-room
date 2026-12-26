@@ -145,7 +145,7 @@ export const en: typeof fr = {
     on: "This device is told when a session waits for your answer.",
     unsupported: "This browser cannot receive notifications here.",
     blocked:
-      "Notifications are blocked for this address: allow them in the browser's settings.",
+      "The browser has not allowed notifications for this address. Allow them when it asks, from the icon beside the address or in its settings, then press the button again.",
     failed: "The notifications could not be changed.",
     unchecked: "The notifications of this device could not be checked.",
   },

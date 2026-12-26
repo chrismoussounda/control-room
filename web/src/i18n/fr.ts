@@ -143,7 +143,7 @@ export const fr = {
     on: "Cet appareil est prévenu quand une session attend votre réponse.",
     unsupported: "Ce navigateur ne sait pas recevoir de notifications ici.",
     blocked:
-      "Les notifications sont bloquées pour cette adresse : autorisez-les dans les réglages du navigateur.",
+      "Le navigateur n'a pas autorisé les notifications pour cette adresse. Autorisez-les quand il le demande, depuis l'icône à côté de l'adresse ou dans ses réglages, puis appuyez de nouveau sur le bouton.",
     failed: "Les notifications n'ont pas pu être modifiées.",
     unchecked: "Les notifications de cet appareil n'ont pas pu être vérifiées.",
   },
