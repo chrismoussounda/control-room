@@ -55,7 +55,8 @@ it("opens a Claude session for the chosen profile and shows its terminal", async
       name: "Claude (claude-profile3)",
     }),
   );
-  await user.type(within(form).getByRole("textbox"), "C:\\work\\bank");
+  await user.click(within(form).getByRole("textbox"));
+  await user.paste("C:\\work\\bank");
   await user.click(within(form).getByRole("button", { name: "Open" }));
 
   expect(
