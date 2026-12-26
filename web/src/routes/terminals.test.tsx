@@ -122,3 +122,26 @@ it("says when the terminal of the page no longer exists", async () => {
     await screen.findByText("This terminal no longer exists."),
   ).toBeInTheDocument();
 });
+
+it("closes the terminal of the page after a second press", async () => {
+  agentAnswers([shell]);
+  const closed: string[] = [];
+  server.use(
+    http.delete("*/api/terminals/:id", ({ params }) => {
+      closed.push(String(params.id));
+      agentAnswers([]);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/terminals/ab12");
+
+  await user.click(await screen.findByRole("button", { name: "Close" }));
+  expect(closed).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Confirm close" }));
+
+  expect(
+    await screen.findByRole("form", { name: "New terminal" }),
+  ).toBeInTheDocument();
+  expect(closed).toEqual(["ab12"]);
+});

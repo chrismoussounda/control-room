@@ -7,9 +7,9 @@ export const Route = createRootRoute({ component: RootLayout });
 function RootLayout() {
   useSessionsStream();
   return (
-    <div className="min-h-svh bg-background text-base text-foreground">
+    <div className="flex min-h-svh flex-col bg-background text-base text-foreground">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 pb-10 md:px-7">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 md:px-7">
         <Outlet />
       </main>
     </div>

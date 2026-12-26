@@ -55,6 +55,7 @@ export const en: typeof fr = {
     folderHint: "Home folder by default",
     open: "Open",
     close: "Close",
+    confirmClose: "Confirm close",
     back: "Back",
     exited: "Exited (code {{code}})",
     missing: "This terminal no longer exists.",

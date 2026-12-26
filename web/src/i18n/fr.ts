@@ -53,6 +53,7 @@ export const fr = {
     folderHint: "Dossier personnel par défaut",
     open: "Ouvrir",
     close: "Fermer",
+    confirmClose: "Confirmer la fermeture",
     back: "Retour",
     exited: "Terminé (code {{code}})",
     missing: "Ce terminal n'existe plus.",
