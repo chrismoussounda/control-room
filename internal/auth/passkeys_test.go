@@ -27,11 +27,12 @@ type browser struct {
 }
 
 type site struct {
-	t     *testing.T
-	db    *store.Store
-	codes *Codes
-	clock *clock
-	url   string
+	t       *testing.T
+	db      *store.Store
+	service *Service
+	codes   *Codes
+	clock   *clock
+	url     string
 }
 
 func newSite(t *testing.T) *site {
@@ -56,7 +57,7 @@ func newSite(t *testing.T) *site {
 		srv.Close()
 		_ = db.Close()
 	})
-	return &site{t: t, db: db, codes: codes, clock: c, url: srv.URL}
+	return &site{t: t, db: db, service: service, codes: codes, clock: c, url: srv.URL}
 }
 
 func (s *site) browser() *browser {
@@ -345,5 +346,20 @@ func TestSignInsBegunByStrangersDoNotPushOutARegistration(t *testing.T) {
 	response := virtualwebauthn.CreateAttestationResponse(phone.rp, phone.device, phone.key, *parsed)
 	if status, body := phone.send(http.MethodPost, "/api/auth/register/finish", response); status != http.StatusNoContent {
 		t.Fatalf("the registration afterwards = %d %s", status, body)
+	}
+}
+
+func TestJournalNamesAPasskeyWhoseOwnerHungUp(t *testing.T) {
+	s := newSite(t)
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+	s.service.signIn(httptest.NewRecorder(), httptest.NewRequestWithContext(gone, http.MethodPost, "/", nil), store.KindPasskeyAdded)
+
+	entries, err := s.db.Journal(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Kind != store.KindPasskeyAdded {
+		t.Fatalf("journal = %+v", entries)
 	}
 }

@@ -106,10 +106,16 @@ func serve(ctx context.Context, args []string) error {
 	if files := webui.Files(); files != nil {
 		web = webui.Handler(files)
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	h, err := hub.New(ctx, hub.Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: publicURL, Web: web})
 	if err != nil {
 		return err
 	}
+	defer func() {
+		cancel()
+		h.Wait()
+	}()
 	registered, err := passkeys.Registered(ctx)
 	if err != nil {
 		return err

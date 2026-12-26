@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 const (
 	enrolBodyLimit   = 1 << 10
 	machineNameLimit = 64
+	seenLimit        = 5 * time.Second
 )
 
 type enrolRequest struct {
@@ -66,7 +68,7 @@ func (h *Hub) enrol(w http.ResponseWriter, r *http.Request) {
 	_, _ = rand.Read(id)
 	token, tokenHash := auth.NewToken()
 	machine := store.Machine{ID: hex.EncodeToString(id), Name: name, CreatedAt: h.now().UTC().Truncate(time.Second)}
-	if err := h.store.AddMachine(r.Context(), machine, tokenHash); err != nil {
+	if err := h.store.AddMachine(context.WithoutCancel(r.Context()), machine, tokenHash); err != nil {
 		slog.ErrorContext(r.Context(), "enrol a machine", "error", err)
 		writeError(w, http.StatusInternalServerError, "could not enrol the machine")
 		return
@@ -82,6 +84,8 @@ func (h *Hub) enrol(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
+	h.linked.Add(1)
+	defer h.linked.Done()
 	token, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !found {
 		writeError(w, http.StatusUnauthorized, "a machine token is required")
@@ -154,9 +158,11 @@ func (h *Hub) detach(machineID string, link *relay.Link) {
 
 func (h *Hub) seen(machineID string) {
 	at := h.now().UTC().Truncate(time.Second)
-	// The request that opened the link is over by the time the link drops.
-	if err := h.store.TouchMachine(h.ctx, machineID, at); err != nil {
-		if !errors.Is(err, store.ErrNotFound) && h.ctx.Err() == nil {
+	// A link also drops because the hub stops, and that time must be kept too.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(h.ctx), seenLimit)
+	defer cancel()
+	if err := h.store.TouchMachine(ctx, machineID, at); err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
 			slog.Error("mark a machine as seen", "machine", machineID, "error", err)
 		}
 		return

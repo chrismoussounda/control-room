@@ -52,6 +52,7 @@ type Hub struct {
 	// a link that drops, as the terminals do.
 	titles map[string]map[string]string
 	pages  map[*page]struct{}
+	linked sync.WaitGroup
 }
 
 // New loads the machines; links opened later live until ctx ends.
@@ -81,6 +82,12 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 	}
 	cfg.Auth.OnLogout(h.dropPages)
 	return h, nil
+}
+
+// Wait returns once every link has been let go, after the hub's context has ended: until then the
+// store is still written to.
+func (h *Hub) Wait() {
+	h.linked.Wait()
 }
 
 func (h *Hub) Machines() []Machine {

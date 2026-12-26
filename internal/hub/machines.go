@@ -123,29 +123,30 @@ func (h *Hub) issueCode(w http.ResponseWriter, r *http.Request, purpose string) 
 
 func (h *Hub) revoke(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("machine")
-	err := h.store.RemoveMachine(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "unknown machine")
-		return
-	}
-	if err != nil {
+	// A client that leaves midway must not leave a machine that is removed but still linked.
+	err := h.store.RemoveMachine(context.WithoutCancel(r.Context()), id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		slog.ErrorContext(r.Context(), "revoke a machine", "error", err)
 		writeError(w, http.StatusInternalServerError, "could not revoke the machine")
 		return
 	}
 	h.mu.Lock()
-	name := h.machines[id].Name
+	machine, known := h.machines[id]
 	link := h.links[id]
 	delete(h.links, id)
 	delete(h.machines, id)
 	delete(h.sessions, id)
 	delete(h.titles, id)
 	h.mu.Unlock()
+	if !known {
+		writeError(w, http.StatusNotFound, "unknown machine")
+		return
+	}
 	if link != nil {
 		_ = link.Close()
 	}
 	h.machinesChanged()
-	h.recordNamed(r, store.KindMachineRevoked, name, "")
+	h.recordNamed(r, store.KindMachineRevoked, machine.Name, "")
 	w.WriteHeader(http.StatusNoContent)
 }
 

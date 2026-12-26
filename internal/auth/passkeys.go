@@ -266,7 +266,7 @@ func (s *Service) finishRegistration(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "store a passkey", err)
 		return
 	}
-	if err := s.store.AddPasskey(r.Context(), credential.ID, stored, s.now()); err != nil {
+	if err := s.store.AddPasskey(context.WithoutCancel(r.Context()), credential.ID, stored, s.now()); err != nil {
 		s.fail(w, r, "store a passkey", err)
 		return
 	}
@@ -324,7 +324,7 @@ func (s *Service) finishLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request, kind string) {
-	cookie, err := s.Login(r.Context())
+	cookie, err := s.Login(context.WithoutCancel(r.Context()))
 	if err != nil {
 		s.fail(w, r, "open a login", err)
 		return
@@ -344,7 +344,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request, kind string) {
 
 func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 	if login := s.LoginHash(r); login != nil {
-		if err := s.store.RemoveLogin(r.Context(), login); err != nil {
+		if err := s.store.RemoveLogin(context.WithoutCancel(r.Context()), login); err != nil {
 			s.fail(w, r, "close a login", err)
 			return
 		}

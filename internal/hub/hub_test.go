@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,6 +59,7 @@ func newFixtureWithPages(t *testing.T, web http.Handler) *fixture {
 	t.Cleanup(func() {
 		cancel()
 		srv.Close()
+		h.Wait()
 		_ = db.Close()
 	})
 	return &fixture{t: t, hub: h, codes: codes, url: srv.URL, login: login}
@@ -374,6 +376,60 @@ func TestJournalKeepsWhatAClientThatHungUpHadAsked(t *testing.T) {
 	})
 }
 
+func TestRevokeCutsAMachineWhoseRowIsAlreadyGone(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	if err := f.hub.store.RemoveMachine(context.Background(), desk.MachineID); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := f.do(http.MethodDelete, "/api/machines/"+desk.MachineID, ""); status != http.StatusNoContent {
+		t.Fatalf("revoke = %d", status)
+	}
+	if link, known := f.hub.link(desk.MachineID); link != nil || known {
+		t.Fatal("the machine is still linked")
+	}
+}
+
+func TestStoppingTheHubKeepsWhenAMachineWasLastSeen(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "hub.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close() //nolint:errcheck
+	public := &url.URL{Scheme: "https", Host: "hub.example"}
+	codes := auth.NewCodes(db, time.Now)
+	passkeys, err := auth.New(auth.Config{Store: db, Codes: codes, Now: time.Now, URL: public})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var later atomic.Int64
+	now := func() time.Time { return time.Unix(1_800_000_000+later.Load(), 0) }
+	h, err := New(ctx, Config{Store: db, Codes: codes, Auth: passkeys, Now: now, URL: public})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h.Handler())
+	defer srv.Close()
+	f := &fixture{t: t, hub: h, codes: codes, url: srv.URL}
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	f.waitFor("the first time seen", func() bool { return h.Machines()[0].LastSeenAt != nil })
+
+	later.Store(3600)
+	stop()
+	h.Wait()
+	machines, err := db.Machines(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := machines[0].LastSeenAt; at == nil || !at.Equal(now()) {
+		t.Fatalf("last seen at %v, want %v", at, now())
+	}
+}
+
 func TestJournalNamesATerminalThatOutlivedADrop(t *testing.T) {
 	f := newFixture(t)
 	desk := f.enrol("desk")
@@ -399,5 +455,23 @@ func TestJournalNamesATerminalThatOutlivedADrop(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Kind != store.KindTerminalClosed || entries[0].Detail != "shell · bank" {
 		t.Fatalf("journal = %+v", entries)
+	}
+}
+
+func TestRevokeGoesThroughWhenTheClientHasLeft(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+	req := httptest.NewRequestWithContext(gone, http.MethodDelete, "/api/machines/"+desk.MachineID, nil)
+	req.SetPathValue("machine", desk.MachineID)
+	f.hub.revoke(httptest.NewRecorder(), req)
+
+	if link, known := f.hub.link(desk.MachineID); link != nil || known {
+		t.Fatal("the machine is still linked")
+	}
+	if left, err := f.hub.store.Machines(context.Background()); err != nil || len(left) != 0 {
+		t.Fatalf("machines left = %+v, %v", left, err)
 	}
 }
