@@ -302,3 +302,18 @@ func TestAReaderThatIsCutOffHandsTheAnswersOver(t *testing.T) {
 		t.Error("the reader that kept up does not answer after the slow one was cut off")
 	}
 }
+
+func TestKillLeavesAnExitedTerminalAlone(t *testing.T) {
+	m := NewManager()
+	term, err := m.Start(shellSpec("echo done"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitDone(t, term)
+
+	term.Kill()
+
+	if code := term.Info().ExitCode; code != 0 {
+		t.Errorf("exit code after Kill = %d, want 0", code)
+	}
+}

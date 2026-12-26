@@ -13,11 +13,19 @@ import (
 // Closing the pseudo-terminal does not hang up while a read on it is in flight, so the session is
 // told directly.
 func hangUp(process *os.Process) {
-	_ = syscall.Kill(-process.Pid, syscall.SIGHUP)
+	signalGroup(process, syscall.SIGHUP)
 }
 
 func killTree(process *os.Process) {
-	_ = syscall.Kill(-process.Pid, syscall.SIGKILL)
+	signalGroup(process, syscall.SIGKILL)
+}
+
+// Once the process has been waited for, its pid can belong to another program.
+func signalGroup(process *os.Process, signal syscall.Signal) {
+	if process.Signal(syscall.Signal(0)) != nil {
+		return
+	}
+	_ = syscall.Kill(-process.Pid, signal)
 }
 
 // The page is always xterm.js, whatever terminal the agent itself was started from, if any.
