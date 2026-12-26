@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"testing"
 )
@@ -70,5 +71,29 @@ func TestRequestsFromOtherSitesAreRefused(t *testing.T) {
 				t.Fatalf("status = %d, want %d", resp.StatusCode, tt.want)
 			}
 		})
+	}
+}
+
+func TestPagesAreServedBesideTheAPI(t *testing.T) {
+	f := newFixtureWithPages(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "the app")
+	}))
+	f.login = nil
+	tests := []struct {
+		path string
+		want int
+		body string
+	}{
+		{"/", http.StatusOK, "the app"},
+		{"/login", http.StatusOK, "the app"},
+		{"/machines/m1/terminals/t1", http.StatusOK, "the app"},
+		{"/api/machines", http.StatusUnauthorized, `{"error":"login required"}`},
+		{"/api/unknown", http.StatusUnauthorized, `{"error":"login required"}`},
+		{"/api/auth/state", http.StatusOK, `{"authenticated":false,"registered":false}`},
+	}
+	for _, tt := range tests {
+		if status, body := f.do(http.MethodGet, tt.path, ""); status != tt.want || body != tt.body {
+			t.Errorf("GET %s = %d %s", tt.path, status, body)
+		}
 	}
 }

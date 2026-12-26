@@ -30,6 +30,11 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
+	return newFixtureWithPages(t, nil)
+}
+
+func newFixtureWithPages(t *testing.T, web http.Handler) *fixture {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "hub.db"))
 	if err != nil {
@@ -41,7 +46,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(ctx, Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: public})
+	h, err := New(ctx, Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: public, Web: web})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
@@ -17,6 +18,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/hub"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/store"
+	"github.com/chrismoussounda/control-room/internal/webui"
 )
 
 var version = "dev"
@@ -100,7 +102,11 @@ func serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	h, err := hub.New(ctx, hub.Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: publicURL})
+	var web http.Handler
+	if files := webui.Files(); files != nil {
+		web = webui.Handler(files)
+	}
+	h, err := hub.New(ctx, hub.Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: publicURL, Web: web})
 	if err != nil {
 		return err
 	}

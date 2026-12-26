@@ -30,6 +30,13 @@ jobs:
         with:
           version: v2.15.0
       - run: go test -race -count=1 ./...
+      - name: Build the hub with a web app inside
+        shell: bash
+        run: |
+          mkdir -p internal/webui/dist
+          echo "<!doctype html>" > internal/webui/dist/index.html
+          go vet -tags webui ./...
+          go test -tags webui -count=1 ./internal/webui
 
   web:
     runs-on: ubuntu-latest

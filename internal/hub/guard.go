@@ -16,6 +16,9 @@ func (h *Hub) Handler() http.Handler {
 	h.agentRoutes(mux)
 	h.auth.Routes(mux)
 	mux.Handle("/api/", h.auth.Require(private))
+	if h.web != nil {
+		mux.Handle("/", h.web)
+	}
 
 	crossOrigin := http.NewCrossOriginProtection()
 	// A proxy in front of the hub may rewrite Host; the page's origin is then still the hub's own.

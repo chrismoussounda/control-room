@@ -28,6 +28,8 @@ type Config struct {
 	Now   func() time.Time
 	// URL is the address people type to reach the hub.
 	URL *url.URL
+	// Web serves the app's pages; nil leaves the hub with its API only.
+	Web http.Handler
 }
 
 type Hub struct {
@@ -37,6 +39,7 @@ type Hub struct {
 	auth  *auth.Service
 	now   func() time.Time
 	url   *url.URL
+	web   http.Handler
 
 	pingEvery  time.Duration
 	inputLimit int
@@ -64,12 +67,13 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		auth:       cfg.Auth,
 		now:        cfg.Now,
 		url:        cfg.URL,
+		web:        cfg.Web,
+		pingEvery:  pagePingEvery,
+		inputLimit: channelInputLimit,
 		machines:   make(map[string]store.Machine, len(known)),
 		links:      map[string]*relay.Link{},
 		sessions:   map[string]json.RawMessage{},
 		titles:     map[string]map[string]string{},
-		pingEvery:  pagePingEvery,
-		inputLimit: channelInputLimit,
 		pages:      map[*page]struct{}{},
 	}
 	for _, m := range known {
