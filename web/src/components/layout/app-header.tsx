@@ -1,23 +1,26 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { AppControls, control } from "@/components/layout/app-controls";
 import { Mark } from "@/components/layout/mark";
 import { MachinePicker } from "@/components/machines/machine-picker";
-import { useLogout, useSignedIn } from "@/hooks/use-auth";
+import { useSignedIn } from "@/hooks/use-auth";
 import { useHubStatus } from "@/hooks/use-hub-status";
-import { useLanguage } from "@/hooks/use-language";
-import { useTheme } from "@/hooks/use-theme";
+import { usePageFrame } from "@/hooks/use-page-frame";
 import { cn } from "@/lib/utils";
-
-const control =
-  "min-h-11 px-1 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2";
 
 export function AppHeader() {
   const { t } = useTranslation();
   const status = useHubStatus();
   const signedIn = useSignedIn();
-  const logout = useLogout();
-  const { other, switchLanguage } = useLanguage();
-  const { theme, cycle } = useTheme();
+  const { phone, picker } = usePageFrame();
+  const showStatus =
+    signedIn && status !== "unknown" && !(phone && status === "connected");
+
+  const machinesLink = signedIn && (
+    <Link to="/machines" className={cn(control, "inline-flex items-center")}>
+      {t("machines.title")}
+    </Link>
+  );
 
   return (
     <header className="border-b-2 border-rule">
@@ -28,9 +31,9 @@ export function AppHeader() {
             {t("app.name")}
           </span>
         </Link>
-        <div className="ml-auto flex flex-wrap items-center gap-x-4">
-          {signedIn && <MachinePicker />}
-          {signedIn && status !== "unknown" && (
+        <div className="ml-auto flex items-center gap-x-4">
+          {signedIn && !phone && <MachinePicker />}
+          {showStatus && (
             <span
               className={cn(
                 "text-sm",
@@ -42,41 +45,13 @@ export function AppHeader() {
               {t(`app.${status}`)}
             </span>
           )}
-          <button
-            type="button"
-            className={control}
-            aria-label={t(`app.language.${other}`)}
-            onClick={switchLanguage}
-          >
-            {other.toUpperCase()}
-          </button>
-          <button
-            type="button"
-            className={control}
-            aria-label={t("theme.change")}
-            onClick={cycle}
-          >
-            {t(`theme.${theme}`)}
-          </button>
-          {signedIn && (
-            <Link
-              to="/machines"
-              className={cn(control, "inline-flex items-center")}
-            >
-              {t("machines.title")}
-            </Link>
-          )}
-          {signedIn && (
-            <button
-              type="button"
-              className={control}
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-            >
-              {t("login.signOut")}
-            </button>
-          )}
+          {phone ? machinesLink : <AppControls>{machinesLink}</AppControls>}
         </div>
+        {signedIn && phone && picker && (
+          <div className="basis-full">
+            <MachinePicker />
+          </div>
+        )}
       </div>
     </header>
   );

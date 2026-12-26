@@ -1,4 +1,5 @@
 import { Outlet, createRootRoute } from "@tanstack/react-router";
+import { AppFooter } from "@/components/layout/app-footer";
 import { AppHeader } from "@/components/layout/app-header";
 import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { useAuthGate } from "@/hooks/use-auth";
@@ -18,6 +19,7 @@ function RootLayout() {
         {gate.unreachable && <HubUnreachable retry={gate.retry} />}
         {gate.showPage && <Outlet />}
       </main>
+      <AppFooter />
     </div>
   );
 }

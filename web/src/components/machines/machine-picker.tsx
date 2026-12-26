@@ -12,7 +12,7 @@ export function MachinePicker() {
   return (
     <select
       aria-label={t("machines.shown")}
-      className="h-11 max-w-44 border-0 border-b border-rule bg-transparent px-1 text-base outline-none focus-visible:border-b-2 focus-visible:border-primary md:text-sm"
+      className="h-11 w-full border-0 border-rule bg-transparent text-base outline-none focus-visible:border-b-2 focus-visible:border-primary md:w-auto md:max-w-44 md:border-b md:px-1 md:text-sm"
       value={selected?.id ?? all}
       onChange={(event) => select(event.target.value || null)}
     >

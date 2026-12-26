@@ -15,7 +15,7 @@ export function TerminalLauncher() {
     <form
       onSubmit={launcher.submit}
       aria-label={t("terminals.new")}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-4 font-heading text-lg"
+      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b py-4 font-heading text-lg md:flex md:flex-wrap"
     >
       <span>{t("terminals.sentence.open")}</span>
       <select
@@ -57,7 +57,7 @@ export function TerminalLauncher() {
       <span>{t("terminals.sentence.in")}</span>
       <input
         aria-label={t("terminals.folder")}
-        className={`${blank} min-w-48 flex-1`}
+        className={`${blank} min-w-0 pl-2 md:min-w-48 md:flex-1 md:pl-1`}
         value={launcher.cwd}
         onChange={(event) => launcher.setCwd(event.target.value)}
         placeholder={t("terminals.folderHint")}
@@ -73,7 +73,7 @@ export function TerminalLauncher() {
       </datalist>
       <Button
         type="submit"
-        className="h-11 px-5 font-sans text-base font-semibold"
+        className="col-span-2 mt-3 h-11 px-5 font-sans text-base font-semibold md:mt-0"
         disabled={launcher.isPending || !launcher.canOpen}
       >
         {t("terminals.open")}
@@ -81,7 +81,7 @@ export function TerminalLauncher() {
       {launcher.failure && (
         <p
           role="alert"
-          className="basis-full font-sans text-base font-semibold text-destructive"
+          className="col-span-2 font-sans text-base font-semibold text-destructive md:basis-full"
         >
           {t(`terminals.failure.${launcher.failure}`)}
         </p>

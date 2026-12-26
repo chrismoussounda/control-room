@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { desk, hubAnswers, laptop, machinesFrame } from "@/test/hub";
+import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
 
@@ -14,6 +15,8 @@ vi.mock("@/hooks/use-terminal-stream", () => ({
     exitCode: undefined,
   }),
 }));
+
+afterEach(() => vi.unstubAllGlobals());
 
 const shell = {
   id: "ab12",
@@ -322,4 +325,17 @@ it("shows a new terminal without waiting for the other machines", async () => {
   expect(
     await screen.findByRole("heading", { name: "shell · bank" }),
   ).toBeInTheDocument();
+});
+
+it("leaves a terminal the whole height of a phone", async () => {
+  onAPhone();
+  hubAnswers({ machines: [desk, laptop], terminals: { m1: [shell] } });
+  renderApp("/machines/m1/terminals/ab12");
+
+  await screen.findByRole("heading", { name: "shell · bank" });
+  const top = screen.getByRole("banner");
+  expect(within(top).getByRole("link", { name: "Machines" })).toBeVisible();
+  expect(within(top).queryByRole("combobox")).toBeNull();
+  expect(within(top).queryByText("Connected")).toBeNull();
+  expect(screen.queryByRole("contentinfo")).toBeNull();
 });
