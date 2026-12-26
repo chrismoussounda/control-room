@@ -13,6 +13,7 @@ const (
 	KindMachineRevoked  = "machine_revoked"
 	KindTerminalOpened  = "terminal_opened"
 	KindTerminalClosed  = "terminal_closed"
+	KindSessionTaken    = "session_taken"
 
 	journalKept = 5000
 )
