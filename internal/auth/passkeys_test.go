@@ -28,6 +28,7 @@ type browser struct {
 
 type site struct {
 	t     *testing.T
+	db    *store.Store
 	codes *Codes
 	clock *clock
 	url   string
@@ -55,7 +56,7 @@ func newSite(t *testing.T) *site {
 		srv.Close()
 		_ = db.Close()
 	})
-	return &site{t: t, codes: codes, clock: c, url: srv.URL}
+	return &site{t: t, db: db, codes: codes, clock: c, url: srv.URL}
 }
 
 func (s *site) browser() *browser {
@@ -273,6 +274,27 @@ func TestChallengeIsAnsweredOnce(t *testing.T) {
 	b.client.Jar.SetCookies(site, ceremony)
 	if status, _ := b.send(http.MethodPost, "/api/auth/login/finish", response); status != http.StatusBadRequest {
 		t.Fatalf("the same answer again = %d", status)
+	}
+}
+
+func TestJournalNamesEachSignIn(t *testing.T) {
+	s := newSite(t)
+	b := s.browser()
+	if status := b.register(s.passkeyCode()); status != http.StatusNoContent {
+		t.Fatalf("registration = %d", status)
+	}
+	if status := b.signIn(); status != http.StatusNoContent {
+		t.Fatalf("sign-in = %d", status)
+	}
+	if status := s.browser().signIn(); status != http.StatusUnauthorized {
+		t.Fatalf("sign-in of a stranger = %d", status)
+	}
+	entries, err := s.db.Journal(context.Background(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Kind != store.KindLogin || entries[1].Kind != store.KindPasskeyAdded {
+		t.Fatalf("journal = %+v", entries)
 	}
 }
 

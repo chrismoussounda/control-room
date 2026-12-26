@@ -45,7 +45,10 @@ type Hub struct {
 	machines map[string]store.Machine
 	links    map[string]*relay.Link
 	sessions map[string]json.RawMessage
-	pages    map[*page]struct{}
+	// titles names the terminals opened through the hub, by machine, for the journal. They outlive
+	// a link that drops, as the terminals do.
+	titles map[string]map[string]string
+	pages  map[*page]struct{}
 }
 
 // New loads the machines; links opened later live until ctx ends.
@@ -61,11 +64,12 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		auth:       cfg.Auth,
 		now:        cfg.Now,
 		url:        cfg.URL,
-		pingEvery:  pagePingEvery,
-		inputLimit: channelInputLimit,
 		machines:   make(map[string]store.Machine, len(known)),
 		links:      map[string]*relay.Link{},
 		sessions:   map[string]json.RawMessage{},
+		titles:     map[string]map[string]string{},
+		pingEvery:  pagePingEvery,
+		inputLimit: channelInputLimit,
 		pages:      map[*page]struct{}{},
 	}
 	for _, m := range known {

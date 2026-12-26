@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -276,5 +277,122 @@ func TestIssuedCodeEnrolsAMachine(t *testing.T) {
 	code := body[strings.Index(body, `"code":"`)+8:][:9]
 	if _, err := agent.Enrol(context.Background(), http.DefaultClient, f.url, code, "desk"); err != nil {
 		t.Fatalf("enrol with the issued code %q: %v", code, err)
+	}
+}
+
+func TestJournalKeepsWhatWasDoneFromAfar(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	agentAPI := http.NewServeMux()
+	agentAPI.HandleFunc("POST /api/terminals", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusCreated, map[string]string{"id": "t1", "title": "claude profile3"})
+	})
+	agentAPI.HandleFunc("DELETE /api/terminals/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") == "unknown" {
+			writeError(w, http.StatusNotFound, "unknown terminal")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	f.connect(desk, agentAPI)
+
+	f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/terminals", `{"kind":"claude","cwd":"C:\\work"}`)
+	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/unknown", "")
+	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/t1", "")
+	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/older", "")
+	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID, "")
+
+	status, body := f.do(http.MethodGet, "/api/journal", "")
+	if status != http.StatusOK {
+		t.Fatalf("journal = %d %s", status, body)
+	}
+	var journal struct {
+		Entries []struct{ Kind, Machine, Detail string }
+	}
+	if err := json.Unmarshal([]byte(body), &journal); err != nil {
+		t.Fatal(err)
+	}
+	want := []struct{ Kind, Machine, Detail string }{
+		{"machine_revoked", "desk", ""},
+		{"terminal_closed", "desk", "older"},
+		{"terminal_closed", "desk", "claude profile3"},
+		{"terminal_opened", "desk", `claude profile3 in C:\work`},
+		{"machine_enrolled", "desk", ""},
+	}
+	if len(journal.Entries) != len(want) {
+		t.Fatalf("journal = %+v", journal.Entries)
+	}
+	for i, entry := range journal.Entries {
+		if entry != want[i] {
+			t.Errorf("entry %d = %+v, want %+v", i, entry, want[i])
+		}
+	}
+}
+
+func TestJournalKeepsWhatAClientThatHungUpHadAsked(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	asked := make(chan struct{})
+	agentAPI := http.NewServeMux()
+	agentAPI.HandleFunc("POST /api/terminals", func(w http.ResponseWriter, r *http.Request) {
+		close(asked)
+		select {
+		case <-r.Context().Done():
+		case <-time.After(300 * time.Millisecond):
+			writeJSON(w, http.StatusCreated, map[string]string{"id": "t1", "title": "shell"})
+		}
+	})
+	f.connect(desk, agentAPI)
+
+	ctx, hangUp := context.WithCancel(context.Background())
+	defer hangUp()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.url+"/api/machines/"+desk.MachineID+"/terminals", strings.NewReader(`{"kind":"shell"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(f.login)
+	go func() {
+		<-asked
+		hangUp()
+	}()
+	if resp, err := http.DefaultClient.Do(req); err == nil {
+		_ = resp.Body.Close()
+		t.Fatalf("the request was answered %d before the client hung up", resp.StatusCode)
+	}
+
+	f.waitFor("the terminal in the journal", func() bool {
+		entries, err := f.hub.store.Journal(context.Background(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(entries) == 1 && entries[0].Kind == store.KindTerminalOpened && entries[0].Machine == "desk"
+	})
+}
+
+func TestJournalNamesATerminalThatOutlivedADrop(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	agentAPI := http.NewServeMux()
+	agentAPI.HandleFunc("POST /api/terminals", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusCreated, map[string]string{"id": "t1", "title": "shell · bank"})
+	})
+	agentAPI.HandleFunc("DELETE /api/terminals/t1", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	drop := f.connect(desk, agentAPI)
+	f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/terminals", `{"kind":"shell"}`)
+	if err := drop(); err != nil {
+		t.Fatal(err)
+	}
+	f.waitFor("the machine to be offline", func() bool { return !f.online(desk.MachineID) })
+	f.connect(desk, agentAPI)
+	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/t1", "")
+
+	entries, err := f.hub.store.Journal(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Kind != store.KindTerminalClosed || entries[0].Detail != "shell · bank" {
+		t.Fatalf("journal = %+v", entries)
 	}
 }

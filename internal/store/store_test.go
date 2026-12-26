@@ -122,3 +122,23 @@ func TestCodes(t *testing.T) {
 		})
 	}
 }
+
+func TestJournalReturnsTheNewestFirst(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	at := time.Unix(1_800_000_000, 0).UTC()
+	for i, kind := range []string{KindLogin, KindMachineEnrolled, KindTerminalOpened} {
+		entry := Entry{At: at.Add(time.Duration(i) * time.Minute), Kind: kind, Machine: "desk", Detail: "d"}
+		if err := s.Record(ctx, entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := s.Journal(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Kind != KindTerminalOpened || entries[1].Kind != KindMachineEnrolled ||
+		!entries[0].At.Equal(at.Add(2*time.Minute)) || entries[0].Machine != "desk" {
+		t.Fatalf("journal = %+v", entries)
+	}
+}

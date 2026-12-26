@@ -26,6 +26,8 @@ const (
 	// Anyone who reaches the hub can start a login ceremony; the oldest ones give way past this count.
 	ceremonyLimit = 64
 	bodyLimit     = 16 << 10
+	// The journal names the device by its User-Agent, which the client chooses.
+	deviceNameLimit = 200
 )
 
 type Config struct {
@@ -268,7 +270,7 @@ func (s *Service) finishRegistration(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "store a passkey", err)
 		return
 	}
-	s.signIn(w, r)
+	s.signIn(w, r, store.KindPasskeyAdded)
 }
 
 func (s *Service) beginLogin(w http.ResponseWriter, r *http.Request) {
@@ -318,14 +320,22 @@ func (s *Service) finishLogin(w http.ResponseWriter, r *http.Request) {
 			slog.ErrorContext(r.Context(), "update a passkey", "error", err)
 		}
 	}
-	s.signIn(w, r)
+	s.signIn(w, r, store.KindLogin)
 }
 
-func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
+func (s *Service) signIn(w http.ResponseWriter, r *http.Request, kind string) {
 	cookie, err := s.Login(r.Context())
 	if err != nil {
 		s.fail(w, r, "open a login", err)
 		return
+	}
+	device := r.UserAgent()
+	if len(device) > deviceNameLimit {
+		device = device[:deviceNameLimit]
+	}
+	entry := store.Entry{At: s.now().UTC(), Kind: kind, Detail: device}
+	if err := s.store.Record(context.WithoutCancel(r.Context()), entry); err != nil {
+		slog.ErrorContext(r.Context(), "write the journal", "error", err)
 	}
 	http.SetCookie(w, cookie)
 	http.SetCookie(w, s.cookie(ceremonyCookie, "", -time.Second))

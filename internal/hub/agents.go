@@ -77,6 +77,7 @@ func (h *Hub) enrol(w http.ResponseWriter, r *http.Request) {
 	h.machinesChanged()
 	// A page waits for the session list of every machine it is shown, even an empty one.
 	h.publish(func(p *page) { p.sessionsChanged(machine.ID) })
+	h.recordNamed(r, store.KindMachineEnrolled, machine.Name, "")
 	writeJSON(w, http.StatusCreated, enrolResponse{ID: machine.ID, Name: machine.Name, Token: token})
 }
 
