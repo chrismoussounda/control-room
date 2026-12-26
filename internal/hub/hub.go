@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"sort"
 	"sync"
 	"time"
@@ -23,14 +24,19 @@ type Machine struct {
 type Config struct {
 	Store *store.Store
 	Codes *auth.Codes
+	Auth  *auth.Service
 	Now   func() time.Time
+	// URL is the address people type to reach the hub.
+	URL *url.URL
 }
 
 type Hub struct {
 	ctx   context.Context
 	store *store.Store
 	codes *auth.Codes
+	auth  *auth.Service
 	now   func() time.Time
+	url   *url.URL
 
 	mu       sync.Mutex
 	machines map[string]store.Machine
@@ -47,7 +53,9 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		ctx:      ctx,
 		store:    cfg.Store,
 		codes:    cfg.Codes,
+		auth:     cfg.Auth,
 		now:      cfg.Now,
+		url:      cfg.URL,
 		machines: make(map[string]store.Machine, len(known)),
 		links:    map[string]*relay.Link{},
 	}
@@ -55,13 +63,6 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		h.machines[m.ID] = m
 	}
 	return h, nil
-}
-
-func (h *Hub) Handler() http.Handler {
-	mux := http.NewServeMux()
-	h.agentRoutes(mux)
-	h.machineRoutes(mux)
-	return mux
 }
 
 func (h *Hub) Machines() []Machine {

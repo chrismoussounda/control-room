@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -23,7 +24,7 @@ var version = "dev"
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: hub [-version] <serve|enrol> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: hub [-version] <serve|enrol|passkey> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -38,6 +39,8 @@ func main() {
 		err = serve(ctx, flag.Args()[1:])
 	case "enrol":
 		err = printCode(ctx, flag.Args()[1:], auth.PurposeMachine)
+	case "passkey":
+		err = printCode(ctx, flag.Args()[1:], auth.PurposePasskey)
 	default:
 		stop()
 		flag.Usage()
@@ -76,10 +79,15 @@ func serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := flags.String("addr", "127.0.0.1:7420", "loopback address to listen on")
 	database := flags.String("db", defaultDatabase(), "database file")
+	public := flags.String("url", "", "address people type to reach the hub (default: http://localhost and the port of -addr)")
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
 		}
+		return err
+	}
+	publicURL, err := publicAddress(*public, *addr)
+	if err != nil {
 		return err
 	}
 	db, err := openStore(ctx, *database)
@@ -87,13 +95,50 @@ func serve(ctx context.Context, args []string) error {
 		return err
 	}
 	defer db.Close() //nolint:errcheck
-	h, err := hub.New(ctx, hub.Config{Store: db, Codes: auth.NewCodes(db, time.Now), Now: time.Now})
+	codes := auth.NewCodes(db, time.Now)
+	passkeys, err := auth.New(auth.Config{Store: db, Codes: codes, Now: time.Now, URL: publicURL})
+	if err != nil {
+		return err
+	}
+	h, err := hub.New(ctx, hub.Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: publicURL})
+	if err != nil {
+		return err
+	}
+	registered, err := passkeys.Registered(ctx)
 	if err != nil {
 		return err
 	}
 	return server.Run(ctx, *addr, h.Handler(), func(listening net.Addr) {
-		fmt.Printf("listening on http://%s\n", listening)
+		fmt.Printf("listening on http://%s for %s\n", listening, publicURL)
+		if registered {
+			return
+		}
+		code, _, err := codes.Issue(ctx, auth.PurposePasskey)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return
+		}
+		fmt.Printf("no passkey yet: open %s and create one with the code %s (10 minutes; `hub passkey` gives another)\n", publicURL, code)
 	})
+}
+
+// Passkeys are bound to the name in the address bar, so the hub has to know it.
+func publicAddress(given, addr string) (*url.URL, error) {
+	if given == "" {
+		_, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, fmt.Errorf("read the address %q: %w", addr, err)
+		}
+		given = "http://" + net.JoinHostPort("localhost", port)
+	}
+	u, err := url.Parse(given)
+	if err != nil {
+		return nil, fmt.Errorf("read the address %q: %w", given, err)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("the address %q must start with http:// or https://", given)
+	}
+	return &url.URL{Scheme: u.Scheme, Host: u.Host}, nil
 }
 
 func printCode(ctx context.Context, args []string, purpose string) error {

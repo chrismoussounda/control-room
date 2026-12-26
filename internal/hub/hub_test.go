@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,6 +23,8 @@ type fixture struct {
 	hub   *Hub
 	codes *auth.Codes
 	url   string
+	// login is sent with every request of do; a test that plays a stranger sets it to nil.
+	login *http.Cookie
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -32,7 +35,16 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	codes := auth.NewCodes(db, time.Now)
-	h, err := New(ctx, Config{Store: db, Codes: codes, Now: time.Now})
+	public := &url.URL{Scheme: "https", Host: "hub.example"}
+	passkeys, err := auth.New(auth.Config{Store: db, Codes: codes, Now: time.Now, URL: public})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(ctx, Config{Store: db, Codes: codes, Auth: passkeys, Now: time.Now, URL: public})
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := passkeys.Login(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +54,7 @@ func newFixture(t *testing.T) *fixture {
 		srv.Close()
 		_ = db.Close()
 	})
-	return &fixture{t: t, hub: h, codes: codes, url: srv.URL}
+	return &fixture{t: t, hub: h, codes: codes, url: srv.URL, login: login}
 }
 
 func (f *fixture) enrol(name string) agent.Config {
@@ -104,6 +116,9 @@ func (f *fixture) do(method, path, body string) (int, string) {
 	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if f.login != nil {
+		req.AddCookie(f.login)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
