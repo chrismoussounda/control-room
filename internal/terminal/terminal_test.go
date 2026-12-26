@@ -3,7 +3,10 @@ package terminal
 import (
 	"bytes"
 	"errors"
+	"os"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -367,5 +370,45 @@ func TestKillLeavesAnExitedTerminalAlone(t *testing.T) {
 
 	if code := term.Info().ExitCode; code != 0 {
 		t.Errorf("exit code after Kill = %d, want 0", code)
+	}
+}
+
+func TestAProcessIsFoundInTheTerminalItWasStartedIn(t *testing.T) {
+	m := NewManager()
+	defer m.CloseAll()
+	script := "sh -c 'echo pid=$$end; sleep 60'; echo"
+	if runtime.GOOS == "windows" {
+		script = `powershell -NoProfile -Command echo pid=$($PID)end; Start-Sleep 60`
+	}
+	if _, err := m.Start(interactiveSpec()); err != nil {
+		t.Fatal(err)
+	}
+	term, err := m.Start(shellSpec(script))
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, output, detach := term.Attach()
+	defer detach()
+	seen := append([]byte{}, replay...)
+	found := regexp.MustCompile(`pid=(\d+)end`)
+	deadline := time.After(testTimeout)
+	for !found.Match(seen) {
+		select {
+		case chunk := <-output:
+			seen = append(seen, chunk...)
+		case <-deadline:
+			t.Fatalf("no pid in %q", seen)
+		}
+	}
+	child, err := strconv.Atoi(string(found.FindSubmatch(seen)[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := m.Holding(child); got != term.Info().ID {
+		t.Errorf("the child is in terminal %q, want %q", got, term.Info().ID)
+	}
+	if got := m.Holding(os.Getpid()); got != "" {
+		t.Errorf("a process outside every terminal is in %q", got)
 	}
 }

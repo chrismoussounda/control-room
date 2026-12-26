@@ -93,3 +93,24 @@ func (m *Manager) CloseAll() {
 		}
 	}
 }
+
+// Holding returns the id of the running terminal that pid was started in, however deep, or "".
+func (m *Manager) Holding(pid int) string {
+	roots := map[int]string{}
+	m.mu.Lock()
+	for id, t := range m.terminals {
+		if !t.Info().Exited {
+			roots[t.cmd.Process.Pid] = id
+		}
+	}
+	m.mu.Unlock()
+	if len(roots) == 0 {
+		return ""
+	}
+	for _, holder := range lineage(pid) {
+		if id, found := roots[holder]; found {
+			return id
+		}
+	}
+	return ""
+}
