@@ -4,27 +4,66 @@ A control room for Claude Code sessions: see and drive every session of every pr
 
 ## Parts
 
-- `cmd/agent`: runs on each machine, starts sessions and shells in pseudo-terminals and reads local session files.
-- `cmd/hub`: one always-on server that agents connect out to; serves the web app and sends notifications.
-- `web/`: the React app (installable PWA) with the session list and terminal.
+- `cmd/agent`: runs on each machine, starts sessions and shells in pseudo-terminals, reads local session files and keeps one outgoing link to the hub. It listens on no port.
+- `cmd/hub`: one server that agents connect out to; it serves the web app, signs its owner in with passkeys, relays each machine's API and keeps the machines, the logins and a journal in SQLite.
+- `web/`: the React app with the session list of every machine, the terminals, the machines page and the login.
 
 ## Run it
 
-```sh
-go run ./cmd/agent sessions
-go run ./cmd/agent serve
-```
-
-Then, in `web/`, open the app on http://localhost:5173:
+Build the hub with the web app inside, and the agent:
 
 ```sh
-pnpm install
-pnpm dev
+pnpm --dir web install
+pnpm --dir web exec vite build --outDir ../internal/webui/dist --emptyOutDir
+go build -tags webui -o bin/ ./cmd/hub
+go build -o bin/ ./cmd/agent
 ```
 
-The page lists the open sessions, kept up to date by the agent, and opens terminals on this machine: a shell, or a new Claude session under the profile you pick. A terminal keeps running when the page is closed; open it again from the list.
+Start the hub. It listens on the loopback interface only and prints a one-time code while no passkey exists:
 
-The agent has no login yet: it listens on the loopback interface only and refuses requests that come from other sites.
+```sh
+bin/hub serve
+```
+
+Open http://localhost:7420, type the code and create the passkey. Then enrol this machine with the code and the command the Machines page gives, and link it:
+
+```sh
+bin/agent enrol -hub http://localhost:7420 -code XXXX-XXXX
+bin/agent connect
+```
+
+The page lists the open sessions of every linked machine, kept up to date as they change, and opens terminals on the machine you pick: a shell, or a new Claude session under one of its profiles. A terminal keeps running when the page is closed; open it again from the list.
+
+`hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
+
+## Reach it from other devices
+
+The hub and the agents never get a public port. Put the hub's machine and your devices in one Tailscale network, let Tailscale publish the hub's loopback port over HTTPS inside that network, and tell the hub the name people type, because passkeys are bound to it:
+
+```sh
+tailscale serve --bg 7420
+bin/hub serve -url https://<machine>.<tailnet>.ts.net
+```
+
+Agents on other machines enrol with that same address. A passkey belongs to one address: one created on `localhost` does not sign in under the Tailscale name, so run `hub passkey` and create one there.
+
+## Security
+
+- Every route but the agents' and the login ones needs a login; requests that come from another site or under another host name are refused.
+- A machine holds a token of its own, kept in its user's settings folder; revoking the machine in the Machines page cuts its link at once.
+- One-time codes last 10 minutes and work once; five wrong codes lock the door for a minute.
+- The journal keeps sign-ins, new passkeys, enrolments, revocations and each terminal opened or closed through the hub. It does not keep what is typed.
+
+## Develop
+
+Run the hub for the Vite address, then the dev server, which proxies `/api` to the hub:
+
+```sh
+go run ./cmd/hub serve -url http://localhost:5173
+pnpm --dir web dev
+```
+
+`agent serve` still offers the agent's API on the loopback interface, without a login, for work on the agent alone; `agent sessions` prints the session table.
 
 ## Contributing
 
