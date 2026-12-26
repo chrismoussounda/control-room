@@ -52,7 +52,7 @@ it("opens a Claude session for the chosen profile and shows its terminal", async
       name: "Claude (claude-profile3)",
     }),
   );
-  await user.click(within(form).getByRole("textbox"));
+  await user.click(within(form).getByRole("combobox", { name: "Folder" }));
   await user.paste("C:\\work\\bank");
   await user.click(within(form).getByRole("button", { name: "Open" }));
 
@@ -212,6 +212,41 @@ it("does not ask a machine that is offline for its terminals", async () => {
   expect(asked).toBe(0);
 });
 
+it("offers the folders of the machine's open sessions for a new terminal", async () => {
+  const open = (id: string, cwd: string) => ({
+    profile: "claude",
+    pid: 1,
+    id,
+    name: id,
+    cwd,
+    status: "idle",
+    startedAt: "2026-12-25T10:00:00Z",
+    statusSince: "2026-12-25T10:00:00Z",
+    contextTokens: 0,
+  });
+  hubAnswers({
+    profiles,
+    sessions: {
+      m1: [
+        open("a", "C:\\work\\shop"),
+        open("b", "C:\\work\\bank"),
+        open("c", "C:\\work\\shop"),
+      ],
+    },
+  });
+  renderApp("/");
+
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  const field = within(form).getByRole("combobox", { name: "Folder" });
+  await waitFor(() =>
+    expect(
+      [...(field as HTMLInputElement).list!.options].map(
+        (option) => option.value,
+      ),
+    ).toEqual(["C:\\work\\bank", "C:\\work\\shop"]),
+  );
+});
+
 it("stays on the machine of the form when that machine drops", async () => {
   hubAnswers({ machines: [desk, laptop], profiles });
   let push: (frame: string) => void = () => {};
@@ -223,7 +258,10 @@ it("stays on the machine of the form when that machine drops", async () => {
   const user = userEvent.setup();
   renderApp("/");
   const form = await screen.findByRole("form", { name: "New terminal" });
-  await user.type(within(form).getByRole("textbox"), "work");
+  await user.type(
+    within(form).getByRole("combobox", { name: "Folder" }),
+    "work",
+  );
 
   push(machinesFrame([{ ...desk, online: false }, laptop]));
 
@@ -247,7 +285,10 @@ it("moves to the first machine that comes up when none was online", async () => 
   const user = userEvent.setup();
   renderApp("/");
   const form = await screen.findByRole("form", { name: "New terminal" });
-  await user.type(within(form).getByRole("textbox"), "work");
+  await user.type(
+    within(form).getByRole("combobox", { name: "Folder" }),
+    "work",
+  );
 
   push(machinesFrame([off, laptop]));
 

@@ -1,7 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api";
+import { sessionFolders } from "@/lib/session-folders";
 import { requestFor, shellTarget } from "@/lib/terminal-stream";
+import { useChannelStore } from "@/stores/channel";
 import { useMachineScope } from "./use-machines";
 import { useCreateTerminal, useProfiles } from "./use-terminals";
 
@@ -30,6 +32,8 @@ export function useTerminalLauncher() {
   const canOpen = machine?.online ?? false;
   const profiles = useProfiles(canOpen ? machine.id : undefined).data ?? [];
   const current = profiles.includes(target) ? target : shellTarget;
+  const sessions = useChannelStore((state) => state.sessions);
+  const folders = sessionFolders(machine && sessions[machine.id]);
 
   // A form that is being filled in must not move to another machine when this one drops.
   const stay = () => {
@@ -68,6 +72,7 @@ export function useTerminalLauncher() {
       stay();
       setCwd(next);
     },
+    folders,
     submit,
     isPending: create.isPending,
     failure: canOpen ? failureOf(create.error) : ("offline" as const),

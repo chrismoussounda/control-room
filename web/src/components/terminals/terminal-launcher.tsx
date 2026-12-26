@@ -61,10 +61,16 @@ export function TerminalLauncher() {
         value={launcher.cwd}
         onChange={(event) => launcher.setCwd(event.target.value)}
         placeholder={t("terminals.folderHint")}
+        list="terminal-folders"
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
       />
+      <datalist id="terminal-folders">
+        {launcher.folders.map((folder) => (
+          <option key={folder} value={folder} />
+        ))}
+      </datalist>
       <Button
         type="submit"
         className="h-11 px-5 font-sans text-base font-semibold"
