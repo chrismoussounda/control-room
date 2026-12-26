@@ -4,6 +4,7 @@ import { SectionHeading } from "@/components/layout/section-heading";
 import { EnrolPanel } from "./enrol-panel";
 import { JournalList } from "./journal-list";
 import { MachinesList } from "./machines-list";
+import { NotificationsPanel } from "./notifications-panel";
 
 export function MachinesScreen() {
   const { t } = useTranslation();
@@ -20,6 +21,10 @@ export function MachinesScreen() {
         <SectionHeading id="machines-title" title={t("machines.title")} />
         <MachinesList />
         <EnrolPanel />
+      </section>
+      <section aria-labelledby="device-title">
+        <SectionHeading id="device-title" title={t("notifications.title")} />
+        <NotificationsPanel />
       </section>
       <section aria-labelledby="journal-title">
         <SectionHeading id="journal-title" title={t("journal.title")} />

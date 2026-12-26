@@ -125,6 +125,19 @@ export const fr = {
     all: "Toutes les machines",
     offlineName: "{{name}} (hors ligne)",
   },
+  notifications: {
+    title: "Cet appareil",
+    start: "Activer les notifications",
+    stop: "Arrêter les notifications",
+    retry: "Vérifier à nouveau",
+    hint: "Prévient quand une session attend votre réponse.",
+    on: "Cet appareil est prévenu quand une session attend votre réponse.",
+    unsupported: "Ce navigateur ne sait pas recevoir de notifications ici.",
+    blocked:
+      "Les notifications sont bloquées pour cette adresse : autorisez-les dans les réglages du navigateur.",
+    failed: "Les notifications n'ont pas pu être modifiées.",
+    unchecked: "Les notifications de cet appareil n'ont pas pu être vérifiées.",
+  },
   journal: {
     title: "Journal",
     empty: "Rien dans le journal.",

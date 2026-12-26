@@ -127,6 +127,19 @@ export const en: typeof fr = {
     all: "All machines",
     offlineName: "{{name}} (offline)",
   },
+  notifications: {
+    title: "This device",
+    start: "Turn notifications on",
+    stop: "Turn notifications off",
+    retry: "Check again",
+    hint: "Tells you when a session waits for your answer.",
+    on: "This device is told when a session waits for your answer.",
+    unsupported: "This browser cannot receive notifications here.",
+    blocked:
+      "Notifications are blocked for this address: allow them in the browser's settings.",
+    failed: "The notifications could not be changed.",
+    unchecked: "The notifications of this device could not be checked.",
+  },
   journal: {
     title: "Journal",
     empty: "Nothing in the journal.",

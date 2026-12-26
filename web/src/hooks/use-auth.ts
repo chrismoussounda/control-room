@@ -36,11 +36,13 @@ export function useAuthGate() {
 
 export function useMarkSignedIn() {
   const queryClient = useQueryClient();
-  return () =>
+  return () => {
+    queryClient.removeQueries({ queryKey: queryKeys.push });
     queryClient.setQueryData(queryKeys.auth, {
       authenticated: true,
       registered: true,
     });
+  };
 }
 
 export function useLogout() {

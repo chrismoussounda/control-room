@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { useAuthGate } from "@/hooks/use-auth";
 import { useChannel } from "@/hooks/use-channel";
+import { useDeviceNotified } from "@/hooks/use-notifications";
 import { useTabTitle } from "@/hooks/use-tab-title";
 
 export const Route = createRootRoute({ component: RootLayout });
@@ -11,6 +12,7 @@ export const Route = createRootRoute({ component: RootLayout });
 function RootLayout() {
   const gate = useAuthGate();
   useChannel(gate.signedIn);
+  useDeviceNotified(gate.signedIn);
   useTabTitle();
   return (
     <div className="flex min-h-svh flex-col bg-background text-base text-foreground">
