@@ -274,7 +274,7 @@ func (t *Terminal) Kill() {
 		case <-t.done:
 		case <-time.After(killGrace):
 			if t.cmd.Process != nil {
-				_ = t.cmd.Process.Kill()
+				killTree(t.cmd.Process)
 			}
 		}
 	}()
