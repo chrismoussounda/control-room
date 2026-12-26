@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Mark } from "@/components/layout/mark";
 import { MachinePicker } from "@/components/machines/machine-picker";
@@ -21,10 +22,12 @@ export function AppHeader() {
   return (
     <header className="border-b-2 border-rule">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 py-2 md:px-7">
-        <Mark />
-        <span className="font-heading text-2xl font-semibold tracking-tight">
-          {t("app.name")}
-        </span>
+        <Link to="/" className="flex items-center gap-x-4">
+          <Mark />
+          <span className="font-heading text-2xl font-semibold tracking-tight">
+            {t("app.name")}
+          </span>
+        </Link>
         <div className="ml-auto flex flex-wrap items-center gap-x-4">
           {signedIn && <MachinePicker />}
           {signedIn && status !== "unknown" && (
@@ -55,6 +58,14 @@ export function AppHeader() {
           >
             {t(`theme.${theme}`)}
           </button>
+          {signedIn && (
+            <Link
+              to="/machines"
+              className={cn(control, "inline-flex items-center")}
+            >
+              {t("machines.title")}
+            </Link>
+          )}
           {signedIn && (
             <button
               type="button"

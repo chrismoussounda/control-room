@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { SessionsList } from "@/components/sessions/sessions-list";
@@ -43,6 +44,14 @@ export function SessionsView() {
       {count === 0 && (
         <p className="border-b py-10 font-heading text-lg text-muted-foreground italic">
           {t(`sessions.${empty}`)}
+          {empty === "noMachine" && (
+            <Link
+              to="/machines"
+              className="ml-3 font-sans text-base text-foreground not-italic underline underline-offset-4"
+            >
+              {t("machines.enrol")}
+            </Link>
+          )}
         </p>
       )}
 

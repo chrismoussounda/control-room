@@ -6,7 +6,7 @@ export const desk = {
   name: "desk",
   online: true,
   createdAt: "2026-12-01T10:00:00Z",
-  lastSeenAt: null,
+  lastSeenAt: null as string | null,
 };
 
 export const laptop = { ...desk, id: "m2", name: "laptop" };

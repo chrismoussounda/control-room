@@ -18,3 +18,10 @@ export const machinesResponseSchema = z.object({
 });
 
 export type Machine = z.infer<typeof machineSchema>;
+
+export const oneTimeCodeSchema = z.object({
+  code: z.string(),
+  expiresAt: z.coerce.date(),
+});
+
+export type OneTimeCode = z.infer<typeof oneTimeCodeSchema>;

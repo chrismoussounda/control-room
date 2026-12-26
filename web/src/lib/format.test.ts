@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderName, since, thousands } from "./format";
+import { enrolCommand, folderName, since, thousands } from "./format";
 
 const now = new Date("2026-12-25T12:00:00Z");
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -40,5 +40,13 @@ describe("folderName", () => {
     ["", ""],
   ])("%s", (path, expected) => {
     expect(folderName(path)).toBe(expected);
+  });
+});
+
+describe("enrolCommand", () => {
+  it("is the command to run on the machine to enrol", () => {
+    expect(enrolCommand("https://hub.example", "ABCD-1234")).toBe(
+      "agent enrol -hub https://hub.example -code ABCD-1234",
+    );
   });
 });

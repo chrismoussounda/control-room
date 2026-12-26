@@ -32,3 +32,18 @@ export function folderName(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts.at(-1) ?? path;
 }
+
+export function dateTime(date: Date, language: string): string {
+  return date.toLocaleString(language, {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+export function clockTime(date: Date, language: string): string {
+  return date.toLocaleTimeString(language, { timeStyle: "short" });
+}
+
+export function enrolCommand(hub: string, code: string): string {
+  return `agent enrol -hub ${hub} -code ${code}`;
+}

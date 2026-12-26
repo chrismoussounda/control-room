@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MachinesIndexRouteImport } from './routes/machines.index'
 import { Route as MachinesMachineIdTerminalsIdRouteImport } from './routes/machines.$machineId.terminals.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MachinesIndexRoute = MachinesIndexRouteImport.update({
+  id: '/machines/',
+  path: '/machines/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MachinesMachineIdTerminalsIdRoute =
   MachinesMachineIdTerminalsIdRouteImport.update({
     id: '/machines/$machineId/terminals/$id',
@@ -33,30 +39,40 @@ const MachinesMachineIdTerminalsIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/machines/': typeof MachinesIndexRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/machines': typeof MachinesIndexRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/machines/': typeof MachinesIndexRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/machines/$machineId/terminals/$id'
+  fullPaths:
+    '/' | '/login' | '/machines/' | '/machines/$machineId/terminals/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/machines/$machineId/terminals/$id'
-  id: '__root__' | '/' | '/login' | '/machines/$machineId/terminals/$id'
+  to: '/' | '/login' | '/machines' | '/machines/$machineId/terminals/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/machines/'
+    | '/machines/$machineId/terminals/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  MachinesIndexRoute: typeof MachinesIndexRoute
   MachinesMachineIdTerminalsIdRoute: typeof MachinesMachineIdTerminalsIdRoute
 }
 
@@ -76,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/machines/': {
+      id: '/machines/'
+      path: '/machines'
+      fullPath: '/machines/'
+      preLoaderRoute: typeof MachinesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/machines/$machineId/terminals/$id': {
       id: '/machines/$machineId/terminals/$id'
       path: '/machines/$machineId/terminals/$id'
@@ -89,6 +112,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  MachinesIndexRoute: MachinesIndexRoute,
   MachinesMachineIdTerminalsIdRoute: MachinesMachineIdTerminalsIdRoute,
 }
 export const routeTree = rootRouteImport

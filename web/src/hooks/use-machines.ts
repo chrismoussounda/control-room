@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { machinesApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
@@ -31,4 +31,16 @@ export function useMachineScope() {
       select,
     };
   }, [data, stored, select]);
+}
+
+export function useRevokeMachine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: machinesApi.revoke,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.machines }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.journal }),
+      ]),
+  });
 }

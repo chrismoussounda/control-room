@@ -3,6 +3,7 @@ import {
   passkeyOptionsSchema,
   type AuthState,
 } from "@/lib/auth-schema";
+import { oneTimeCodeSchema, type OneTimeCode } from "@/lib/machine-schema";
 import { passkey } from "@/lib/passkey";
 import { call, post } from "./http";
 
@@ -27,6 +28,11 @@ export const authApi = {
     const publicKey = await options("/api/auth/login/begin");
     const credential = await passkey.get(publicKey);
     await call("/api/auth/login/finish", post(credential));
+  },
+
+  async deviceCode(): Promise<OneTimeCode> {
+    const response = await call("/api/auth/codes", post());
+    return oneTimeCodeSchema.parse(await response.json());
   },
 
   async logout(): Promise<void> {
