@@ -102,6 +102,11 @@ export const en: typeof fr = {
       right: "Right",
       short: { escape: "Esc", tab: "Tab", backTab: "⇧Tab" },
     },
+    replies: {
+      title: "Quick replies",
+      choice: "Choice {{choice}}",
+      enter: "Enter",
+    },
     failure: {
       folder: "This folder does not exist on this machine.",
       offline: "This machine is offline.",

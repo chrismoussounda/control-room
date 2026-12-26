@@ -100,6 +100,11 @@ export const fr = {
       right: "Droite",
       short: { escape: "Éch", tab: "Tab", backTab: "⇧Tab" },
     },
+    replies: {
+      title: "Réponses rapides",
+      choice: "Choix {{choice}}",
+      enter: "Entrée",
+    },
     failure: {
       folder: "Ce dossier n'existe pas sur cette machine.",
       offline: "Cette machine est hors ligne.",

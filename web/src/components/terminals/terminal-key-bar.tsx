@@ -2,6 +2,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TerminalKey } from "@/lib/terminal-keys";
 import { cn } from "@/lib/utils";
+import { touchBar, touchKey } from "./touch-bar";
 
 const words = ["escape", "tab", "backTab"] as const;
 const arrows = [
@@ -10,9 +11,6 @@ const arrows = [
   ["down", ArrowDown],
   ["right", ArrowRight],
 ] as const;
-
-const button =
-  "flex h-11 items-center justify-center text-sm text-foreground select-none active:bg-muted disabled:text-muted-foreground";
 
 export function TerminalKeyBar({
   press,
@@ -31,7 +29,7 @@ export function TerminalKeyBar({
     <div
       role="toolbar"
       aria-label={t("terminals.keys.title")}
-      className="-mx-4 grid touch-manipulation grid-cols-9 border-t border-rule md:mx-0 md:hidden md:pointer-coarse:grid"
+      className={`${touchBar} grid-cols-9`}
       // A button that takes the focus from the terminal would close the phone's keyboard.
       onMouseDown={(event) => event.preventDefault()}
     >
@@ -39,7 +37,7 @@ export function TerminalKeyBar({
         <button
           key={key}
           type="button"
-          className={button}
+          className={touchKey}
           aria-label={t(`terminals.keys.${key}`)}
           disabled={disabled}
           onClick={() => press(key)}
@@ -50,7 +48,7 @@ export function TerminalKeyBar({
       <button
         type="button"
         className={cn(
-          button,
+          touchKey,
           ctrl && "bg-primary text-primary-foreground active:bg-primary",
         )}
         aria-label={t("terminals.keys.ctrl")}
@@ -62,7 +60,7 @@ export function TerminalKeyBar({
       </button>
       <button
         type="button"
-        className={button}
+        className={touchKey}
         aria-label={t("terminals.keys.interrupt")}
         disabled={disabled}
         onClick={() => press("interrupt")}
@@ -73,7 +71,7 @@ export function TerminalKeyBar({
         <button
           key={key}
           type="button"
-          className={button}
+          className={touchKey}
           aria-label={t(`terminals.keys.${key}`)}
           disabled={disabled}
           onClick={() => press(key)}

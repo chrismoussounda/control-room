@@ -2,7 +2,13 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
-import { desk, hubAnswers, laptop, machinesFrame } from "@/test/hub";
+import {
+  desk,
+  hubAnswers,
+  laptop,
+  machinesFrame,
+  sessionsFrame,
+} from "@/test/hub";
 import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
@@ -365,4 +371,41 @@ it("leaves a terminal the whole height of a phone", async () => {
   expect(within(top).queryByRole("combobox")).toBeNull();
   expect(within(top).queryByText("Connected")).toBeNull();
   expect(screen.queryByRole("contentinfo")).toBeNull();
+});
+
+it("offers quick replies while the terminal's session waits for an answer", async () => {
+  const session = (status: string) => ({
+    profile: "claude",
+    pid: 1,
+    id: "a",
+    name: "bank",
+    cwd: "/work/bank",
+    status,
+    startedAt: "2026-12-26T08:00:00Z",
+    statusSince: "2026-12-26T09:00:00Z",
+    contextTokens: 0,
+    terminalId: "ab12",
+  });
+  hubAnswers({
+    terminals: { m1: [shell] },
+    sessions: { m1: [session("waiting")] },
+  });
+  let answered = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      answered = () => client.send(sessionsFrame("m1", [session("busy")]));
+    }),
+  );
+  keys.press.mockClear();
+  const user = userEvent.setup();
+  renderApp("/machines/m1/terminals/ab12");
+
+  const replies = await screen.findByRole("toolbar", { name: "Quick replies" });
+  await user.click(within(replies).getByRole("button", { name: "Choice 2" }));
+  for (const button of within(replies).getAllByRole("button"))
+    expect(button).toBeDisabled();
+  expect(keys.press.mock.calls.flat()).toEqual(["2"]);
+
+  answered();
+  await waitFor(() => expect(replies).not.toBeInTheDocument());
 });
