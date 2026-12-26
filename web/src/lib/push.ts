@@ -9,7 +9,9 @@ export function pushSupported(): boolean {
   );
 }
 
-export const pushBlocked = () => Notification.permission === "denied";
+// Chrome may turn a request down without showing it: the permission stays at "default", as it does
+// when the user only closes the request.
+export const pushBlocked = () => Notification.permission !== "granted";
 
 async function currentSubscription(): Promise<PushSubscription | null> {
   const registration = await navigator.serviceWorker.getRegistration();
