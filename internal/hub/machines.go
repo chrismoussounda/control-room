@@ -137,6 +137,7 @@ func (h *Hub) revoke(w http.ResponseWriter, r *http.Request) {
 	delete(h.machines, id)
 	delete(h.sessions, id)
 	delete(h.titles, id)
+	delete(h.waiting, id)
 	h.mu.Unlock()
 	if !known {
 		writeError(w, http.StatusNotFound, "unknown machine")

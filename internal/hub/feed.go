@@ -70,6 +70,7 @@ func (h *Hub) setSessions(machineID string, link *relay.Link, sessions json.RawM
 	}
 	h.mu.Unlock()
 	if current {
+		h.noteWaiting(machineID, sessions)
 		h.publish(func(p *page) { p.sessionsChanged(machineID) })
 	}
 }
