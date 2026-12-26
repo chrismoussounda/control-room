@@ -1,0 +1,99 @@
+// Package hub is the one place browsers talk to: it knows the machines, holds the link each agent
+// opens towards it and relays the agent's API over that link.
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/chrismoussounda/control-room/internal/auth"
+	"github.com/chrismoussounda/control-room/internal/relay"
+	"github.com/chrismoussounda/control-room/internal/store"
+)
+
+type Machine struct {
+	store.Machine
+	Online bool `json:"online"`
+}
+
+type Config struct {
+	Store *store.Store
+	Codes *auth.Codes
+	Now   func() time.Time
+}
+
+type Hub struct {
+	ctx   context.Context
+	store *store.Store
+	codes *auth.Codes
+	now   func() time.Time
+
+	mu       sync.Mutex
+	machines map[string]store.Machine
+	links    map[string]*relay.Link
+}
+
+// New loads the machines; links opened later live until ctx ends.
+func New(ctx context.Context, cfg Config) (*Hub, error) {
+	known, err := cfg.Store.Machines(ctx)
+	if err != nil {
+		return nil, err
+	}
+	h := &Hub{
+		ctx:      ctx,
+		store:    cfg.Store,
+		codes:    cfg.Codes,
+		now:      cfg.Now,
+		machines: make(map[string]store.Machine, len(known)),
+		links:    map[string]*relay.Link{},
+	}
+	for _, m := range known {
+		h.machines[m.ID] = m
+	}
+	return h, nil
+}
+
+func (h *Hub) Handler() http.Handler {
+	mux := http.NewServeMux()
+	h.agentRoutes(mux)
+	h.machineRoutes(mux)
+	return mux
+}
+
+func (h *Hub) Machines() []Machine {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	list := make([]Machine, 0, len(h.machines))
+	for id, m := range h.machines {
+		_, online := h.links[id]
+		list = append(list, Machine{Machine: m, Online: online})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].Name != list[j].Name {
+			return list[i].Name < list[j].Name
+		}
+		return list[i].ID < list[j].ID
+	})
+	return list
+}
+
+func (h *Hub) link(machineID string) (link *relay.Link, known bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, known = h.machines[machineID]
+	return h.links[machineID], known
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}

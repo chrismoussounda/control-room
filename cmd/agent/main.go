@@ -6,11 +6,14 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/chrismoussounda/control-room/internal/agent"
+	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
@@ -22,6 +25,9 @@ const sessionRefresh = 5 * time.Second
 
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect> [flags]")
+	}
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
@@ -35,6 +41,10 @@ func main() {
 		err = printSessions(ctx)
 	case "serve":
 		err = serve(ctx, flag.Args()[1:])
+	case "enrol":
+		err = enrol(ctx, flag.Args()[1:])
+	case "connect":
+		err = connect(ctx, flag.Args()[1:])
 	default:
 		stop()
 		flag.Usage()
@@ -67,35 +77,122 @@ func printSessions(ctx context.Context) error {
 	return session.WriteTable(os.Stdout, session.WaitingFirst(sessions), time.Now())
 }
 
+func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
+	if err := flags.Parse(args); err != nil {
+		return errors.Is(err, flag.ErrHelp), err
+	}
+	return false, nil
+}
+
+// The returned stop closes every terminal the API started.
+func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
+	lister, err := newLister()
+	if err != nil {
+		return server.Deps{}, nil, err
+	}
+	terminals := terminal.NewManager()
+	feed := session.NewFeed()
+	go feed.Run(ctx, lister, sessionRefresh)
+	return server.Deps{
+		Sessions:  lister,
+		Feed:      feed,
+		Profiles:  lister.Profiles,
+		Launcher:  terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()},
+		Terminals: terminals,
+	}, terminals.CloseAll, nil
+}
+
 func serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := flags.String("addr", "127.0.0.1:7421", "loopback address to listen on")
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
+	if help, err := parse(flags, args); err != nil {
+		if help {
 			return nil
 		}
 		return err
 	}
-	lister, err := newLister()
+	deps, stop, err := newDeps(ctx)
 	if err != nil {
 		return err
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return fmt.Errorf("find the home folder: %w", err)
-	}
-	terminals := terminal.NewManager()
-	defer terminals.CloseAll()
-	feed := session.NewFeed()
-	go feed.Run(ctx, lister, sessionRefresh)
-	handler := server.New(server.Deps{
-		Sessions:  lister,
-		Feed:      feed,
-		Profiles:  lister.Profiles,
-		Launcher:  terminal.Launcher{Home: home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()},
-		Terminals: terminals,
-	})
-	return server.Run(ctx, *addr, handler, func(listening net.Addr) {
+	defer stop()
+	return server.Run(ctx, *addr, server.New(deps), func(listening net.Addr) {
 		fmt.Printf("listening on http://%s\n", listening)
 	})
+}
+
+func configFlag(flags *flag.FlagSet) *string {
+	path, err := agent.DefaultConfigPath()
+	if err != nil {
+		path = "agent.json"
+	}
+	return flags.String("config", path, "file that keeps this machine's hub and token")
+}
+
+func enrol(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("enrol", flag.ContinueOnError)
+	hub := flags.String("hub", "", "address of the hub, for example https://hub.example")
+	code := flags.String("code", "", "one-time code given by the hub")
+	host, _ := os.Hostname()
+	name := flags.String("name", host, "name of this machine in the hub")
+	config := configFlag(flags)
+	if help, err := parse(flags, args); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if *hub == "" || *code == "" {
+		return errors.New("enrol needs -hub and -code")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cfg, err := agent.Enrol(ctx, http.DefaultClient, *hub, *code, *name)
+	if err != nil {
+		return err
+	}
+	if err := agent.Save(*config, cfg); err != nil {
+		return err
+	}
+	fmt.Printf("enrolled as %q, now run: agent connect\n", *name)
+	return nil
+}
+
+func connect(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("connect", flag.ContinueOnError)
+	config := configFlag(flags)
+	if help, err := parse(flags, args); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	cfg, err := agent.Load(*config)
+	if err != nil {
+		return err
+	}
+	url, err := cfg.ConnectURL()
+	if err != nil {
+		return err
+	}
+	deps, stop, err := newDeps(ctx)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return relay.Agent{
+		URL:     url,
+		Token:   cfg.Token,
+		Handler: server.API(deps),
+		Linked: func(up bool) {
+			if up {
+				fmt.Printf("linked to %s\n", cfg.Hub)
+			} else {
+				fmt.Printf("link to %s lost, retrying\n", cfg.Hub)
+			}
+		},
+		Failed: func(err error, retry time.Duration) {
+			fmt.Fprintf(os.Stderr, "%v, next try in %v\n", err, retry)
+		},
+	}.Run(ctx)
 }
