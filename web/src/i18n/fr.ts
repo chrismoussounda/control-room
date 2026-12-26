@@ -16,20 +16,21 @@ export const fr = {
   },
   sessions: {
     title: "Sessions",
-    subtitle_zero: "Aucune session ouverte",
     subtitle_one: "{{count}} session ouverte",
     subtitle_other: "{{count}} sessions ouvertes",
     loading: "Chargement des sessions…",
     error: "Impossible de joindre l'agent sur cette machine.",
     retry: "Réessayer",
     empty: "Aucune session Claude n'est ouverte sur cette machine.",
-    columns: {
-      name: "Session",
+    groups: {
+      waiting: "À vous",
+      active: "En cours",
+      idle: "Au repos",
+    },
+    fields: {
       profile: "Profil",
-      status: "État",
       since: "Depuis",
       context: "Contexte",
-      folder: "Dossier",
     },
     status: {
       idle: "En pause",

@@ -18,20 +18,21 @@ export const en: typeof fr = {
   },
   sessions: {
     title: "Sessions",
-    subtitle_zero: "No open session",
     subtitle_one: "{{count}} open session",
     subtitle_other: "{{count}} open sessions",
     loading: "Loading sessions…",
     error: "Cannot reach the agent on this machine.",
     retry: "Try again",
     empty: "No Claude session is open on this machine.",
-    columns: {
-      name: "Session",
+    groups: {
+      waiting: "Your turn",
+      active: "Working",
+      idle: "Idle",
+    },
+    fields: {
       profile: "Profile",
-      status: "Status",
       since: "Since",
       context: "Context",
-      folder: "Folder",
     },
     status: {
       idle: "Idle",
