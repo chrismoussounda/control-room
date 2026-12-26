@@ -3,6 +3,7 @@ module github.com/chrismoussounda/control-room
 go 1.27.4
 
 require (
+	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/aymanbagabas/go-pty v0.2.3
 	github.com/coder/websocket v1.8.17
 	github.com/descope/virtualwebauthn v1.0.5
