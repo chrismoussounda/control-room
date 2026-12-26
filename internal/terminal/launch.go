@@ -24,6 +24,8 @@ type Request struct {
 	Cwd     string `json:"cwd"`
 	Cols    int    `json:"cols"`
 	Rows    int    `json:"rows"`
+	// Resume is the id of the session Claude goes on with; only the agent itself sets it.
+	Resume string `json:"-"`
 }
 
 type Launcher struct {
@@ -61,6 +63,9 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 		}
 		spec.Title = req.Profile + " · " + filepath.Base(dir)
 		spec.Command = "claude"
+		if req.Resume != "" {
+			spec.Args = []string{"--resume", req.Resume}
+		}
 		spec.Env = sessionEnviron(l.Environ())
 		// With the variable set, Claude Code reads its global settings inside the folder, which the
 		// default profile keeps next to it instead.
