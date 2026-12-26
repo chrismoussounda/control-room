@@ -67,6 +67,7 @@
   --terminal: #14161a;
   --terminal-foreground: #e8e6e1;
   --terminal-accent: #f5a524;
+  color-scheme: light;
 }
 
 /* Dark is the control room at night: anthracite and one amber cue light. */
@@ -91,6 +92,7 @@
   --input: #454a55;
   --rule: #e8e6e1;
   --ring: #f5a524;
+  color-scheme: dark;
 }
 
 @layer base {
