@@ -2,8 +2,15 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
+import {
+  desk,
+  hubAnswers,
+  laptop,
+  machinesFrame,
+  sessionsFrame,
+} from "@/test/hub";
 import { renderApp } from "@/test/render-app";
-import { server, sessionsStream } from "@/test/server";
+import { channel, server } from "@/test/server";
 
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -23,29 +30,25 @@ function session(overrides: Record<string, unknown>) {
   };
 }
 
-function agentAnswers(sessions: unknown[]) {
-  server.use(
-    http.get("*/api/sessions", () => HttpResponse.json({ sessions })),
-    http.get("*/api/profiles", () => HttpResponse.json({ profiles: [] })),
-    http.get("*/api/terminals", () => HttpResponse.json({ terminals: [] })),
-  );
-}
-
 it("lists the sessions, the ones waiting for the user first", async () => {
-  agentAnswers([
-    session({}),
-    session({
-      id: "b",
-      pid: 200,
-      name: "shop",
-      profile: "claude-profile4",
-      cwd: "/work/storefront",
-      status: "waiting",
-      waitingFor: "input needed",
-      statusSince: minutesAgo(3),
-      contextTokens: 0,
-    }),
-  ]);
+  hubAnswers({
+    sessions: {
+      m1: [
+        session({}),
+        session({
+          id: "b",
+          pid: 200,
+          name: "shop",
+          profile: "claude-profile4",
+          cwd: "/work/storefront",
+          status: "waiting",
+          waitingFor: "input needed",
+          statusSince: minutesAgo(3),
+          contextTokens: 0,
+        }),
+      ],
+    },
+  });
 
   renderApp("/");
 
@@ -78,10 +81,14 @@ it("lists the sessions, the ones waiting for the user first", async () => {
   ).not.toBeInTheDocument();
   expect(screen.getByText("2 open sessions")).toBeInTheDocument();
   expect(screen.getByText("Connected")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("combobox", { name: "Machines shown" }),
+  ).not.toBeInTheDocument();
+  expect(waiting).not.toHaveTextContent("desk");
 });
 
 it("says so when no session is open", async () => {
-  agentAnswers([]);
+  hubAnswers();
 
   renderApp("/");
 
@@ -94,20 +101,39 @@ it("says so when no session is open", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("reports an unreachable agent and retries on demand", async () => {
+it("says so when no machine is enrolled", async () => {
+  hubAnswers({ machines: [] });
+
+  renderApp("/");
+
+  expect(
+    await screen.findByText("No machine is enrolled."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("form", { name: "New terminal" }),
+  ).not.toBeInTheDocument();
+});
+
+it("reports an unreachable hub and reconnects on demand", async () => {
+  let down = true;
   server.use(
-    http.get("*/api/sessions", () => new HttpResponse(null, { status: 500 })),
+    http.get("*/api/machines", () => new HttpResponse(null, { status: 502 })),
+    channel.addEventListener("connection", ({ client }) => {
+      if (down) return client.close();
+      client.send(machinesFrame([desk]));
+      client.send(sessionsFrame("m1", [session({})]));
+    }),
   );
 
   renderApp("/");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Cannot reach the agent on this machine.",
+    "Cannot reach the hub.",
   );
-  expect(screen.getByText("Agent unreachable")).toBeInTheDocument();
+  expect(screen.getByText("Hub unreachable")).toBeInTheDocument();
   expect(document.title).toBe("Régie");
 
-  agentAnswers([session({})]);
+  down = false;
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(
@@ -116,22 +142,62 @@ it("reports an unreachable agent and retries on demand", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-it("shows the list the agent pushes, without waiting for the next poll", async () => {
-  agentAnswers([session({})]);
+it("shows the list the hub pushes", async () => {
+  hubAnswers({ sessions: { m1: [session({})] } });
+  let push: (frame: string) => void = () => {};
   server.use(
-    sessionsStream.addEventListener("connection", ({ client }) => {
-      client.send(
-        JSON.stringify({
-          sessions: [session({ name: "pushed", status: "waiting" })],
-        }),
-      );
+    channel.addEventListener("connection", ({ client }) => {
+      push = (frame) => client.send(frame);
     }),
   );
-
   renderApp("/");
+  await screen.findByRole("region", { name: "Working" });
+
+  push(sessionsFrame("m1", [session({ name: "pushed", status: "waiting" })]));
 
   const yours = await screen.findByRole("region", { name: "Your turn" });
   expect(within(yours).getByText("pushed")).toBeInTheDocument();
   expect(document.title).toBe("(1) Régie");
   expect(within(yours).getByText("Waiting for you")).toBeInTheDocument();
+});
+
+it("names the machine of each session and shows only the machine picked", async () => {
+  hubAnswers({
+    machines: [desk, laptop],
+    sessions: {
+      m1: [session({ status: "waiting" })],
+      m2: [session({ name: "shop", status: "waiting" })],
+    },
+  });
+  const user = userEvent.setup();
+  renderApp("/");
+
+  const yours = await screen.findByRole("region", { name: "Your turn" });
+  const rows = within(yours).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent("Machine desk");
+  expect(document.title).toBe("(2) Régie");
+
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Machines shown" }),
+    "laptop",
+  );
+
+  expect(within(yours).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(yours).getByText("shop")).toBeInTheDocument();
+  expect(document.title).toBe("(1) Régie");
+  expect(screen.getByText("1 open session")).toBeInTheDocument();
+});
+
+it("marks in the picker a machine that is offline", async () => {
+  hubAnswers({ machines: [desk, { ...laptop, online: false }] });
+  renderApp("/");
+
+  const picker = await screen.findByRole("combobox", {
+    name: "Machines shown",
+  });
+  expect(
+    within(picker).getByRole("option", { name: "laptop (offline)" }),
+  ).toBeInTheDocument();
+  expect(within(picker).getByRole("option", { name: "desk" })).toBeVisible();
 });

@@ -53,6 +53,14 @@ export function SessionsList({
                 >
                   {row.detail}
                 </span>
+                {row.machine && (
+                  <span className="ml-3 text-sm text-muted-foreground">
+                    <span className="sr-only">
+                      {t("sessions.fields.machine")}{" "}
+                    </span>
+                    {row.machine}
+                  </span>
+                )}
                 {row.folder && (
                   <span className="ml-3 font-mono text-sm text-muted-foreground">
                     {row.folder}

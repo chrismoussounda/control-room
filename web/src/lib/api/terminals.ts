@@ -5,46 +5,39 @@ import {
   type Terminal,
   type TerminalRequest,
 } from "@/lib/terminal-schema";
-import { streamUrl } from "@/lib/terminal-stream";
 import { ApiError } from "./errors";
-
-const endpoint = (path: string) => new URL(path, window.location.origin);
+import { call, machinePath, post } from "./http";
 
 export const terminalsApi = {
-  async profiles(): Promise<string[]> {
-    const response = await fetch(endpoint("/api/profiles"));
-    if (!response.ok) throw new ApiError(response.status);
+  async profiles(machine: string): Promise<string[]> {
+    const response = await call(`${machinePath(machine)}/profiles`);
     return profilesResponseSchema.parse(await response.json()).profiles;
   },
 
-  async list(): Promise<Terminal[]> {
-    const response = await fetch(endpoint("/api/terminals"));
-    if (!response.ok) throw new ApiError(response.status);
+  async list(machine: string): Promise<Terminal[]> {
+    const response = await call(`${machinePath(machine)}/terminals`);
     return terminalsResponseSchema.parse(await response.json()).terminals;
   },
 
-  async create(request: TerminalRequest): Promise<Terminal> {
-    const response = await fetch(endpoint("/api/terminals"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-    });
-    if (!response.ok) throw new ApiError(response.status);
+  async create(input: {
+    machine: string;
+    request: TerminalRequest;
+  }): Promise<Terminal> {
+    const response = await call(
+      `${machinePath(input.machine)}/terminals`,
+      post(input.request),
+    );
     return terminalSchema.parse(await response.json());
   },
 
-  async close(id: string): Promise<void> {
-    const response = await fetch(
-      endpoint(`/api/terminals/${encodeURIComponent(id)}`),
-      { method: "DELETE" },
-    );
-    if (!response.ok && response.status !== 404)
-      throw new ApiError(response.status);
-  },
-
-  openStream(id: string): WebSocket {
-    const socket = new WebSocket(streamUrl(id, window.location.origin));
-    socket.binaryType = "arraybuffer";
-    return socket;
+  async close(input: { machine: string; id: string }): Promise<void> {
+    try {
+      await call(
+        `${machinePath(input.machine)}/terminals/${encodeURIComponent(input.id)}`,
+        { method: "DELETE" },
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    }
   },
 };

@@ -2,7 +2,7 @@ export const fr = {
   app: {
     name: "Régie",
     connected: "Connecté",
-    disconnected: "Agent injoignable",
+    disconnected: "Hub injoignable",
     language: {
       fr: "Passer en français",
       en: "Passer en anglais",
@@ -19,15 +19,18 @@ export const fr = {
     subtitle_one: "{{count}} session ouverte",
     subtitle_other: "{{count}} sessions ouvertes",
     loading: "Chargement des sessions…",
-    error: "Impossible de joindre l'agent sur cette machine.",
+    error: "Impossible de joindre le hub.",
     retry: "Réessayer",
     empty: "Aucune session Claude n'est ouverte sur cette machine.",
+    emptyAll: "Aucune session Claude n'est ouverte sur vos machines.",
+    noMachine: "Aucune machine n'est enrôlée.",
     groups: {
       waiting: "À vous",
       active: "En cours",
       idle: "Au repos",
     },
     fields: {
+      machine: "Machine",
       profile: "Profil",
       since: "Depuis",
       context: "Contexte",
@@ -46,7 +49,7 @@ export const fr = {
     one: "Terminal",
     new: "Nouveau terminal",
     what: "Quoi ouvrir",
-    sentence: { open: "Ouvrir", in: "dans" },
+    sentence: { open: "Ouvrir", on: "sur", in: "dans" },
     shell: "Un shell",
     claude: "Claude ({{profile}})",
     folder: "Dossier",
@@ -64,8 +67,15 @@ export const fr = {
     },
     failure: {
       folder: "Ce dossier n'existe pas sur cette machine.",
-      agent: "L'agent n'a pas pu ouvrir le terminal.",
+      offline: "Cette machine est hors ligne.",
+      agent: "La machine n'a pas pu ouvrir le terminal.",
     },
+  },
+  machines: {
+    one: "Machine",
+    shown: "Machines affichées",
+    all: "Toutes les machines",
+    offlineName: "{{name}} (hors ligne)",
   },
   since: {
     unknown: "Inconnu",

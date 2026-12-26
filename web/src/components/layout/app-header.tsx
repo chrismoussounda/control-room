@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Mark } from "@/components/layout/mark";
-import { useAgentStatus } from "@/hooks/use-agent-status";
+import { MachinePicker } from "@/components/machines/machine-picker";
+import { useHubStatus } from "@/hooks/use-hub-status";
 import { useLanguage } from "@/hooks/use-language";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ const control =
 
 export function AppHeader() {
   const { t } = useTranslation();
-  const status = useAgentStatus();
+  const status = useHubStatus();
   const { other, switchLanguage } = useLanguage();
   const { theme, cycle } = useTheme();
 
@@ -21,7 +22,8 @@ export function AppHeader() {
         <span className="font-heading text-2xl font-semibold tracking-tight">
           {t("app.name")}
         </span>
-        <div className="ml-auto flex items-center gap-x-4">
+        <div className="ml-auto flex flex-wrap items-center gap-x-4">
+          <MachinePicker />
           {status !== "unknown" && (
             <span
               className={cn(

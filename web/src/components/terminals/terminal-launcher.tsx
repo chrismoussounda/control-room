@@ -31,6 +31,29 @@ export function TerminalLauncher() {
           </option>
         ))}
       </select>
+      {launcher.asksMachine && (
+        <>
+          <span>{t("terminals.sentence.on")}</span>
+          <select
+            aria-label={t("machines.one")}
+            className={blank}
+            value={launcher.machine ?? ""}
+            onChange={(event) => launcher.setMachine(event.target.value)}
+          >
+            {launcher.machines.map((machine) => (
+              <option
+                key={machine.id}
+                value={machine.id}
+                disabled={!machine.online}
+              >
+                {machine.online
+                  ? machine.name
+                  : t("machines.offlineName", { name: machine.name })}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <span>{t("terminals.sentence.in")}</span>
       <input
         aria-label={t("terminals.folder")}
@@ -45,7 +68,7 @@ export function TerminalLauncher() {
       <Button
         type="submit"
         className="h-11 px-5 font-sans text-base font-semibold"
-        disabled={launcher.isPending}
+        disabled={launcher.isPending || !launcher.canOpen}
       >
         {t("terminals.open")}
       </Button>

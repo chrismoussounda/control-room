@@ -7,7 +7,7 @@ import { useSessions } from "./use-sessions";
 export function useTabTitle() {
   const { t } = useTranslation();
   const sessions = useSessions();
-  // A failed refresh keeps the last list, which may no longer be true.
+  // A lost link keeps the last list, which may no longer be true.
   const waiting = sessions.isError ? 0 : waitingCount(sessions.data);
 
   useEffect(() => {

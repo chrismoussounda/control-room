@@ -4,7 +4,7 @@ export const en: typeof fr = {
   app: {
     name: "Régie",
     connected: "Connected",
-    disconnected: "Agent unreachable",
+    disconnected: "Hub unreachable",
     language: {
       fr: "Switch to French",
       en: "Switch to English",
@@ -21,15 +21,18 @@ export const en: typeof fr = {
     subtitle_one: "{{count}} open session",
     subtitle_other: "{{count}} open sessions",
     loading: "Loading sessions…",
-    error: "Cannot reach the agent on this machine.",
+    error: "Cannot reach the hub.",
     retry: "Try again",
     empty: "No Claude session is open on this machine.",
+    emptyAll: "No Claude session is open on your machines.",
+    noMachine: "No machine is enrolled.",
     groups: {
       waiting: "Your turn",
       active: "Working",
       idle: "Idle",
     },
     fields: {
+      machine: "Machine",
       profile: "Profile",
       since: "Since",
       context: "Context",
@@ -48,7 +51,7 @@ export const en: typeof fr = {
     one: "Terminal",
     new: "New terminal",
     what: "What to open",
-    sentence: { open: "Open", in: "in" },
+    sentence: { open: "Open", on: "on", in: "in" },
     shell: "A shell",
     claude: "Claude ({{profile}})",
     folder: "Folder",
@@ -66,8 +69,15 @@ export const en: typeof fr = {
     },
     failure: {
       folder: "This folder does not exist on this machine.",
-      agent: "The agent could not open the terminal.",
+      offline: "This machine is offline.",
+      agent: "The machine could not open the terminal.",
     },
+  },
+  machines: {
+    one: "Machine",
+    shown: "Machines shown",
+    all: "All machines",
+    offlineName: "{{name}} (offline)",
   },
   since: {
     unknown: "Unknown",

@@ -1,12 +1,12 @@
 import { Outlet, createRootRoute } from "@tanstack/react-router";
-import { useSessionsStream } from "@/hooks/use-sessions";
+import { useChannel } from "@/hooks/use-channel";
 import { useTabTitle } from "@/hooks/use-tab-title";
 import { AppHeader } from "@/components/layout/app-header";
 
 export const Route = createRootRoute({ component: RootLayout });
 
 function RootLayout() {
-  useSessionsStream();
+  useChannel();
   useTabTitle();
   return (
     <div className="flex min-h-svh flex-col bg-background text-base text-foreground">

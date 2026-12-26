@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
+import { HttpResponse, delay, http } from "msw";
 import { expect, it, vi } from "vitest";
+import { desk, hubAnswers, laptop, machinesFrame } from "@/test/hub";
 import { renderApp } from "@/test/render-app";
-import { server } from "@/test/server";
+import { channel, server } from "@/test/server";
 
 // xterm draws on a canvas and measures fonts, which jsdom cannot do.
 vi.mock("@/hooks/use-terminal-stream", () => ({
@@ -22,21 +23,17 @@ const shell = {
   exitCode: 0,
 };
 
+const profiles = { m1: ["claude", "claude-profile3"] };
+
 function agentAnswers(terminals: unknown[]) {
-  server.use(
-    http.get("*/api/sessions", () => HttpResponse.json({ sessions: [] })),
-    http.get("*/api/profiles", () =>
-      HttpResponse.json({ profiles: ["claude", "claude-profile3"] }),
-    ),
-    http.get("*/api/terminals", () => HttpResponse.json({ terminals })),
-  );
+  hubAnswers({ profiles, terminals: { m1: terminals } });
 }
 
 it("opens a Claude session for the chosen profile and shows its terminal", async () => {
   agentAnswers([]);
   const asked: unknown[] = [];
   server.use(
-    http.post("*/api/terminals", async ({ request }) => {
+    http.post("*/api/machines/m1/terminals", async ({ request }) => {
       asked.push(await request.json());
       agentAnswers([{ ...shell, title: "claude-profile3 · bank" }]);
       return HttpResponse.json(
@@ -50,7 +47,7 @@ it("opens a Claude session for the chosen profile and shows its terminal", async
 
   const form = await screen.findByRole("form", { name: "New terminal" });
   await user.selectOptions(
-    await within(form).findByRole("combobox"),
+    within(form).getByRole("combobox", { name: "What to open" }),
     await within(form).findByRole("option", {
       name: "Claude (claude-profile3)",
     }),
@@ -68,10 +65,63 @@ it("opens a Claude session for the chosen profile and shows its terminal", async
   ]);
 });
 
+it("asks for the machine only when there are several and none is picked", async () => {
+  const machines = [{ ...desk, online: false }, laptop];
+  hubAnswers({ machines, profiles: { m2: ["claude"] } });
+  const asked: string[] = [];
+  server.use(
+    http.post("*/api/machines/:machine/terminals", ({ params }) => {
+      asked.push(String(params.machine));
+      hubAnswers({ machines, terminals: { m2: [shell] } });
+      return HttpResponse.json(shell, { status: 201 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/");
+
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  const machine = within(form).getByRole("combobox", { name: "Machine" });
+  expect(machine).toHaveValue("m2");
+  expect(
+    within(machine).getByRole("option", { name: "desk (offline)" }),
+  ).toBeDisabled();
+  expect(
+    await within(form).findByRole("option", { name: "Claude (claude)" }),
+  ).toBeInTheDocument();
+
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Machines shown" }),
+    "laptop",
+  );
+  expect(
+    within(form).queryByRole("combobox", { name: "Machine" }),
+  ).not.toBeInTheDocument();
+  await user.click(within(form).getByRole("button", { name: "Open" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "shell · bank" }),
+  ).toBeInTheDocument();
+  expect(asked).toEqual(["m2"]);
+});
+
+it("cannot open a terminal on a machine that is offline", async () => {
+  hubAnswers({ machines: [{ ...desk, online: false }] });
+  renderApp("/");
+
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  expect(within(form).getByRole("button", { name: "Open" })).toBeDisabled();
+  expect(within(form).getByRole("alert")).toHaveTextContent(
+    "This machine is offline.",
+  );
+  expect(
+    within(form).queryByRole("combobox", { name: "Machine" }),
+  ).not.toBeInTheDocument();
+});
+
 it("says so when the folder does not exist", async () => {
   agentAnswers([]);
   server.use(
-    http.post("*/api/terminals", () =>
+    http.post("*/api/machines/m1/terminals", () =>
       HttpResponse.json({ error: "not a folder" }, { status: 400 }),
     ),
   );
@@ -93,7 +143,7 @@ it("lists the open terminals and closes one", async () => {
   ]);
   const closed: string[] = [];
   server.use(
-    http.delete("*/api/terminals/:id", ({ params }) => {
+    http.delete("*/api/machines/m1/terminals/:id", ({ params }) => {
       closed.push(String(params.id));
       agentAnswers([shell]);
       return new HttpResponse(null, { status: 204 });
@@ -117,7 +167,7 @@ it("lists the open terminals and closes one", async () => {
 
 it("says when the terminal of the page no longer exists", async () => {
   agentAnswers([]);
-  renderApp("/terminals/gone");
+  renderApp("/machines/m1/terminals/gone");
 
   expect(
     await screen.findByText("This terminal no longer exists."),
@@ -128,14 +178,14 @@ it("closes the terminal of the page after a second press", async () => {
   agentAnswers([shell]);
   const closed: string[] = [];
   server.use(
-    http.delete("*/api/terminals/:id", ({ params }) => {
+    http.delete("*/api/machines/m1/terminals/:id", ({ params }) => {
       closed.push(String(params.id));
       agentAnswers([]);
       return new HttpResponse(null, { status: 204 });
     }),
   );
   const user = userEvent.setup();
-  renderApp("/terminals/ab12");
+  renderApp("/machines/m1/terminals/ab12");
 
   await user.click(await screen.findByRole("button", { name: "Close" }));
   expect(closed).toEqual([]);
@@ -145,4 +195,90 @@ it("closes the terminal of the page after a second press", async () => {
     await screen.findByRole("form", { name: "New terminal" }),
   ).toBeInTheDocument();
   expect(closed).toEqual(["ab12"]);
+});
+
+it("does not ask a machine that is offline for its terminals", async () => {
+  hubAnswers({ machines: [{ ...desk, online: false }] });
+  let asked = 0;
+  server.use(
+    http.get("*/api/machines/m1/terminals", () => {
+      asked += 1;
+      return HttpResponse.json({ error: "machine offline" }, { status: 503 });
+    }),
+  );
+  renderApp("/machines/m1/terminals/ab12");
+
+  expect(await screen.findByRole("status")).toBeInTheDocument();
+  expect(asked).toBe(0);
+});
+
+it("stays on the machine of the form when that machine drops", async () => {
+  hubAnswers({ machines: [desk, laptop], profiles });
+  let push: (frame: string) => void = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      push = (frame) => client.send(frame);
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/");
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  await user.type(within(form).getByRole("textbox"), "work");
+
+  push(machinesFrame([{ ...desk, online: false }, laptop]));
+
+  await waitFor(() =>
+    expect(within(form).getByRole("button", { name: "Open" })).toBeDisabled(),
+  );
+  expect(within(form).getByRole("combobox", { name: "Machine" })).toHaveValue(
+    "m1",
+  );
+});
+
+it("moves to the first machine that comes up when none was online", async () => {
+  const off = { ...desk, online: false };
+  hubAnswers({ machines: [off, { ...laptop, online: false }], profiles });
+  let push: (frame: string) => void = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      push = (frame) => client.send(frame);
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/");
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  await user.type(within(form).getByRole("textbox"), "work");
+
+  push(machinesFrame([off, laptop]));
+
+  await waitFor(() =>
+    expect(within(form).getByRole("combobox", { name: "Machine" })).toHaveValue(
+      "m2",
+    ),
+  );
+  expect(within(form).getByRole("button", { name: "Open" })).toBeEnabled();
+});
+
+it("shows a new terminal without waiting for the other machines", async () => {
+  hubAnswers({ machines: [desk, laptop], profiles });
+  let created = false;
+  server.use(
+    http.post("*/api/machines/m1/terminals", () => {
+      created = true;
+      agentAnswers([shell]);
+      return HttpResponse.json(shell, { status: 201 });
+    }),
+    http.get("*/api/machines/m2/terminals", async () => {
+      if (created) await delay("infinite");
+      return HttpResponse.json({ terminals: [] });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/");
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  await user.click(within(form).getByRole("button", { name: "Open" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "shell · bank" }),
+  ).toBeInTheDocument();
 });

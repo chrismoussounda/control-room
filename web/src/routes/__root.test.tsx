@@ -1,14 +1,11 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
 import { renderApp } from "@/test/render-app";
-import { server } from "@/test/server";
+import { hubAnswers } from "@/test/hub";
 
 it("shows the app name in the top bar", async () => {
-  server.use(
-    http.get("*/api/sessions", () => HttpResponse.json({ sessions: [] })),
-  );
+  hubAnswers();
 
   renderApp("/");
 
@@ -16,9 +13,7 @@ it("shows the app name in the top bar", async () => {
 });
 
 it("switches the language and the theme from the top bar", async () => {
-  server.use(
-    http.get("*/api/sessions", () => HttpResponse.json({ sessions: [] })),
-  );
+  hubAnswers();
   const user = userEvent.setup();
   renderApp("/");
 

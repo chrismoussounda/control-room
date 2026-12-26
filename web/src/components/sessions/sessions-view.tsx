@@ -2,14 +2,22 @@ import { useTranslation } from "react-i18next";
 import { SessionsList } from "@/components/sessions/sessions-list";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMachineScope } from "@/hooks/use-machines";
 import { useSessions } from "@/hooks/use-sessions";
 import { useSessionGroups } from "@/hooks/use-session-groups";
 
 export function SessionsView() {
   const { t } = useTranslation();
   const sessions = useSessions();
-  const groups = useSessionGroups(sessions.data);
+  const scope = useMachineScope();
+  const groups = useSessionGroups(sessions.data, scope.several);
   const count = sessions.data?.length;
+  const empty =
+    scope.machines.length === 0
+      ? "noMachine"
+      : scope.shown.length > 1
+        ? "emptyAll"
+        : "empty";
 
   return (
     <section aria-labelledby="sessions-title">
@@ -41,7 +49,7 @@ export function SessionsView() {
           <Button
             variant="outline"
             className="h-11 px-4 text-base"
-            onClick={() => void sessions.refetch()}
+            onClick={sessions.retry}
           >
             {t("sessions.retry")}
           </Button>
@@ -50,7 +58,7 @@ export function SessionsView() {
 
       {count === 0 && (
         <p className="border-b py-10 font-heading text-lg text-muted-foreground italic">
-          {t("sessions.empty")}
+          {t(`sessions.${empty}`)}
         </p>
       )}
 
