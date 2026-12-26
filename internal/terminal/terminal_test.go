@@ -251,3 +251,54 @@ func TestReplayStartsAtALineWhenOneIsNearTheCut(t *testing.T) {
 		t.Errorf("replay has %d bytes and starts with %q, want it to start after the line break", len(replay), replay[:1])
 	}
 }
+
+func answers(term *Terminal, output <-chan []byte) bool {
+	select {
+	case <-term.Answers(output):
+		return true
+	default:
+		return false
+	}
+}
+
+func TestOnlyTheOldestReaderAnswersTheQueries(t *testing.T) {
+	term := &Terminal{subscribers: map[chan []byte]struct{}{}, cutOff: map[chan []byte]struct{}{}, done: make(chan struct{})}
+	_, first, detachFirst := term.Attach()
+	_, second, detachSecond := term.Attach()
+	_, third, detachThird := term.Attach()
+	defer detachThird()
+
+	if !answers(term, first) || answers(term, second) || answers(term, third) {
+		t.Fatal("the oldest reader alone must answer")
+	}
+
+	detachSecond()
+	if answers(term, third) {
+		t.Error("a reader was promoted while the oldest one is still there")
+	}
+
+	detachFirst()
+	if !answers(term, third) {
+		t.Error("the next reader does not take over when the oldest one leaves")
+	}
+}
+
+func TestAReaderThatIsCutOffHandsTheAnswersOver(t *testing.T) {
+	term := &Terminal{subscribers: map[chan []byte]struct{}{}, cutOff: map[chan []byte]struct{}{}, done: make(chan struct{})}
+	_, slow, detachSlow := term.Attach()
+	defer detachSlow()
+	_, fast, detachFast := term.Attach()
+	defer detachFast()
+
+	for range subscriberSlack + 1 {
+		term.publish([]byte("x"))
+		select {
+		case <-fast:
+		default:
+		}
+	}
+
+	if !term.FellBehind(slow) || !answers(term, fast) {
+		t.Error("the reader that kept up does not answer after the slow one was cut off")
+	}
+}

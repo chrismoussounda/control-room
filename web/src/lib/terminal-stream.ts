@@ -1,4 +1,4 @@
-import { exitMessageSchema, readyMessageSchema } from "./terminal-schema";
+import { type ControlMessage, controlMessageSchema } from "./terminal-schema";
 
 const firstDelay = 1_000;
 const longestDelay = 30_000;
@@ -16,20 +16,11 @@ export function reconnectDelay(attempt: number): number {
   return Math.min(firstDelay * 2 ** attempt, longestDelay);
 }
 
-export function exitCodeOf(frame: string): number | undefined {
+export function controlMessageOf(frame: string): ControlMessage | undefined {
   try {
-    const message = exitMessageSchema.safeParse(JSON.parse(frame));
-    return message.success ? message.data.code : undefined;
+    return controlMessageSchema.safeParse(JSON.parse(frame)).data;
   } catch {
     return undefined;
-  }
-}
-
-export function endsReplay(frame: string): boolean {
-  try {
-    return readyMessageSchema.safeParse(JSON.parse(frame)).success;
-  } catch {
-    return false;
   }
 }
 

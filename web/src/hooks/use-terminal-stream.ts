@@ -3,9 +3,9 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "react";
 import { terminalsApi } from "@/lib/api";
+import { muteQueries } from "@/lib/terminal-queries";
 import {
-  endsReplay,
-  exitCodeOf,
+  controlMessageOf,
   inputFrames,
   reconnectDelay,
   resizeFrame,
@@ -40,6 +40,8 @@ export function useTerminalStream(id: string) {
     let finished = false;
     // xterm.js answers the terminal queries found in a replay; sent on, the answers would be typed into the program.
     let replaying = false;
+    let answering = false;
+    const muted = muteQueries(terminal, () => replaying || !answering);
 
     const send = (frame: string | Uint8Array<ArrayBuffer>) => {
       if (socket?.readyState === WebSocket.OPEN) socket.send(frame);
@@ -51,6 +53,7 @@ export function useTerminalStream(id: string) {
       socket.onopen = () => {
         attempt = 0;
         replaying = true;
+        answering = false;
         // The agent replays its recent output on every connection.
         terminal.reset();
         setState("open");
@@ -63,17 +66,21 @@ export function useTerminalStream(id: string) {
           terminal.write(new Uint8Array(event.data));
           return;
         }
-        if (endsReplay(event.data)) {
+        const message = controlMessageOf(event.data);
+        if (message?.type === "ready") {
+          const { answers } = message;
           terminal.write("", () => {
-            if (socket === opened) replaying = false;
+            if (socket !== opened) return;
+            replaying = false;
+            answering ||= answers;
           });
-          return;
+        } else if (message?.type === "answers") {
+          answering = true;
+        } else if (message?.type === "exit") {
+          finished = true;
+          setExitCode(message.code);
+          setState("exited");
         }
-        const code = exitCodeOf(event.data);
-        if (code === undefined) return;
-        finished = true;
-        setExitCode(code);
-        setState("exited");
       };
       socket.onclose = () => {
         if (finished) return;
@@ -100,6 +107,7 @@ export function useTerminalStream(id: string) {
       clearTimeout(retry);
       observer.disconnect();
       typed.dispose();
+      muted.dispose();
       resized.dispose();
       socket?.close();
       terminal.dispose();

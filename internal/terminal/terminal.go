@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -61,9 +62,13 @@ type Terminal struct {
 	dropped     modeTracker
 	subscribers map[chan []byte]struct{}
 	cutOff      map[chan []byte]struct{}
-	exited      bool
-	exitCode    int
-	done        chan struct{}
+	// Every page answers the queries programs send to the terminal; only the reader at the head of
+	// the queue is told to, or each query would be answered once per open page.
+	queue    []chan []byte
+	turns    map[chan []byte]chan struct{}
+	exited   bool
+	exitCode int
+	done     chan struct{}
 }
 
 func start(id string, spec Spec, now time.Time) (*Terminal, error) {
@@ -182,6 +187,7 @@ func (t *Terminal) publish(chunk []byte) {
 			// A reader that falls this far behind is cut off; it gets the replay when it attaches again.
 			delete(t.subscribers, ch)
 			t.cutOff[ch] = struct{}{}
+			t.leaveQueue(ch)
 			close(ch)
 		}
 	}
@@ -212,15 +218,49 @@ func (t *Terminal) Attach() (replay []byte, output <-chan []byte, detach func())
 		return replay, ch, func() {}
 	}
 	t.subscribers[ch] = struct{}{}
+	if t.turns == nil {
+		t.turns = map[chan []byte]chan struct{}{}
+	}
+	t.turns[ch] = make(chan struct{})
+	t.queue = append(t.queue, ch)
+	if len(t.queue) == 1 {
+		close(t.turns[ch])
+	}
 	return replay, ch, func() {
 		t.mu.Lock()
 		defer t.mu.Unlock()
 		delete(t.cutOff, ch)
+		t.leaveQueue(ch)
+		delete(t.turns, ch)
 		if _, attached := t.subscribers[ch]; attached {
 			delete(t.subscribers, ch)
 			close(ch)
 		}
 	}
+}
+
+func (t *Terminal) leaveQueue(ch chan []byte) {
+	at := slices.Index(t.queue, ch)
+	if at < 0 {
+		return
+	}
+	t.queue = slices.Delete(t.queue, at, at+1)
+	if at == 0 && len(t.queue) > 0 {
+		close(t.turns[t.queue[0]])
+	}
+}
+
+// Answers returns a channel that is closed once the reader is the one that answers the terminal's
+// queries: at once for the oldest reader, later for the others, never after the exit.
+func (t *Terminal) Answers(output <-chan []byte) <-chan struct{} {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for ch, turn := range t.turns {
+		if (<-chan []byte)(ch) == output {
+			return turn
+		}
+	}
+	return nil
 }
 
 func (t *Terminal) Write(input []byte) error {

@@ -237,7 +237,7 @@ func TestStreamCarriesInputOutputResizeAndExit(t *testing.T) {
 	}
 	defer conn.CloseNow() //nolint:errcheck
 
-	if _, err := readStreamUntil(ctx, conn, websocket.MessageText, `{"type":"ready"}`); err != nil {
+	if _, err := readStreamUntil(ctx, conn, websocket.MessageText, `{"type":"ready","answers":true}`); err != nil {
 		t.Fatalf("the end of the replay is not announced: %v", err)
 	}
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"resize","cols":0,"rows":0}`)); err != nil {
@@ -267,6 +267,9 @@ func TestStreamCarriesInputOutputResizeAndExit(t *testing.T) {
 	defer second.CloseNow() //nolint:errcheck
 	if seen, err := readStreamUntil(ctx, second, websocket.MessageBinary, want); err != nil {
 		t.Fatalf("a second reader got no replay: %v; got %q", err, seen)
+	}
+	if _, err := readStreamUntil(ctx, second, websocket.MessageText, `{"type":"ready","answers":false}`); err != nil {
+		t.Fatalf("a second reader is not told to leave the answers to the first: %v", err)
 	}
 
 	if err := conn.Write(ctx, websocket.MessageBinary, []byte("exit 5\r")); err != nil {

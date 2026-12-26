@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  endsReplay,
-  exitCodeOf,
+  controlMessageOf,
   inputFrames,
   reconnectDelay,
   requestFor,
@@ -28,23 +27,27 @@ describe("reconnectDelay", () => {
   });
 });
 
-describe("endsReplay", () => {
-  it("recognises only the frame that ends the replay", () => {
-    expect(endsReplay('{"type":"ready"}')).toBe(true);
-    expect(endsReplay('{"type":"exit","code":0}')).toBe(false);
-    expect(endsReplay("not json")).toBe(false);
-  });
-});
-
-describe("exitCodeOf", () => {
-  it("reads the code of an exit message", () => {
-    expect(exitCodeOf('{"type":"exit","code":5}')).toBe(5);
-    expect(exitCodeOf('{"type":"exit","code":0}')).toBe(0);
+describe("controlMessageOf", () => {
+  it("reads the messages of the agent", () => {
+    expect(controlMessageOf('{"type":"exit","code":5}')).toEqual({
+      type: "exit",
+      code: 5,
+    });
+    expect(controlMessageOf('{"type":"ready","answers":false}')).toEqual({
+      type: "ready",
+      answers: false,
+    });
+    expect(controlMessageOf('{"type":"answers"}')).toEqual({
+      type: "answers",
+    });
   });
 
   it("ignores anything else", () => {
-    expect(exitCodeOf('{"type":"resize","cols":80,"rows":24}')).toBeUndefined();
-    expect(exitCodeOf("not json")).toBeUndefined();
+    expect(
+      controlMessageOf('{"type":"resize","cols":80,"rows":24}'),
+    ).toBeUndefined();
+    expect(controlMessageOf('{"type":"ready"}')).toBeUndefined();
+    expect(controlMessageOf("not json")).toBeUndefined();
   });
 });
 
