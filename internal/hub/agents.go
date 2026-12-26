@@ -74,6 +74,9 @@ func (h *Hub) enrol(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	h.machines[machine.ID] = machine
 	h.mu.Unlock()
+	h.machinesChanged()
+	// A page waits for the session list of every machine it is shown, even an empty one.
+	h.publish(func(p *page) { p.sessionsChanged(machine.ID) })
 	writeJSON(w, http.StatusCreated, enrolResponse{ID: machine.ID, Name: machine.Name, Token: token})
 }
 
@@ -128,6 +131,8 @@ func (h *Hub) attach(machineID string, link *relay.Link) bool {
 		_ = previous.Close()
 	}
 	h.seen(machineID)
+	h.machinesChanged()
+	go h.watchSessions(machineID, link)
 	return true
 }
 
@@ -136,10 +141,13 @@ func (h *Hub) detach(machineID string, link *relay.Link) {
 	current := h.links[machineID] == link
 	if current {
 		delete(h.links, machineID)
+		delete(h.sessions, machineID)
 	}
 	h.mu.Unlock()
 	if current {
 		h.seen(machineID)
+		h.machinesChanged()
+		h.publish(func(p *page) { p.sessionsChanged(machineID) })
 	}
 }
 

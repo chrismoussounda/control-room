@@ -68,10 +68,12 @@ func (h *Hub) revoke(w http.ResponseWriter, r *http.Request) {
 	link := h.links[id]
 	delete(h.links, id)
 	delete(h.machines, id)
+	delete(h.sessions, id)
 	h.mu.Unlock()
 	if link != nil {
 		_ = link.Close()
 	}
+	h.machinesChanged()
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -9,6 +9,7 @@ import (
 func (h *Hub) Handler() http.Handler {
 	private := http.NewServeMux()
 	h.machineRoutes(private)
+	private.HandleFunc("GET /api/channel", h.channel)
 
 	// Agents show their token and the login routes are how a person gets in: both stay open.
 	mux := http.NewServeMux()

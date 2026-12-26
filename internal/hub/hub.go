@@ -38,9 +38,14 @@ type Hub struct {
 	now   func() time.Time
 	url   *url.URL
 
+	pingEvery  time.Duration
+	inputLimit int
+
 	mu       sync.Mutex
 	machines map[string]store.Machine
 	links    map[string]*relay.Link
+	sessions map[string]json.RawMessage
+	pages    map[*page]struct{}
 }
 
 // New loads the machines; links opened later live until ctx ends.
@@ -50,18 +55,23 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	h := &Hub{
-		ctx:      ctx,
-		store:    cfg.Store,
-		codes:    cfg.Codes,
-		auth:     cfg.Auth,
-		now:      cfg.Now,
-		url:      cfg.URL,
-		machines: make(map[string]store.Machine, len(known)),
-		links:    map[string]*relay.Link{},
+		ctx:        ctx,
+		store:      cfg.Store,
+		codes:      cfg.Codes,
+		auth:       cfg.Auth,
+		now:        cfg.Now,
+		url:        cfg.URL,
+		pingEvery:  pagePingEvery,
+		inputLimit: channelInputLimit,
+		machines:   make(map[string]store.Machine, len(known)),
+		links:      map[string]*relay.Link{},
+		sessions:   map[string]json.RawMessage{},
+		pages:      map[*page]struct{}{},
 	}
 	for _, m := range known {
 		h.machines[m.ID] = m
 	}
+	cfg.Auth.OnLogout(h.dropPages)
 	return h, nil
 }
 
