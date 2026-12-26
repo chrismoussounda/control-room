@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/coder/websocket"
@@ -100,7 +101,8 @@ func terminalRoutes(mux *http.ServeMux, deps Deps) {
 	})
 }
 
-// Terminal bytes travel in binary frames, control messages (resize, ready, answers, exit) in JSON text frames.
+// Terminal bytes travel in binary frames, control messages (resize and claim in; replay, ready, answers
+// and exit out) in JSON text frames.
 func streamTerminal(ctx context.Context, conn *websocket.Conn, term *terminal.Terminal) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -109,32 +111,33 @@ func streamTerminal(ctx context.Context, conn *websocket.Conn, term *terminal.Te
 
 	go func() {
 		defer cancel()
-		readInput(ctx, conn, term)
+		readInput(ctx, conn, term, output)
 	}()
 
+	// The replay holds the questions programs once asked the terminal. Answered again, they would
+	// reach the program as typed text, so the page is told whether anybody has answered them, where
+	// the replay ends, and whether it is the page that answers the live ones.
+	if writeFrame(ctx, conn, websocket.MessageText, boolFrame("replay", "answer", term.AnswersReplay(output))) != nil {
+		return
+	}
 	if len(replay) > 0 && writeFrame(ctx, conn, websocket.MessageBinary, replay) != nil {
 		return
 	}
-	// The replay holds the questions programs once asked the terminal; the page must not answer them
-	// again as keyboard input, so it is told where the replay ends and whether it is the one that
-	// answers the live ones.
-	answers := term.Answers(output)
-	ready := `{"type":"ready","answers":false}`
+	roles := term.Roles(output)
+	answers := false
 	select {
-	case <-answers:
-		answers, ready = nil, `{"type":"ready","answers":true}`
+	case answers = <-roles:
 	default:
 	}
-	if writeFrame(ctx, conn, websocket.MessageText, []byte(ready)) != nil {
+	if writeFrame(ctx, conn, websocket.MessageText, boolFrame("ready", "answers", answers)) != nil {
 		return
 	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-answers:
-			answers = nil
-			if writeFrame(ctx, conn, websocket.MessageText, []byte(`{"type":"answers"}`)) != nil {
+		case answers := <-roles:
+			if writeFrame(ctx, conn, websocket.MessageText, boolFrame("answers", "value", answers)) != nil {
 				return
 			}
 		case chunk, open := <-output:
@@ -162,7 +165,11 @@ func endStream(ctx context.Context, conn *websocket.Conn, term *terminal.Termina
 	_ = conn.Close(websocket.StatusNormalClosure, "the terminal has exited")
 }
 
-func readInput(ctx context.Context, conn *websocket.Conn, term *terminal.Terminal) {
+func boolFrame(kind, field string, value bool) []byte {
+	return []byte(`{"type":"` + kind + `","` + field + `":` + strconv.FormatBool(value) + `}`)
+}
+
+func readInput(ctx context.Context, conn *websocket.Conn, term *terminal.Terminal, output <-chan []byte) {
 	for {
 		kind, data, err := conn.Read(ctx)
 		if err != nil {
@@ -175,8 +182,14 @@ func readInput(ctx context.Context, conn *websocket.Conn, term *terminal.Termina
 			continue
 		}
 		var msg controlMessage
-		if json.Unmarshal(data, &msg) == nil && msg.Type == "resize" {
+		if json.Unmarshal(data, &msg) != nil {
+			continue
+		}
+		switch msg.Type {
+		case "resize":
 			_ = term.Resize(msg.Cols, msg.Rows)
+		case "claim":
+			term.Claim(output)
 		}
 	}
 }

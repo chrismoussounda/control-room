@@ -17,8 +17,9 @@ export const profilesResponseSchema = z.object({
 });
 
 export const controlMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("replay"), answer: z.boolean() }),
   z.object({ type: z.literal("ready"), answers: z.boolean() }),
-  z.object({ type: z.literal("answers") }),
+  z.object({ type: z.literal("answers"), value: z.boolean() }),
   z.object({ type: z.literal("exit"), code: z.number() }),
 ]);
 

@@ -237,8 +237,8 @@ func TestStreamCarriesInputOutputResizeAndExit(t *testing.T) {
 	}
 	defer conn.CloseNow() //nolint:errcheck
 
-	if _, err := readStreamUntil(ctx, conn, websocket.MessageText, `{"type":"ready","answers":true}`); err != nil {
-		t.Fatalf("the end of the replay is not announced: %v", err)
+	if seen, err := readStreamUntil(ctx, conn, websocket.MessageText, `{"type":"ready","answers":true}`); err != nil || !strings.HasPrefix(seen, `{"type":"replay","answer":true}`) {
+		t.Fatalf("the first reader got %q (%v), want it to answer its replay and the live queries", seen, err)
 	}
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"resize","cols":0,"rows":0}`)); err != nil {
 		t.Fatal(err)
@@ -268,8 +268,17 @@ func TestStreamCarriesInputOutputResizeAndExit(t *testing.T) {
 	if seen, err := readStreamUntil(ctx, second, websocket.MessageBinary, want); err != nil {
 		t.Fatalf("a second reader got no replay: %v; got %q", err, seen)
 	}
-	if _, err := readStreamUntil(ctx, second, websocket.MessageText, `{"type":"ready","answers":false}`); err != nil {
-		t.Fatalf("a second reader is not told to leave the answers to the first: %v", err)
+	if seen, err := readStreamUntil(ctx, second, websocket.MessageText, `{"type":"ready","answers":false}`); err != nil {
+		t.Fatalf("a second reader got %q (%v), want it to leave the answers to the first", seen, err)
+	}
+	if err := second.Write(ctx, websocket.MessageText, []byte(`{"type":"claim"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readStreamUntil(ctx, second, websocket.MessageText, `{"type":"answers","value":true}`); err != nil {
+		t.Fatalf("the reader that claimed the role is not told to answer: %v", err)
+	}
+	if _, err := readStreamUntil(ctx, conn, websocket.MessageText, `{"type":"answers","value":false}`); err != nil {
+		t.Fatalf("the first reader is not told to stop answering: %v", err)
 	}
 
 	if err := conn.Write(ctx, websocket.MessageBinary, []byte("exit 5\r")); err != nil {

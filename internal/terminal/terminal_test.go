@@ -252,39 +252,66 @@ func TestReplayStartsAtALineWhenOneIsNearTheCut(t *testing.T) {
 	}
 }
 
-func answers(term *Terminal, output <-chan []byte) bool {
+func role(t *testing.T, term *Terminal, output <-chan []byte) (answers, told bool) {
+	t.Helper()
 	select {
-	case <-term.Answers(output):
-		return true
+	case answers = <-term.Roles(output):
+		return answers, true
 	default:
-		return false
+		return false, false
 	}
 }
 
-func TestOnlyTheOldestReaderAnswersTheQueries(t *testing.T) {
-	term := &Terminal{subscribers: map[chan []byte]struct{}{}, cutOff: map[chan []byte]struct{}{}, done: make(chan struct{})}
+func newTestTerminal() *Terminal {
+	return &Terminal{subscribers: map[chan []byte]struct{}{}, cutOff: map[chan []byte]struct{}{}, done: make(chan struct{})}
+}
+
+func TestTheOldestReaderAnswersUntilAnotherOneClaimsTheRole(t *testing.T) {
+	term := newTestTerminal()
+	_, first, detachFirst := term.Attach()
+	defer detachFirst()
+	_, second, detachSecond := term.Attach()
+	defer detachSecond()
+
+	if answers, told := role(t, term, first); !told || !answers {
+		t.Fatal("the oldest reader is not told to answer")
+	}
+	if _, told := role(t, term, second); told {
+		t.Fatal("a later reader is given a role while the oldest one answers")
+	}
+
+	term.Claim(second)
+	term.Claim(second)
+	if answers, told := role(t, term, second); !told || !answers {
+		t.Error("the reader that claimed the role is not told to answer")
+	}
+	if answers, told := role(t, term, first); !told || answers {
+		t.Error("the reader that lost the role is not told to stop")
+	}
+}
+
+func TestTheRolePassesOnWhenTheAnsweringReaderLeaves(t *testing.T) {
+	term := newTestTerminal()
 	_, first, detachFirst := term.Attach()
 	_, second, detachSecond := term.Attach()
 	_, third, detachThird := term.Attach()
 	defer detachThird()
 
-	if !answers(term, first) || answers(term, second) || answers(term, third) {
-		t.Fatal("the oldest reader alone must answer")
-	}
-
 	detachSecond()
-	if answers(term, third) {
-		t.Error("a reader was promoted while the oldest one is still there")
+	if _, told := role(t, term, third); told {
+		t.Error("a reader was promoted while the answering one is still there")
 	}
-
 	detachFirst()
-	if !answers(term, third) {
-		t.Error("the next reader does not take over when the oldest one leaves")
+	if answers, told := role(t, term, third); !told || !answers {
+		t.Error("the next reader does not take over when the answering one leaves")
+	}
+	if term.Roles(first) != nil || term.Roles(second) != nil {
+		t.Error("a detached reader still has a role")
 	}
 }
 
-func TestAReaderThatIsCutOffHandsTheAnswersOver(t *testing.T) {
-	term := &Terminal{subscribers: map[chan []byte]struct{}{}, cutOff: map[chan []byte]struct{}{}, done: make(chan struct{})}
+func TestAReaderThatIsCutOffHandsTheRoleOver(t *testing.T) {
+	term := newTestTerminal()
 	_, slow, detachSlow := term.Attach()
 	defer detachSlow()
 	_, fast, detachFast := term.Attach()
@@ -298,8 +325,33 @@ func TestAReaderThatIsCutOffHandsTheAnswersOver(t *testing.T) {
 		}
 	}
 
-	if !term.FellBehind(slow) || !answers(term, fast) {
+	if answers, told := role(t, term, fast); !term.FellBehind(slow) || !told || !answers {
 		t.Error("the reader that kept up does not answer after the slow one was cut off")
+	}
+}
+
+func TestOnlyTheFirstReaderOfAStartingTerminalAnswersItsReplay(t *testing.T) {
+	term := newTestTerminal()
+	term.startedAt = time.Now()
+	_, first, detachFirst := term.Attach()
+	_, second, detachSecond := term.Attach()
+	defer detachSecond()
+	if !term.AnswersReplay(first) || term.AnswersReplay(second) {
+		t.Error("the replay must be answered by the first reader alone")
+	}
+	detachFirst()
+	_, third, detachThird := term.Attach()
+	defer detachThird()
+	if term.AnswersReplay(third) {
+		t.Error("a later reader answers a replay that was already answered")
+	}
+
+	old := newTestTerminal()
+	old.startedAt = time.Now().Add(-freshFor)
+	_, late, detachLate := old.Attach()
+	defer detachLate()
+	if old.AnswersReplay(late) {
+		t.Error("a reader that comes long after the start answers queries nobody waits for any more")
 	}
 }
 

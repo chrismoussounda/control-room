@@ -37,8 +37,13 @@ describe("controlMessageOf", () => {
       type: "ready",
       answers: false,
     });
-    expect(controlMessageOf('{"type":"answers"}')).toEqual({
+    expect(controlMessageOf('{"type":"answers","value":true}')).toEqual({
       type: "answers",
+      value: true,
+    });
+    expect(controlMessageOf('{"type":"replay","answer":true}')).toEqual({
+      type: "replay",
+      answer: true,
     });
   });
 

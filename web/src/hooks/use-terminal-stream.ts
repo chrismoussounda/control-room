@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { terminalsApi } from "@/lib/api";
 import { muteQueries } from "@/lib/terminal-queries";
 import {
+  claimFrame,
   controlMessageOf,
   inputFrames,
   reconnectDelay,
@@ -67,15 +68,18 @@ export function useTerminalStream(id: string) {
           return;
         }
         const message = controlMessageOf(event.data);
-        if (message?.type === "ready") {
-          const { answers } = message;
+        if (message?.type === "replay") {
+          replaying = !message.answer;
+          answering = message.answer;
+        } else if (message?.type === "ready") {
+          answering = message.answers;
           terminal.write("", () => {
             if (socket !== opened) return;
             replaying = false;
-            answering ||= answers;
+            if (document.hasFocus()) claim();
           });
         } else if (message?.type === "answers") {
-          answering = true;
+          answering = message.value;
         } else if (message?.type === "exit") {
           finished = true;
           setExitCode(message.code);
@@ -90,8 +94,14 @@ export function useTerminalStream(id: string) {
       };
     };
 
+    // A browser slows a hidden page down too much to answer a program in time: the page in use takes the role.
+    const claim = () => {
+      if (!replaying && !answering) send(claimFrame);
+    };
+    window.addEventListener("focus", claim);
     const typed = terminal.onData((data) => {
       if (replaying) return;
+      claim();
       for (const frame of inputFrames(encoder.encode(data))) send(frame);
     });
     const resized = terminal.onResize(({ cols, rows }) =>
@@ -106,6 +116,7 @@ export function useTerminalStream(id: string) {
       finished = true;
       clearTimeout(retry);
       observer.disconnect();
+      window.removeEventListener("focus", claim);
       typed.dispose();
       muted.dispose();
       resized.dispose();

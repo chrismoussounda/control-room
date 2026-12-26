@@ -21,6 +21,7 @@ const (
 	drainQuiet       = 200 * time.Millisecond
 	drainLimit       = 2 * time.Second
 	killGrace        = 2 * time.Second
+	freshFor         = 5 * time.Second
 	maxDimension     = 1000
 )
 
@@ -62,10 +63,15 @@ type Terminal struct {
 	dropped     modeTracker
 	subscribers map[chan []byte]struct{}
 	cutOff      map[chan []byte]struct{}
-	// Every page answers the queries programs send to the terminal; only the reader at the head of
-	// the queue is told to, or each query would be answered once per open page.
+	// Every page can answer the queries programs send to the terminal; one reader at a time is
+	// told to, or each query would be answered once per open page.
 	queue    []chan []byte
-	turns    map[chan []byte]chan struct{}
+	answerer chan []byte
+	roles    map[chan []byte]chan bool
+	// The reader that attached while the terminal was starting: nobody has answered the queries of
+	// its replay yet.
+	fresh    chan []byte
+	everRead bool
 	exited   bool
 	exitCode int
 	done     chan struct{}
@@ -218,20 +224,24 @@ func (t *Terminal) Attach() (replay []byte, output <-chan []byte, detach func())
 		return replay, ch, func() {}
 	}
 	t.subscribers[ch] = struct{}{}
-	if t.turns == nil {
-		t.turns = map[chan []byte]chan struct{}{}
+	if t.roles == nil {
+		t.roles = map[chan []byte]chan bool{}
 	}
-	t.turns[ch] = make(chan struct{})
+	t.roles[ch] = make(chan bool, 1)
 	t.queue = append(t.queue, ch)
-	if len(t.queue) == 1 {
-		close(t.turns[ch])
+	if t.answerer == nil {
+		t.setAnswerer(ch)
 	}
+	if !t.everRead && time.Since(t.startedAt) < freshFor {
+		t.fresh = ch
+	}
+	t.everRead = true
 	return replay, ch, func() {
 		t.mu.Lock()
 		defer t.mu.Unlock()
 		delete(t.cutOff, ch)
 		t.leaveQueue(ch)
-		delete(t.turns, ch)
+		delete(t.roles, ch)
 		if _, attached := t.subscribers[ch]; attached {
 			delete(t.subscribers, ch)
 			close(ch)
@@ -240,27 +250,73 @@ func (t *Terminal) Attach() (replay []byte, output <-chan []byte, detach func())
 }
 
 func (t *Terminal) leaveQueue(ch chan []byte) {
-	at := slices.Index(t.queue, ch)
-	if at < 0 {
+	if at := slices.Index(t.queue, ch); at >= 0 {
+		t.queue = slices.Delete(t.queue, at, at+1)
+	}
+	if t.answerer != ch {
 		return
 	}
-	t.queue = slices.Delete(t.queue, at, at+1)
-	if at == 0 && len(t.queue) > 0 {
-		close(t.turns[t.queue[0]])
+	t.answerer = nil
+	if len(t.queue) > 0 {
+		t.setAnswerer(t.queue[0])
 	}
 }
 
-// Answers returns a channel that is closed once the reader is the one that answers the terminal's
-// queries: at once for the oldest reader, later for the others, never after the exit.
-func (t *Terminal) Answers(output <-chan []byte) <-chan struct{} {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	for ch, turn := range t.turns {
+func (t *Terminal) setAnswerer(ch chan []byte) {
+	if t.answerer == ch {
+		return
+	}
+	if t.answerer != nil {
+		t.tellRole(t.answerer, false)
+	}
+	t.answerer = ch
+	t.tellRole(ch, true)
+}
+
+func (t *Terminal) tellRole(ch chan []byte, answers bool) {
+	role := t.roles[ch]
+	select {
+	case <-role:
+	default:
+	}
+	role <- answers
+}
+
+func (t *Terminal) reader(output <-chan []byte) chan []byte {
+	for _, ch := range t.queue {
 		if (<-chan []byte)(ch) == output {
-			return turn
+			return ch
 		}
 	}
 	return nil
+}
+
+// Roles tells a reader when it starts and stops being the one that answers the terminal's queries;
+// only the latest change is kept.
+func (t *Terminal) Roles(output <-chan []byte) <-chan bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if ch := t.reader(output); ch != nil {
+		return t.roles[ch]
+	}
+	return nil
+}
+
+// Claim makes a reader the one that answers: the page in use, since a browser slows a hidden one
+// down too much to answer in time.
+func (t *Terminal) Claim(output <-chan []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if ch := t.reader(output); ch != nil {
+		t.setAnswerer(ch)
+	}
+}
+
+// AnswersReplay reports whether a reader should answer the queries found in its replay.
+func (t *Terminal) AnswersReplay(output <-chan []byte) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.fresh != nil && (<-chan []byte)(t.fresh) == output
 }
 
 func (t *Terminal) Write(input []byte) error {

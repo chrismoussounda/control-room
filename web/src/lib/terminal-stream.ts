@@ -40,6 +40,8 @@ export function resizeFrame(cols: number, rows: number): string {
   return JSON.stringify({ type: "resize", cols, rows });
 }
 
+export const claimFrame = JSON.stringify({ type: "claim" });
+
 export const shellTarget = "shell";
 
 export function requestFor(target: string, cwd: string) {
