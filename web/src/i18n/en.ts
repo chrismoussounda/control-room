@@ -63,6 +63,10 @@ export const en: typeof fr = {
     },
     context: "{{count}}k",
     noContext: "Unknown",
+    answer: "Answer",
+    answerTo: "Answer {{name}}",
+    open: "Open",
+    openOf: "Open the terminal of {{name}}",
   },
   terminals: {
     title: "Terminals",

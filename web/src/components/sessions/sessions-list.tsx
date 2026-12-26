@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { SectionHeading } from "@/components/layout/section-heading";
 import type { useSessionGroups } from "@/hooks/use-session-groups";
@@ -60,6 +61,19 @@ export function SessionsList({
                   >
                     {row.detail}
                   </span>
+                  {row.terminal && (
+                    <Link
+                      to="/machines/$machineId/terminals/$id"
+                      params={row.terminal}
+                      aria-label={t(
+                        waiting ? "sessions.answerTo" : "sessions.openOf",
+                        { name: row.name },
+                      )}
+                      className="-my-3 inline-flex min-h-11 items-center px-1 font-semibold text-foreground underline underline-offset-4 md:ml-3"
+                    >
+                      {t(waiting ? "sessions.answer" : "sessions.open")}
+                    </Link>
+                  )}
                   {row.machine && (
                     <span className="md:ml-3 md:text-sm md:text-muted-foreground">
                       <span className="sr-only">

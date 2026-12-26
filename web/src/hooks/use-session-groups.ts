@@ -30,6 +30,10 @@ export function useSessionGroups(
             key: `${session.machine.id}/${session.profile}/${session.id}/${session.pid}`,
             machine: showMachine ? session.machine.name : undefined,
             name: session.name,
+            terminal: session.terminalId && {
+              machineId: session.machine.id,
+              id: session.terminalId,
+            },
             detail:
               (group === "waiting" && session.waitingFor) ||
               statusLabel(session.status),

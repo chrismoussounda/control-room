@@ -61,6 +61,10 @@ export const fr = {
     },
     context: "{{count}}k",
     noContext: "Inconnu",
+    answer: "Répondre",
+    answerTo: "Répondre à {{name}}",
+    open: "Ouvrir",
+    openOf: "Ouvrir le terminal de {{name}}",
   },
   terminals: {
     title: "Terminaux",

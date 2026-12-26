@@ -11,6 +11,7 @@ export const sessionSchema = z.object({
   startedAt: z.coerce.date(),
   statusSince: z.coerce.date(),
   contextTokens: z.number(),
+  terminalId: z.string().optional(),
 });
 
 export const sessionsResponseSchema = z.object({
