@@ -1,7 +1,6 @@
 package session
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -20,11 +19,14 @@ const (
 	// MessagePeer is what another agent sent to the session.
 	MessagePeer       MessageKind = "peer"
 	MessageCompaction MessageKind = "compaction"
+	// MessageOutput is what a command typed after "!" printed.
+	MessageOutput MessageKind = "output"
 )
 
 const (
 	textLimit    = 16 << 10
 	toolLimit    = 4 << 10
+	inputLimit   = 8 << 10
 	summaryLimit = 300
 )
 
@@ -42,6 +44,26 @@ type Message struct {
 	Summary   string     `json:"summary,omitempty"`
 	Questions []Question `json:"questions,omitempty"`
 	Error     bool       `json:"error,omitempty"`
+	Input     []Field    `json:"input,omitempty"`
+	Todos     []Todo     `json:"todos,omitempty"`
+	Patch     []Hunk     `json:"patch,omitempty"`
+}
+
+type Field struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type Todo struct {
+	Content string `json:"content"`
+	Status  string `json:"status"`
+}
+
+// Hunk is a run of changed lines, each led by "+", "-" or a space.
+type Hunk struct {
+	OldStart int      `json:"oldStart"`
+	NewStart int      `json:"newStart"`
+	Lines    []string `json:"lines"`
 }
 
 type Question struct {
@@ -60,6 +82,7 @@ type conversationLine struct {
 	Message          struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	// What the user types while Claude works is kept as an attachment.
 	Attachment struct {
 		Type   string          `json:"type"`
@@ -93,6 +116,11 @@ func lineMessages(raw []byte, offset int64) []Message {
 	switch {
 	case line.Type == "user":
 		messages = userMessages(line.Message.Content, line.Origin)
+		for i := range messages {
+			if messages[i].Kind == MessageResult {
+				messages[i].addPatch(line.ToolUseResult)
+			}
+		}
 	case line.Type == "assistant":
 		messages = assistantMessages(line.Message.Content)
 	case line.Type == "attachment" && line.Attachment.Type == "queued_command":
@@ -115,7 +143,7 @@ func userMessages(content json.RawMessage, from origin) []Message {
 		}
 		text, images := plainText(blocks(block.Content))
 		result := Message{Kind: MessageResult, ToolID: block.ToolUseID, Images: images, Error: block.IsError}
-		result.Text, result.Cut = shorten(text, toolLimit)
+		result.Text, result.Cut = shorten(terminalText(text), toolLimit)
 		messages = append(messages, result)
 	}
 	text, images := plainText(blocks(content))
@@ -130,6 +158,18 @@ func userMessages(content json.RawMessage, from origin) []Message {
 		received := Message{Kind: MessagePeer}
 		received.Text, received.Cut = shorten(text, toolLimit)
 		return append(messages, received)
+	}
+	if strings.HasPrefix(text, "<bash-stdout>") {
+		printed := Message{Kind: MessageOutput}
+		all := strings.TrimSpace(tagged(text, "bash-stdout") + "\n" + tagged(text, "bash-stderr"))
+		printed.Text, printed.Cut = shorten(terminalText(all), toolLimit)
+		if printed.Text == "" {
+			return messages
+		}
+		return append(messages, printed)
+	}
+	if strings.HasPrefix(text, "<bash-input>") {
+		text = "! " + tagged(text, "bash-input")
 	}
 	if command := tagged(text, "command-name"); command != "" {
 		text = strings.TrimSpace(command + " " + tagged(text, "command-args"))
@@ -185,10 +225,17 @@ func toolCall(block contentBlock) Message {
 		}
 	}
 	call.Summary = toolSummary(block.Input)
-	var readable bytes.Buffer
-	if json.Indent(&readable, block.Input, "", "  ") == nil {
-		call.Text, call.Cut = shorten(readable.String(), toolLimit)
+	var list struct {
+		Todos []Todo `json:"todos"`
 	}
+	if block.Name == "TodoWrite" && json.Unmarshal(block.Input, &list) == nil && len(list.Todos) > 0 {
+		for _, todo := range list.Todos {
+			todo.Content, _ = shorten(todo.Content, summaryLimit)
+			call.Todos = append(call.Todos, todo)
+		}
+		return call
+	}
+	call.Input, call.Cut = inputFields(block.Input)
 	return call
 }
 
@@ -197,7 +244,7 @@ func toolSummary(input json.RawMessage) string {
 	if json.Unmarshal(input, &fields) != nil {
 		return ""
 	}
-	for _, name := range []string{"description", "command", "file_path", "pattern", "prompt", "skill", "query", "url"} {
+	for _, name := range []string{"description", "command", "file_path", "pattern", "subject", "prompt", "skill", "query", "url"} {
 		var value string
 		if json.Unmarshal(fields[name], &value) == nil && strings.TrimSpace(value) != "" {
 			summary, _ := shorten(strings.Join(strings.Fields(value), " "), summaryLimit)

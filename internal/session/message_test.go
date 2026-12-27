@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -24,7 +25,17 @@ func TestLineMessages(t *testing.T) {
 		{"answer", `{"type":"assistant","timestamp":"2026-12-26T04:39:58Z","message":{"content":[{"type":"thinking"},{"type":"text","text":"done"}]}}`,
 			`[{"id":"7-0","kind":"assistant","at":"2026-12-26T04:39:58Z","text":"done"}]`},
 		{"tool call", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"go  test","timeout":5}}]}}`,
-			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","text":"{\n  \"command\": \"go  test\",\n  \"timeout\": 5\n}","toolId":"t1","tool":"Bash","summary":"go test"}]`},
+			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","toolId":"t1","tool":"Bash","summary":"go test","input":[{"name":"command","value":"go  test"},{"name":"timeout","value":"5"}]}]`},
+		{"tool call with nested fields", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"X","input":{"b":[{"n":1,"o":{"k":"v","l":null}},"two\nlines"],"a":true}}]}}`,
+			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","toolId":"t1","tool":"X","input":[{"name":"b","value":"- n: 1\n  o:\n    k: v\n    l: null\n- two\n  lines"},{"name":"a","value":"true"}]}]`},
+		{"checklist", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[{"content":"Test","status":"pending","activeForm":"Testing"}]}}]}}`,
+			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","toolId":"t1","tool":"TodoWrite","todos":[{"content":"Test","status":"pending"}]}]`},
+		{"file edit", `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]},"toolUseResult":{"originalFile":"a","structuredPatch":[{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-a","+b"]}]}}`,
+			`[{"id":"7-0","kind":"result","at":"0001-01-01T00:00:00Z","text":"ok","toolId":"t1","patch":[{"oldStart":3,"newStart":3,"lines":["-a","+b"]}]}]`},
+		{"colours of a terminal", `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"\u001b[32mok\u001b[0m\r\n\u001b]0;title\u0007end"}]},"toolUseResult":"text"}`,
+			`[{"id":"7-0","kind":"result","at":"0001-01-01T00:00:00Z","text":"ok\nend","toolId":"t1"}]`},
+		{"command typed after !", typed("<bash-input> git status</bash-input>"), `[{"id":"7-0","kind":"user","at":"0001-01-01T00:00:00Z","text":"! git status"}]`},
+		{"output of a command typed after !", typed("<bash-stdout>clean</bash-stdout><bash-stderr>warned</bash-stderr>"), `[{"id":"7-0","kind":"output","at":"0001-01-01T00:00:00Z","text":"clean\nwarned"}]`},
 		{"question", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"AskUserQuestion","input":{"questions":[{"question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}}]}}`,
 			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","toolId":"t1","tool":"AskUserQuestion","questions":[{"question":"Which?","options":["A","B"]}]}]`},
 		{"tool result", `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"exit 1"}]}}`,
@@ -53,5 +64,27 @@ func TestLineMessages(t *testing.T) {
 func TestShortenKeepsWholeCharacters(t *testing.T) {
 	if got, cut := shorten("aéé", 4); got != "aé" || !cut {
 		t.Errorf("got %q, %t", got, cut)
+	}
+}
+
+func TestLongInputsAreCut(t *testing.T) {
+	long := strings.Repeat("x", toolLimit+1)
+	input, err := json.Marshal(map[string]string{"a": long, "b": long, "c": long})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields, cut := inputFields(input)
+	if !cut || len(fields) != 2 || len(fields[0].Value) != toolLimit {
+		t.Errorf("got %d fields, cut %t", len(fields), cut)
+	}
+
+	var result Message
+	patch, err := json.Marshal(map[string][]Hunk{"structuredPatch": {{Lines: []string{"+" + long, "+" + long, "+short"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result.addPatch(patch)
+	if !result.Cut || len(result.Patch) != 1 || len(result.Patch[0].Lines) != 1 {
+		t.Errorf("got %d hunks, cut %t", len(result.Patch), result.Cut)
 	}
 }
