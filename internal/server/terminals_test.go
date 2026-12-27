@@ -40,7 +40,6 @@ func startTerminalServer(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(New(Deps{
 		Sessions:  fakeLister{},
 		Feed:      session.NewFeed(),
-		Profiles:  func() ([]string, error) { return []string{"claude", "claude-profile2"}, nil },
 		Launcher:  fakeLauncher{},
 		Terminals: terminals,
 	}))
@@ -122,16 +121,6 @@ func TestSessionsStreamRefusesAnotherSite(t *testing.T) {
 
 	if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
 		t.Errorf("dial from another origin: err %v, response %v, want 403", err, res)
-	}
-}
-
-func TestProfilesEndpoint(t *testing.T) {
-	srv := startTerminalServer(t)
-
-	status, body := do(t, http.MethodGet, srv.URL+"/api/profiles", "", nil)
-
-	if status != http.StatusOK || strings.TrimSpace(string(body)) != `{"profiles":["claude","claude-profile2"]}` {
-		t.Errorf("status %d, body %s", status, body)
 	}
 }
 

@@ -127,10 +127,14 @@ func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
 	go feed.Run(ctx, lister, sessionRefresh)
 	launcher := terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()}
 	return server.Deps{
-		Sessions:  lister,
-		Messages:  lister,
-		Feed:      feed,
-		Profiles:  lister.Profiles,
+		Sessions: lister,
+		Messages: lister,
+		Feed:     feed,
+		Profiles: lister.Profiles,
+		Limits: func(profile string) (limits.Limits, error) {
+			return limits.Read(filepath.Join(lister.Home, "."+profile), time.Now())
+		},
+		Working:   lister.Working,
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
 		Launcher:  launcher,
 		Terminals: terminals,
