@@ -42,8 +42,12 @@ const latest = {
       at,
       toolId: "1",
       tool: "Bash",
-      summary: "go test",
-      text: '{ "command": "go test" }',
+      summary: "Run the tests",
+      input: [
+        { name: "command", value: "go test" },
+        { name: "description", value: "Run the tests" },
+        { name: "timeout", value: "5000" },
+      ],
     },
     {
       id: "70-0",
@@ -86,7 +90,10 @@ it("opens the conversation of a session from the list", async () => {
   const talk = await screen.findByRole("list", { name: "Conversation" });
   expect(within(talk).getByText("Fix the **total**")).toBeInTheDocument();
   expect(within(talk).getByText("done").tagName).toBe("STRONG");
+  expect(within(talk).getByText("Run the tests")).toBeInTheDocument();
   expect(within(talk).getByText("go test")).toBeInTheDocument();
+  expect(within(talk).getByText("timeout")).toBeInTheDocument();
+  expect(talk).not.toHaveTextContent('"command"');
   expect(within(talk).getByText("Failed")).toBeInTheDocument();
   expect(within(talk).getByLabelText("Result")).toHaveTextContent("exit 1");
   expect(talk.querySelector("img")).toBeNull();
@@ -354,7 +361,7 @@ it("keeps the reader's place when an earlier page comes in after a tool call was
   vi.stubGlobal("scrollBy", scrollBy);
   const user = userEvent.setup();
   renderApp("/machines/m1/sessions/a");
-  const call = (await screen.findByText("go test")).closest("details")!;
+  const call = (await screen.findByText("Run the tests")).closest("details")!;
 
   const sizes = { height: 3000, scrollY: 100 };
   layout(sizes);
@@ -372,7 +379,7 @@ it("keeps the reader's place when an earlier page comes in after a tool call was
 it("stops following when a tool call opened at the end is taller than the page", async () => {
   sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
   renderApp("/machines/m1/sessions/a");
-  const call = (await screen.findByText("go test")).closest("details")!;
+  const call = (await screen.findByText("Run the tests")).closest("details")!;
 
   const sizes = { height: 3000, scrollY: 2300 };
   layout(sizes);
@@ -386,4 +393,77 @@ it("stops following when a tool call opened at the end is taller than the page",
     await screen.findByRole("button", { name: "Latest messages" }),
   ).toBeInTheDocument();
   vi.restoreAllMocks();
+});
+
+function toolPage(...messages: object[]) {
+  return {
+    ...latest,
+    from: 0,
+    messages: messages.map((message, index) => ({
+      id: `${index}-0`,
+      at,
+      ...message,
+    })),
+  };
+}
+
+it("shows an edit as a diff and a checklist as a list", async () => {
+  const page = toolPage(
+    {
+      kind: "tool",
+      toolId: "1",
+      tool: "Edit",
+      input: [
+        { name: "file_path", value: "C:\\work\\bank\\src\\total.go" },
+        { name: "old_string", value: "a" },
+        { name: "new_string", value: "b" },
+      ],
+    },
+    {
+      kind: "result",
+      toolId: "1",
+      text: "The file has been updated",
+      patch: [{ oldStart: 7, newStart: 7, lines: ["-sum := 0", "+sum := 1"] }],
+    },
+    {
+      kind: "tool",
+      toolId: "2",
+      tool: "TodoWrite",
+      todos: [
+        { content: "Write the test", status: "completed" },
+        { content: "Fix the sum", status: "in_progress" },
+      ],
+    },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  renderApp("/machines/m1/sessions/a");
+
+  expect(await screen.findByText("src/total.go")).toBeInTheDocument();
+  expect(screen.getAllByText("sum := 0")[0].parentElement).toHaveTextContent(
+    /Removed/,
+  );
+  expect(screen.queryByText("The file has been updated")).toBeNull();
+  expect(screen.getByText("Write the test").closest("li")).toHaveTextContent(
+    /Done/,
+  );
+  expect(screen.getByText("Fix the sum").closest("li")).toHaveTextContent(
+    /In progress/,
+  );
+});
+
+it("says that a checklist was refused", async () => {
+  const page = toolPage(
+    {
+      kind: "tool",
+      toolId: "1",
+      tool: "TodoWrite",
+      todos: [{ content: "Write the test", status: "completed" }],
+    },
+    { kind: "result", toolId: "1", text: "Not allowed", error: true },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  renderApp("/machines/m1/sessions/a");
+
+  expect(await screen.findByText("Failed")).toBeInTheDocument();
+  expect(screen.getByLabelText("Result")).toHaveTextContent("Not allowed");
 });

@@ -4,22 +4,36 @@ import { useTranslation } from "react-i18next";
 import type { ConversationEntry } from "@/lib/conversation";
 import { clockTime } from "@/lib/format";
 import { MessageMarkdown } from "./message-markdown";
-import { Cut, Images, ToolCall } from "./tool-call";
+import { Cut, Images } from "./message-notes";
+import { terminal } from "./styles";
+import { ToolCall } from "./tool-call";
 
-export function MessageList({ entries }: { entries: ConversationEntry[] }) {
+type Place = {
+  // The session's folder: paths inside it are shown from there.
+  folder: string;
+};
+
+export function MessageList({
+  entries,
+  folder,
+}: Place & { entries: ConversationEntry[] }) {
   const { t } = useTranslation();
   return (
     <ol aria-label={t("conversation.title")} className="grid gap-3 py-4">
       {entries.map(({ message, result }) => (
         <li key={message.id} className="min-w-0">
-          <Entry message={message} result={result} />
+          <Entry message={message} result={result} folder={folder} />
         </li>
       ))}
     </ol>
   );
 }
 
-const Entry = memo(function Entry({ message, result }: ConversationEntry) {
+const Entry = memo(function Entry({
+  message,
+  result,
+  folder,
+}: ConversationEntry & Place) {
   const { t, i18n } = useTranslation();
 
   switch (message.kind) {
@@ -45,7 +59,14 @@ const Entry = memo(function Entry({ message, result }: ConversationEntry) {
         </div>
       );
     case "tool":
-      return <ToolCall message={message} result={result} />;
+      return <ToolCall message={message} result={result} folder={folder} />;
+    case "output":
+      return (
+        <pre className={terminal} aria-label={t("conversation.output")}>
+          {message.text}
+          <Cut of={message} />
+        </pre>
+      );
     case "task":
       return (
         <p className="text-sm break-words text-muted-foreground italic">

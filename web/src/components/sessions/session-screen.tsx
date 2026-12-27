@@ -123,7 +123,7 @@ export function SessionScreen({
           {t("conversation.empty")}
         </p>
       ) : (
-        <MessageList entries={messages.entries} />
+        <MessageList entries={messages.entries} folder={session?.cwd ?? ""} />
       )}
       {messages.failed && !messages.unwritten && (
         <p role="alert" className="pb-4 text-sm text-destructive">

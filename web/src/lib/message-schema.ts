@@ -14,6 +14,19 @@ export const messageSchema = z.object({
     .array(z.object({ question: z.string(), options: z.array(z.string()) }))
     .default([]),
   error: z.boolean().default(false),
+  input: z.array(z.object({ name: z.string(), value: z.string() })).default([]),
+  todos: z
+    .array(z.object({ content: z.string(), status: z.string() }))
+    .default([]),
+  patch: z
+    .array(
+      z.object({
+        oldStart: z.number(),
+        newStart: z.number(),
+        lines: z.array(z.string()),
+      }),
+    )
+    .default([]),
 });
 
 export const messagePageSchema = z.object({
