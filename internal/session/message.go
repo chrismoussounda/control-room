@@ -19,8 +19,14 @@ const (
 	// MessagePeer is what another agent sent to the session.
 	MessagePeer       MessageKind = "peer"
 	MessageCompaction MessageKind = "compaction"
+	// MessageThinking has no text; it carries what a response used before its first words.
+	MessageThinking MessageKind = "thinking"
 	// MessageOutput is what a command typed after "!" printed.
-	MessageOutput MessageKind = "output"
+	MessageOutput      MessageKind = "output"
+	MessageTurnEnd     MessageKind = "turnEnd"
+	MessageInterrupted MessageKind = "interrupted"
+	// MessagePrompt is a request made by Claude Code itself, whose text is not for the reader.
+	MessagePrompt MessageKind = "prompt"
 )
 
 const (
@@ -47,6 +53,12 @@ type Message struct {
 	Input     []Field    `json:"input,omitempty"`
 	Todos     []Todo     `json:"todos,omitempty"`
 	Patch     []Hunk     `json:"patch,omitempty"`
+	// OpensTurn marks what Claude starts to work on, unlike what is typed while it works.
+	OpensTurn bool `json:"opensTurn,omitempty"`
+	// Response is shared by the messages of one answer of the model, which all repeat its Tokens.
+	Response   string `json:"response,omitempty"`
+	Tokens     int    `json:"tokens,omitempty"`
+	DurationMs int64  `json:"durationMs,omitempty"`
 }
 
 type Field struct {
@@ -79,10 +91,17 @@ type conversationLine struct {
 	IsSidechain      bool      `json:"isSidechain"`
 	IsCompactSummary bool      `json:"isCompactSummary"`
 	Origin           origin    `json:"origin"`
+	DurationMs       int64     `json:"durationMs"`
 	Message          struct {
+		ID      string          `json:"id"`
 		Content json.RawMessage `json:"content"`
+		Usage   struct {
+			OutputTokens int `json:"output_tokens"`
+		} `json:"usage"`
 	} `json:"message"`
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
+	// TurnPosition is only on the lines Claude starts to work on: neither on "/model" nor on a reminder.
+	TurnPosition json.RawMessage `json:"turnPosition"`
 	// What the user types while Claude works is kept as an attachment.
 	Attachment struct {
 		Type   string          `json:"type"`
@@ -109,24 +128,43 @@ type contentBlock struct {
 // lineMessages reads the conversation out of one transcript line; most lines hold none.
 func lineMessages(raw []byte, offset int64) []Message {
 	var line conversationLine
-	if json.Unmarshal(raw, &line) != nil || line.IsMeta || line.IsSidechain || line.IsCompactSummary {
+	if json.Unmarshal(raw, &line) != nil || line.IsSidechain || line.IsCompactSummary {
+		return nil
+	}
+	startsWork := len(line.TurnPosition) > 0
+	if line.IsMeta && (line.Type != "user" || !startsWork) {
 		return nil
 	}
 	var messages []Message
 	switch {
 	case line.Type == "user":
+		if line.IsMeta && line.Origin.Kind != "peer" {
+			messages = []Message{{Kind: MessagePrompt, OpensTurn: true}}
+			break
+		}
 		messages = userMessages(line.Message.Content, line.Origin)
 		for i := range messages {
-			if messages[i].Kind == MessageResult {
+			switch messages[i].Kind {
+			case MessageResult:
 				messages[i].addPatch(line.ToolUseResult)
+			case MessageUser:
+				messages[i].OpensTurn = startsWork || !isCommand(line.Message.Content)
+			case MessageTask, MessagePeer:
+				messages[i].OpensTurn = true
 			}
 		}
 	case line.Type == "assistant":
 		messages = assistantMessages(line.Message.Content)
+		for i := range messages {
+			messages[i].Response = line.Message.ID
+			messages[i].Tokens = line.Message.Usage.OutputTokens
+		}
 	case line.Type == "attachment" && line.Attachment.Type == "queued_command":
 		messages = userMessages(line.Attachment.Prompt, line.Attachment.Origin)
 	case line.Type == "system" && line.Subtype == "compact_boundary":
 		messages = []Message{{Kind: MessageCompaction}}
+	case line.Type == "system" && line.Subtype == "turn_duration":
+		messages = []Message{{Kind: MessageTurnEnd, DurationMs: line.DurationMs}}
 	}
 	for i := range messages {
 		messages[i].ID = fmt.Sprintf("%d-%d", offset, i)
@@ -159,6 +197,9 @@ func userMessages(content json.RawMessage, from origin) []Message {
 		received.Text, received.Cut = shorten(text, toolLimit)
 		return append(messages, received)
 	}
+	if strings.HasPrefix(text, "[Request interrupted by user") {
+		return append(messages, Message{Kind: MessageInterrupted})
+	}
 	if strings.HasPrefix(text, "<bash-stdout>") {
 		printed := Message{Kind: MessageOutput}
 		all := strings.TrimSpace(tagged(text, "bash-stdout") + "\n" + tagged(text, "bash-stderr"))
@@ -182,6 +223,11 @@ func userMessages(content json.RawMessage, from origin) []Message {
 	return append(messages, typed)
 }
 
+func isCommand(content json.RawMessage) bool {
+	text, _ := plainText(blocks(content))
+	return strings.HasPrefix(text, "<command-") || strings.HasPrefix(text, "<bash-input>")
+}
+
 func assistantMessages(content json.RawMessage) []Message {
 	var messages []Message
 	for _, block := range blocks(content) {
@@ -195,6 +241,8 @@ func assistantMessages(content json.RawMessage) []Message {
 			messages = append(messages, said)
 		case "tool_use":
 			messages = append(messages, toolCall(block))
+		case "thinking", "redacted_thinking":
+			messages = append(messages, Message{Kind: MessageThinking})
 		}
 	}
 	return messages

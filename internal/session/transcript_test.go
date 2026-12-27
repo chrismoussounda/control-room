@@ -196,3 +196,32 @@ func TestEmptyAndMissingTranscripts(t *testing.T) {
 		}
 	}
 }
+
+func TestAPageTellsTheTurnItCuts(t *testing.T) {
+	said := func(second int, response string, tokens int) string {
+		return fmt.Sprintf(`{"type":"assistant","timestamp":"2026-12-26T10:00:%02dZ","message":{"id":%q,"content":[{"type":"text","text":"x"}],"usage":{"output_tokens":%d}}}`, second, response, tokens)
+	}
+	lines := []string{
+		said(1, "before", 1000),
+		`{"type":"system","subtype":"turn_duration","durationMs":1}`,
+		`{"type":"user","timestamp":"2026-12-26T10:00:05Z","message":{"content":"go"}}`,
+		said(6, "r1", 10), said(7, "r1", 10), said(8, "r2", 5),
+	}
+	for i := range pageMessages {
+		lines = append(lines, said(9, fmt.Sprintf("page%d", i), 1))
+	}
+	lister, _ := listerWith(t, lines...)
+	page := must(t)(lister.LatestMessages("abc"))
+	if page.Turn == nil {
+		t.Fatal("no turn")
+	}
+	want := Turn{StartedAt: time.Date(2026, 12, 26, 10, 0, 5, 0, time.UTC), Tokens: 15, Response: "r2"}
+	if *page.Turn != want {
+		t.Errorf("got %+v, want %+v", *page.Turn, want)
+	}
+
+	lister, _ = listerWith(t, lines[2:4]...)
+	if page := must(t)(lister.LatestMessages("abc")); page.Turn != nil {
+		t.Errorf("got %+v for a page that starts with the file", *page.Turn)
+	}
+}

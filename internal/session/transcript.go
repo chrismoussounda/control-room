@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 const (
@@ -34,6 +35,15 @@ type Page struct {
 	// Reset tells that the asked position is gone and that this is the newest page instead.
 	Reset    bool      `json:"reset"`
 	Messages []Message `json:"messages"`
+	// Turn is the turn already under way where the page starts.
+	Turn *Turn `json:"turn,omitempty"`
+}
+
+type Turn struct {
+	StartedAt time.Time `json:"startedAt"`
+	Tokens    int       `json:"tokens"`
+	// Response is the last one counted in Tokens; the page may go on with it.
+	Response string `json:"response,omitempty"`
 }
 
 // Position is a place in a transcript, as given by an earlier page.
@@ -183,7 +193,44 @@ func (t transcript) backward(to int64) (Page, error) {
 	for i := len(newestFirst) - 1; i >= 0; i-- {
 		page.Messages = append(page.Messages, newestFirst[i]...)
 	}
-	return page, nil
+	var err error
+	page.Turn, err = turnUnderWay(&lines, page.From)
+	return page, err
+}
+
+// turnUnderWay reads back from a page's start to where the turn that the page cuts began.
+func turnUnderWay(lines *backwardLines, from int64) (*Turn, error) {
+	var turn *Turn
+	counted := map[string]bool{}
+	for at := from; at > 0 && from-at < pageScan; {
+		line, offset, err := lines.next()
+		if err != nil {
+			return nil, err
+		}
+		at = offset
+		messages := lineMessages(line, offset)
+		for i := len(messages) - 1; i >= 0; i-- {
+			message := messages[i]
+			if message.Kind == MessageTurnEnd || message.Kind == MessageInterrupted {
+				return turn, nil
+			}
+			if turn == nil {
+				turn = &Turn{Response: message.Response}
+			}
+			if turn.Response == "" {
+				turn.Response = message.Response
+			}
+			turn.StartedAt = message.At
+			if !counted[message.Response] {
+				counted[message.Response] = true
+				turn.Tokens += message.Tokens
+			}
+			if message.OpensTurn {
+				return turn, nil
+			}
+		}
+	}
+	return turn, nil
 }
 
 type backwardLines struct {
