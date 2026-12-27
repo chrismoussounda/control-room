@@ -85,6 +85,12 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// CheckAddr tells whether Run would accept to listen there.
+func CheckAddr(ctx context.Context, addr string) error {
+	_, err := loopbackListenAddr(ctx, addr)
+	return err
+}
+
 // The API has no authentication yet, so it listens only where other machines cannot reach it.
 func loopbackListenAddr(ctx context.Context, addr string) (string, error) {
 	host, port, err := net.SplitHostPort(addr)

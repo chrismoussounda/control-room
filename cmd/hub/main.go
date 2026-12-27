@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/auth"
+	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/hub"
 	"github.com/chrismoussounda/control-room/internal/push"
@@ -25,10 +26,12 @@ import (
 
 var version = "dev"
 
+const autostartName = "Regie hub"
+
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: hub [-version] <serve|enrol|passkey> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: hub [-version] <serve|enrol|passkey|autostart> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -45,6 +48,8 @@ func main() {
 		err = printCode(ctx, flag.Args()[1:], auth.PurposeMachine)
 	case "passkey":
 		err = printCode(ctx, flag.Args()[1:], auth.PurposePasskey)
+	case "autostart":
+		err = autostartCommand(ctx, flag.Args()[1:])
 	default:
 		stop()
 		flag.Usage()
@@ -211,5 +216,48 @@ func printCode(ctx context.Context, args []string, purpose string) error {
 		return err
 	}
 	fmt.Printf("%s (valid until %s)\n", code, expiresAt.Local().Format("15:04"))
+	return nil
+}
+
+func autostartCommand(ctx context.Context, args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "off":
+		if err := autostart.Off(autostartName); err != nil {
+			return err
+		}
+		fmt.Println("no longer starts at sign-in")
+		return nil
+	case len(args) > 0 && args[0] == "on":
+	default:
+		return errors.New("usage: hub autostart <on|off> [flags of serve]")
+	}
+	flags, options := serveFlags()
+	if help, err := parse(flags, args[1:]); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if err := autostart.ForBackground(flags); err != nil {
+		return err
+	}
+	if err := server.CheckAddr(ctx, *options.addr); err != nil {
+		return err
+	}
+	if _, err := publicAddress(*options.public, *options.addr); err != nil {
+		return err
+	}
+	given, err := autostart.GivenFlags(flags, "db")
+	if err != nil {
+		return err
+	}
+	program, err := autostart.Current(autostartName, append([]string{"serve"}, given...)...)
+	if err != nil {
+		return err
+	}
+	if err := autostart.On(program); err != nil {
+		return err
+	}
+	fmt.Println("starts at the next sign-in; it writes to", *options.database+".log")
 	return nil
 }
