@@ -23,7 +23,10 @@ import (
 
 var version = "dev"
 
-const sessionRefresh = 5 * time.Second
+const (
+	sessionRefresh = 5 * time.Second
+	configRefresh  = 5 * time.Second
+)
 
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -183,12 +186,7 @@ func connect(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	cfg, err := agent.Load(*config)
-	if err != nil {
-		return err
-	}
-	url, err := cfg.ConnectURL()
-	if err != nil {
+	if _, err := agent.Load(*config); err != nil {
 		return err
 	}
 	deps, stop, err := newDeps(ctx)
@@ -196,15 +194,26 @@ func connect(ctx context.Context, args []string) error {
 		return err
 	}
 	defer stop()
+	api := server.API(deps)
+	return agent.Follow(ctx, *config, configRefresh, func(ctx context.Context, cfg agent.Config) error {
+		return link(ctx, cfg, api)
+	})
+}
+
+func link(ctx context.Context, cfg agent.Config, api http.Handler) error {
+	url, err := cfg.ConnectURL()
+	if err != nil {
+		return err
+	}
 	return relay.Agent{
 		URL:     url,
 		Token:   cfg.Token,
-		Handler: server.API(deps),
+		Handler: api,
 		Linked: func(up bool) {
 			if up {
 				fmt.Printf("linked to %s\n", cfg.Hub)
 			} else {
-				fmt.Printf("link to %s lost, retrying\n", cfg.Hub)
+				fmt.Printf("link to %s lost\n", cfg.Hub)
 			}
 		},
 		Failed: func(err error, retry time.Duration) {

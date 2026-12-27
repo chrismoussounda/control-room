@@ -9,6 +9,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
+)
+
+const (
+	renameLimit = time.Second
+	renameRetry = 10 * time.Millisecond
 )
 
 var ErrNotEnrolled = errors.New("this machine is not enrolled, run: agent enrol -hub <url> -code <code>")
@@ -68,12 +74,22 @@ func replaceFile(path string, data []byte) error {
 	}
 	_, err = file.Write(data)
 	if err = errors.Join(err, file.Close()); err == nil {
-		err = os.Rename(file.Name(), path)
+		err = rename(file.Name(), path)
 	}
 	if err != nil {
 		_ = os.Remove(file.Name())
 	}
 	return err
+}
+
+// rename tries for a moment: Windows refuses while an agent that runs is reading the old file.
+func rename(from, to string) error {
+	for deadline := time.Now().Add(renameLimit); ; time.Sleep(renameRetry) {
+		err := os.Rename(from, to)
+		if !errors.Is(err, fs.ErrPermission) || time.Now().After(deadline) {
+			return err
+		}
+	}
 }
 
 // ConnectURL is the address the agent dials to open its link.
