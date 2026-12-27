@@ -77,7 +77,10 @@ type Terminal struct {
 	done     chan struct{}
 }
 
-func start(id string, spec Spec, now time.Time) (*Terminal, error) {
+// Starting changes for a moment how this whole process takes Ctrl+C, so one start waits for another.
+var startMu sync.Mutex
+
+func start(id string, spec Spec, before func() error) (*Terminal, error) {
 	cols, rows := spec.Cols, spec.Rows
 	if !validSize(cols, rows) {
 		cols, rows = 80, 24
@@ -98,14 +101,21 @@ func start(id string, spec Spec, now time.Time) (*Terminal, error) {
 	cmd := p.Command(command, spec.Args...)
 	cmd.Dir = spec.Dir
 	cmd.Env = terminalEnviron(spec.Env)
-	if err := startHeedingCtrlC(cmd.Start); err != nil {
+	if err := before(); err != nil {
+		_ = p.Close()
+		return nil, err
+	}
+	startMu.Lock()
+	err = startHeedingCtrlC(cmd.Start)
+	startMu.Unlock()
+	if err != nil {
 		_ = p.Close()
 		return nil, fmt.Errorf("start %s: %w", spec.Command, err)
 	}
 	t := &Terminal{
 		id:          id,
 		title:       spec.Title,
-		startedAt:   now,
+		startedAt:   time.Now().UTC(),
 		pty:         p,
 		cmd:         cmd,
 		subscribers: map[chan []byte]struct{}{},

@@ -2,7 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import { usePhoneLayout } from "./use-phone-layout";
 
 // What stands around the page. A phone has no height to spare: the picker shows only where it
-// filters something, and a terminal gets the whole screen under the top bar.
+// filters something, and a terminal or a conversation gets the whole screen under the top bar.
 export function usePageFrame() {
   const phone = usePhoneLayout();
   const path = useLocation({ select: (location) => location.pathname });
@@ -10,6 +10,6 @@ export function usePageFrame() {
   return {
     phone,
     picker: !phone || path === "/",
-    footer: phone && !path.includes("/terminals/"),
+    footer: phone && !/\/(terminals|sessions)\//.test(path),
   };
 }

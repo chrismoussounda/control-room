@@ -145,6 +145,9 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"profiles": {"default", "profile3"}})
 	})
+	mux.HandleFunc("GET /api/sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id"), "after": r.URL.Query().Get("after")})
+	})
 	mux.HandleFunc("POST /api/terminals", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json")
@@ -200,6 +203,9 @@ func TestRelayReachesTheMachineThatIsNamed(t *testing.T) {
 
 	if status, body := f.do(http.MethodGet, "/api/machines/"+desk.MachineID+"/profiles", ""); status != http.StatusOK || body != `{"profiles":["default","profile3"]}` {
 		t.Fatalf("profiles = %d %s", status, body)
+	}
+	if status, body := f.do(http.MethodGet, "/api/machines/"+desk.MachineID+"/sessions/s%201/messages?after=12", ""); status != http.StatusOK || body != `{"after":"12","id":"s 1"}` {
+		t.Fatalf("messages = %d %s", status, body)
 	}
 	if status, body := f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/terminals", `{"kind":"shell"}`); status != http.StatusCreated || body != `{"kind":"shell"}` {
 		t.Fatalf("start = %d %s", status, body)
@@ -294,6 +300,13 @@ func TestJournalKeepsWhatWasDoneFromAfar(t *testing.T) {
 	agentAPI.HandleFunc("POST /api/terminals", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusCreated, map[string]string{"id": "t1", "title": "claude profile3"})
 	})
+	agentAPI.HandleFunc("POST /api/sessions/{id}/takeover", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") == "busy" {
+			writeError(w, http.StatusConflict, "the session is at work")
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]string{"id": "t2", "title": "claude · shop"})
+	})
 	agentAPI.HandleFunc("DELETE /api/terminals/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("id") == "unknown" {
 			writeError(w, http.StatusNotFound, "unknown terminal")
@@ -307,6 +320,9 @@ func TestJournalKeepsWhatWasDoneFromAfar(t *testing.T) {
 	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/unknown", "")
 	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/t1", "")
 	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/older", "")
+	f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/sessions/busy/takeover", `{}`)
+	f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/sessions/idle/takeover", `{}`)
+	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/t2", "")
 	f.do(http.MethodDelete, "/api/machines/"+desk.MachineID, "")
 
 	status, body := f.do(http.MethodGet, "/api/journal", "")
@@ -321,6 +337,8 @@ func TestJournalKeepsWhatWasDoneFromAfar(t *testing.T) {
 	}
 	want := []struct{ Kind, Machine, Detail string }{
 		{"machine_revoked", "desk", ""},
+		{"terminal_closed", "desk", "claude · shop"},
+		{"session_taken", "desk", "claude · shop"},
 		{"terminal_closed", "desk", "older"},
 		{"terminal_closed", "desk", "claude profile3"},
 		{"terminal_opened", "desk", `claude profile3 in C:\work`},

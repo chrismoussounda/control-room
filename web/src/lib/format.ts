@@ -24,6 +24,27 @@ export function since(now: Date, from: Date): Since {
   return { unit: "days", days: Math.floor(elapsed / day) };
 }
 
+export type Duration =
+  | { unit: "seconds"; seconds: number }
+  | { unit: "minutes"; minutes: number; seconds: number }
+  | { unit: "hours"; hours: number; minutes: number };
+
+export function duration(ms: number): Duration {
+  const elapsed = Math.max(ms, 0);
+  const seconds = Math.floor((elapsed % minute) / 1000);
+  if (elapsed < minute) return { unit: "seconds", seconds };
+  const minutes = Math.floor((elapsed % hour) / minute);
+  if (elapsed < hour) return { unit: "minutes", minutes, seconds };
+  return { unit: "hours", hours: Math.floor(elapsed / hour), minutes };
+}
+
+export function compactCount(count: number, language: string): string {
+  return count.toLocaleString(language, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+}
+
 export function thousands(tokens: number): number | null {
   return tokens > 0 ? Math.round(tokens / 1000) : null;
 }

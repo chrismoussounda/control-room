@@ -1,0 +1,136 @@
+import { ChevronRight } from "lucide-react";
+import { memo } from "react";
+import { useTranslation } from "react-i18next";
+import type { ConversationEntry } from "@/lib/conversation";
+import { useDurationLabel } from "@/hooks/use-duration-label";
+import { clockTime } from "@/lib/format";
+import { MessageMarkdown } from "./message-markdown";
+import { Cut, Images } from "./message-notes";
+import { terminal } from "./styles";
+import { ToolCall } from "./tool-call";
+
+type Place = {
+  // The session's folder: paths inside it are shown from there.
+  folder: string;
+};
+
+export function MessageList({
+  entries,
+  folder,
+  workingSince,
+}: Place & { entries: ConversationEntry[]; workingSince?: Date }) {
+  const { t } = useTranslation();
+  return (
+    <ol aria-label={t("conversation.title")} className="grid gap-3 py-4">
+      {entries.map(({ message, result }) => (
+        <li key={message.id} className="min-w-0">
+          <Entry
+            message={message}
+            result={result}
+            folder={folder}
+            running={
+              !result &&
+              workingSince !== undefined &&
+              message.at >= workingSince
+            }
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const Entry = memo(function Entry({
+  message,
+  result,
+  folder,
+  running,
+}: ConversationEntry & Place & { running: boolean }) {
+  const { t, i18n } = useTranslation();
+  const durationLabel = useDurationLabel();
+
+  switch (message.kind) {
+    case "user":
+      return (
+        <div className="ml-6 bg-secondary px-3 py-2 md:ml-24">
+          <p className="mb-1 text-xs text-muted-foreground">
+            {t("conversation.you")} · {clockTime(message.at, i18n.language)}
+          </p>
+          <div className="break-words whitespace-pre-wrap">
+            {message.text}
+            <Cut of={message} />
+            <Images of={message} />
+          </div>
+        </div>
+      );
+    case "assistant":
+      return (
+        <div>
+          <span className="sr-only">Claude</span>
+          <MessageMarkdown text={message.text} />
+          <Cut of={message} />
+        </div>
+      );
+    case "tool":
+      return (
+        <ToolCall
+          message={message}
+          result={result}
+          folder={folder}
+          running={running}
+        />
+      );
+    case "output":
+      return (
+        <pre className={terminal} aria-label={t("conversation.output")}>
+          {message.text}
+          <Cut of={message} />
+        </pre>
+      );
+    case "turnEnd":
+      return (
+        <p className="text-sm text-muted-foreground">
+          <span aria-hidden>✻ </span>
+          {t("conversation.turnEnd", {
+            duration: durationLabel(message.durationMs),
+          })}
+        </p>
+      );
+    case "interrupted":
+      return (
+        <p className="text-sm font-semibold text-destructive">
+          {t("conversation.interrupted")}
+        </p>
+      );
+    case "task":
+      return (
+        <p className="text-sm break-words text-muted-foreground italic">
+          {message.text || t("conversation.task")}
+        </p>
+      );
+    case "peer":
+      return (
+        <details className="group min-w-0 text-sm text-muted-foreground">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 italic md:min-h-8">
+            <ChevronRight
+              aria-hidden
+              className="size-4 shrink-0 group-open:rotate-90"
+            />
+            {t("conversation.peer")}
+          </summary>
+          <div className="border-l-2 pl-3 break-words whitespace-pre-wrap">
+            {message.text}
+            <Cut of={message} />
+          </div>
+        </details>
+      );
+    case "compaction":
+      return (
+        <p className="border-b text-center text-sm text-muted-foreground italic">
+          {t("conversation.compaction")}
+        </p>
+      );
+    default:
+      return null;
+  }
+});

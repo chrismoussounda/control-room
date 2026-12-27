@@ -49,6 +49,15 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 			h.record(r, store.KindTerminalClosed, r.PathValue("machine"), h.closed(r.PathValue("machine"), r.PathValue("terminal")))
 		}
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/messages", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/messages?"+r.URL.Query().Encode())
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/takeover", func(w http.ResponseWriter, r *http.Request) {
+		status, asked, answer := h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/takeover")
+		if status == http.StatusCreated {
+			h.record(r, store.KindSessionTaken, r.PathValue("machine"), h.opened(r.PathValue("machine"), asked, answer))
+		}
+	})
 	mux.HandleFunc("GET /api/journal", func(w http.ResponseWriter, r *http.Request) {
 		entries, err := h.store.Journal(r.Context(), journalShown)
 		if err != nil {

@@ -20,6 +20,7 @@ var (
 type Manager struct {
 	mu        sync.Mutex
 	terminals map[string]*Terminal
+	starting  int
 }
 
 func NewManager() *Manager {
@@ -27,22 +28,39 @@ func NewManager() *Manager {
 }
 
 func (m *Manager) Start(spec Spec) (*Terminal, error) {
+	return m.StartAfter(spec, func() error { return nil })
+}
+
+// StartAfter runs before once everything that can refuse the terminal has agreed, then starts it. An
+// error of before is returned as it is and nothing is started.
+func (m *Manager) StartAfter(spec Spec, before func() error) (*Terminal, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if len(m.terminals) >= maxTerminals {
+	full := len(m.terminals)+m.starting >= maxTerminals
+	if !full {
+		m.starting++
+	}
+	m.mu.Unlock()
+	if full {
 		return nil, ErrTooMany
 	}
+	t, err := prepareAndStart(spec, before)
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.starting--
+	if err != nil {
+		return nil, err
+	}
+	m.terminals[t.id] = t
+	return t, nil
+}
+
+func prepareAndStart(spec Spec, before func() error) (*Terminal, error) {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, fmt.Errorf("make a terminal id: %w", err)
 	}
-	id := hex.EncodeToString(raw)
-	t, err := start(id, spec, time.Now().UTC())
-	if err != nil {
-		return nil, err
-	}
-	m.terminals[id] = t
-	return t, nil
+	return start(hex.EncodeToString(raw), spec, before)
 }
 
 func (m *Manager) Get(id string) (*Terminal, error) {

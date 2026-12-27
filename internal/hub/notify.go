@@ -154,12 +154,15 @@ func waitingMessage(machineID, machine string, s session.Session) push.Message {
 	if name == "" {
 		name = path.Base(strings.ReplaceAll(s.Cwd, `\`, "/"))
 	}
-	message := push.Message{Title: name + " · " + machine, Body: s.WaitingFor, Path: "/", Tag: s.ID}
+	message := push.Message{Title: name + " · " + machine, Body: s.WaitingFor, Tag: s.ID}
 	if message.Body == "" {
 		message.Body = s.Cwd
 	}
+	message.Path = "/machines/" + url.PathEscape(machineID)
 	if s.TerminalID != "" {
-		message.Path = "/machines/" + url.PathEscape(machineID) + "/terminals/" + url.PathEscape(s.TerminalID)
+		message.Path += "/terminals/" + url.PathEscape(s.TerminalID)
+	} else {
+		message.Path += "/sessions/" + url.PathEscape(s.ID)
 	}
 	return message
 }

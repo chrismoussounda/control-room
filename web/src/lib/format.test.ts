@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enrolCommand, folderName, since, thousands } from "./format";
+import { duration, enrolCommand, folderName, since, thousands } from "./format";
 
 const now = new Date("2026-12-25T12:00:00Z");
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -49,4 +49,13 @@ describe("enrolCommand", () => {
       "agent enrol -hub https://hub.example -code ABCD-1234",
     );
   });
+});
+
+it.each([
+  [-5, { unit: "seconds", seconds: 0 }],
+  [59_999, { unit: "seconds", seconds: 59 }],
+  [571_000, { unit: "minutes", minutes: 9, seconds: 31 }],
+  [3_840_000, { unit: "hours", hours: 1, minutes: 4 }],
+])("splits a duration of %i ms", (ms, expected) => {
+  expect(duration(ms)).toEqual(expected);
 });

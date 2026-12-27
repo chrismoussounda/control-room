@@ -85,7 +85,7 @@ func TestADeviceHearsOnceOfASessionThatBeginsToWait(t *testing.T) {
 	n.none(t)
 
 	says(nextQuestion)
-	want = push.Message{Title: "site · desk", Body: `C:\work\site`, Path: "/", Tag: "b"}
+	want = push.Message{Title: "site · desk", Body: `C:\work\site`, Path: "/machines/m1/sessions/b", Tag: "b"}
 	if got := n.next(t); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MachinesIndexRouteImport } from './routes/machines.index'
+import { Route as MachinesMachineIdSessionsIdRouteImport } from './routes/machines.$machineId.sessions.$id'
 import { Route as MachinesMachineIdTerminalsIdRouteImport } from './routes/machines.$machineId.terminals.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,12 @@ const MachinesIndexRoute = MachinesIndexRouteImport.update({
   path: '/machines/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MachinesMachineIdSessionsIdRoute =
+  MachinesMachineIdSessionsIdRouteImport.update({
+    id: '/machines/$machineId/sessions/$id',
+    path: '/machines/$machineId/sessions/$id',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MachinesMachineIdTerminalsIdRoute =
   MachinesMachineIdTerminalsIdRouteImport.update({
     id: '/machines/$machineId/terminals/$id',
@@ -40,12 +47,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/machines/': typeof MachinesIndexRoute
+  '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/machines': typeof MachinesIndexRoute
+  '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
 export interface FileRoutesById {
@@ -53,19 +62,30 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/machines/': typeof MachinesIndexRoute
+  '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/machines/' | '/machines/$machineId/terminals/$id'
+    | '/'
+    | '/login'
+    | '/machines/'
+    | '/machines/$machineId/sessions/$id'
+    | '/machines/$machineId/terminals/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/machines' | '/machines/$machineId/terminals/$id'
+  to:
+    | '/'
+    | '/login'
+    | '/machines'
+    | '/machines/$machineId/sessions/$id'
+    | '/machines/$machineId/terminals/$id'
   id:
     | '__root__'
     | '/'
     | '/login'
     | '/machines/'
+    | '/machines/$machineId/sessions/$id'
     | '/machines/$machineId/terminals/$id'
   fileRoutesById: FileRoutesById
 }
@@ -73,6 +93,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
   MachinesIndexRoute: typeof MachinesIndexRoute
+  MachinesMachineIdSessionsIdRoute: typeof MachinesMachineIdSessionsIdRoute
   MachinesMachineIdTerminalsIdRoute: typeof MachinesMachineIdTerminalsIdRoute
 }
 
@@ -99,6 +120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MachinesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/machines/$machineId/sessions/$id': {
+      id: '/machines/$machineId/sessions/$id'
+      path: '/machines/$machineId/sessions/$id'
+      fullPath: '/machines/$machineId/sessions/$id'
+      preLoaderRoute: typeof MachinesMachineIdSessionsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/machines/$machineId/terminals/$id': {
       id: '/machines/$machineId/terminals/$id'
       path: '/machines/$machineId/terminals/$id'
@@ -113,6 +141,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   MachinesIndexRoute: MachinesIndexRoute,
+  MachinesMachineIdSessionsIdRoute: MachinesMachineIdSessionsIdRoute,
   MachinesMachineIdTerminalsIdRoute: MachinesMachineIdTerminalsIdRoute,
 }
 export const routeTree = rootRouteImport

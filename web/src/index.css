@@ -106,3 +106,35 @@
     @apply font-sans;
   }
 }
+
+@keyframes work-mark {
+  0% {
+    content: "·";
+  }
+  17% {
+    content: "✢";
+  }
+  33% {
+    content: "✳";
+  }
+  50% {
+    content: "✶";
+  }
+  67% {
+    content: "✻";
+  }
+  83% {
+    content: "✽";
+  }
+}
+
+@utility work-mark {
+  &::before {
+    content: "✻";
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &::before {
+      animation: work-mark 0.9s infinite alternate;
+    }
+  }
+}

@@ -13,6 +13,7 @@ const known = [
   "machine_revoked",
   "terminal_opened",
   "terminal_closed",
+  "session_taken",
 ] as const;
 type Known = (typeof known)[number];
 

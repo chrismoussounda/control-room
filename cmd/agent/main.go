@@ -16,6 +16,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/takeover"
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
@@ -94,11 +95,14 @@ func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
 	lister.TerminalOf = terminals.Holding
 	feed := session.NewFeed()
 	go feed.Run(ctx, lister, sessionRefresh)
+	launcher := terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()}
 	return server.Deps{
 		Sessions:  lister,
+		Messages:  lister,
 		Feed:      feed,
 		Profiles:  lister.Profiles,
-		Launcher:  terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()},
+		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
+		Launcher:  launcher,
 		Terminals: terminals,
 	}, terminals.CloseAll, nil
 }
