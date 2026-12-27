@@ -8,6 +8,7 @@ import {
 } from "@/lib/tool-view";
 import { cn } from "@/lib/utils";
 import { DiffLines } from "./diff-lines";
+import { Elapsed } from "./elapsed";
 import { Cut, Images } from "./message-notes";
 import { terminal } from "./styles";
 
@@ -22,9 +23,9 @@ const todoMarks = {
   pending: { mark: "☐", label: "toDo" },
 } as const;
 
-type Props = ConversationEntry & { folder: string };
+type Props = ConversationEntry & { folder: string; running: boolean };
 
-export function ToolCall({ message, result, folder }: Props) {
+export function ToolCall({ message, result, folder, running }: Props) {
   const { t } = useTranslation();
 
   if (message.questions.length > 0)
@@ -81,11 +82,13 @@ export function ToolCall({ message, result, folder }: Props) {
             aria-hidden
             className={cn(
               "size-2 shrink-0 rounded-full",
-              result?.error
-                ? "bg-destructive"
-                : result
-                  ? "bg-running"
-                  : "border border-muted-foreground",
+              running
+                ? "bg-primary motion-safe:animate-pulse"
+                : result?.error
+                  ? "bg-destructive"
+                  : result
+                    ? "bg-running"
+                    : "border border-muted-foreground",
             )}
           />
           <span className="max-w-[45%] shrink-0 truncate font-semibold">
@@ -94,7 +97,11 @@ export function ToolCall({ message, result, folder }: Props) {
           <span className="min-w-0 flex-1 truncate text-muted-foreground">
             {view.target}
           </span>
-          {result?.error ? (
+          {running ? (
+            <span className="text-primary">
+              <Elapsed since={message.at} />
+            </span>
+          ) : result?.error ? (
             <span className="shrink-0 font-semibold text-destructive">
               {t("conversation.toolFailed")}
             </span>

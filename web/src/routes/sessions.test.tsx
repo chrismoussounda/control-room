@@ -407,6 +407,50 @@ function toolPage(...messages: object[]) {
   };
 }
 
+it("shows what a busy session is doing, since when and with how many tokens", async () => {
+  const startedAt = new Date(Date.now() - 125_000).toISOString();
+  const page = toolPage(
+    { kind: "user", text: "Go", at: startedAt, opensTurn: true },
+    { kind: "thinking", at: startedAt, response: "r1", tokens: 1234 },
+    {
+      kind: "tool",
+      at: startedAt,
+      toolId: "1",
+      tool: "Bash",
+      input: [{ name: "command", value: "sleep 200" }],
+      response: "r1",
+      tokens: 1234,
+    },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page), {
+    statusSince: startedAt,
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  const work = await screen.findByRole("group", { name: "Work under way" });
+  await waitFor(() => expect(work).toHaveTextContent("Bash · sleep 200"));
+  expect(work).toHaveTextContent(/2m \ds/);
+  expect(work).toHaveTextContent("1.2K tokens");
+  expect(screen.queryByText("No result yet")).not.toBeInTheDocument();
+});
+
+it("ends a turn with its length and shows no work once the session is idle", async () => {
+  const page = toolPage(
+    { kind: "user", text: "Go", opensTurn: true },
+    { kind: "assistant", text: "Done", response: "r1", tokens: 10 },
+    { kind: "turnEnd", durationMs: 571_000 },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page), {
+    status: "idle",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  expect(await screen.findByText(/Worked for 9m 31s/)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("group", { name: "Work under way" }),
+  ).not.toBeInTheDocument();
+});
+
 it("shows an edit as a diff and a checklist as a list", async () => {
   const page = toolPage(
     {

@@ -12,7 +12,11 @@ const pageHeight = () => document.documentElement.scrollHeight;
 
 // Follows a page that grows downwards while the reader is at its end, and keeps the reader's place
 // when it grows upwards.
-export function useStickToBottom(first: string | undefined, last: unknown) {
+export function useStickToBottom(
+  first: string | undefined,
+  last: unknown,
+  foot: unknown,
+) {
   const [atBottom, setAtBottom] = useState(true);
   const following = useRef(true);
   const before = useRef({ first, height: 0 });
@@ -47,7 +51,7 @@ export function useStickToBottom(first: string | undefined, last: unknown) {
     else if (before.current.first !== first)
       window.scrollBy(0, height - before.current.height);
     before.current = { first, height };
-  }, [first, last, toBottom]);
+  }, [first, last, foot, toBottom]);
 
   return { atBottom, toBottom };
 }

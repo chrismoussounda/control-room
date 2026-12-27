@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConversationEntry } from "@/lib/conversation";
+import { useDurationLabel } from "@/hooks/use-duration-label";
 import { clockTime } from "@/lib/format";
 import { MessageMarkdown } from "./message-markdown";
 import { Cut, Images } from "./message-notes";
@@ -16,13 +17,23 @@ type Place = {
 export function MessageList({
   entries,
   folder,
-}: Place & { entries: ConversationEntry[] }) {
+  workingSince,
+}: Place & { entries: ConversationEntry[]; workingSince?: Date }) {
   const { t } = useTranslation();
   return (
     <ol aria-label={t("conversation.title")} className="grid gap-3 py-4">
       {entries.map(({ message, result }) => (
         <li key={message.id} className="min-w-0">
-          <Entry message={message} result={result} folder={folder} />
+          <Entry
+            message={message}
+            result={result}
+            folder={folder}
+            running={
+              !result &&
+              workingSince !== undefined &&
+              message.at >= workingSince
+            }
+          />
         </li>
       ))}
     </ol>
@@ -33,8 +44,10 @@ const Entry = memo(function Entry({
   message,
   result,
   folder,
-}: ConversationEntry & Place) {
+  running,
+}: ConversationEntry & Place & { running: boolean }) {
   const { t, i18n } = useTranslation();
+  const durationLabel = useDurationLabel();
 
   switch (message.kind) {
     case "user":
@@ -59,13 +72,35 @@ const Entry = memo(function Entry({
         </div>
       );
     case "tool":
-      return <ToolCall message={message} result={result} folder={folder} />;
+      return (
+        <ToolCall
+          message={message}
+          result={result}
+          folder={folder}
+          running={running}
+        />
+      );
     case "output":
       return (
         <pre className={terminal} aria-label={t("conversation.output")}>
           {message.text}
           <Cut of={message} />
         </pre>
+      );
+    case "turnEnd":
+      return (
+        <p className="text-sm text-muted-foreground">
+          <span aria-hidden>✻ </span>
+          {t("conversation.turnEnd", {
+            duration: durationLabel(message.durationMs),
+          })}
+        </p>
+      );
+    case "interrupted":
+      return (
+        <p className="text-sm font-semibold text-destructive">
+          {t("conversation.interrupted")}
+        </p>
       );
     case "task":
       return (

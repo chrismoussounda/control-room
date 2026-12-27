@@ -67,6 +67,7 @@ export function useSessionMessages(machine: string, session: string) {
   );
 
   return {
+    conversation,
     entries,
     isPending: newest.isPending,
     unwritten: newest.data?.state === "unwritten",

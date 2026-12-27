@@ -27,6 +27,16 @@ export const messageSchema = z.object({
       }),
     )
     .default([]),
+  opensTurn: z.boolean().default(false),
+  response: z.string().default(""),
+  tokens: z.number().default(0),
+  durationMs: z.number().default(0),
+});
+
+const turnSchema = z.object({
+  startedAt: z.coerce.date(),
+  tokens: z.number(),
+  response: z.string().default(""),
 });
 
 export const messagePageSchema = z.object({
@@ -35,7 +45,9 @@ export const messagePageSchema = z.object({
   to: z.number(),
   reset: z.boolean(),
   messages: z.array(messageSchema),
+  turn: turnSchema.optional(),
 });
 
 export type Message = z.infer<typeof messageSchema>;
+export type Turn = z.infer<typeof turnSchema>;
 export type MessagePage = z.infer<typeof messagePageSchema>;

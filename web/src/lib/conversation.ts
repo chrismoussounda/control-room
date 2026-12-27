@@ -31,9 +31,12 @@ export function withOlder(
   return {
     ...held,
     from: page.from,
+    turn: page.turn,
     messages: [...page.messages, ...held.messages],
   };
 }
+
+const hidden = ["result", "thinking", "prompt"];
 
 // A result is shown with its call; one whose call is on an older page waits for that page.
 export function conversationEntries(messages: Message[]): ConversationEntry[] {
@@ -43,7 +46,7 @@ export function conversationEntries(messages: Message[]): ConversationEntry[] {
       .map((message) => [message.toolId, message]),
   );
   return messages
-    .filter((message) => message.kind !== "result")
+    .filter(({ kind }) => !hidden.includes(kind))
     .map((message) => ({
       message,
       result: message.kind === "tool" ? results.get(message.toolId) : undefined,

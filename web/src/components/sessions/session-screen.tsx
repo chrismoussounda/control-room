@@ -9,7 +9,9 @@ import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
+import { workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
+import { WorkLine } from "./work-line";
 
 const control =
   "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
@@ -25,9 +27,11 @@ export function SessionScreen({
   const statusLabel = useStatusLabel();
   const { session, ended } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
+  const work = workUnderWay(session, messages.conversation, messages.entries);
   const { atBottom, toBottom } = useStickToBottom(
     messages.entries[0]?.message.id,
     messages.entries,
+    Boolean(work),
   );
   const takeOver = useTakeOver(machineId, id, session?.status);
   const waiting = session?.status === "waiting";
@@ -123,8 +127,13 @@ export function SessionScreen({
           {t("conversation.empty")}
         </p>
       ) : (
-        <MessageList entries={messages.entries} folder={session?.cwd ?? ""} />
+        <MessageList
+          entries={messages.entries}
+          folder={session?.cwd ?? ""}
+          workingSince={work?.since}
+        />
       )}
+      {work && <WorkLine work={work} folder={session?.cwd ?? ""} />}
       {messages.failed && !messages.unwritten && (
         <p role="alert" className="pb-4 text-sm text-destructive">
           {t("conversation.failed")}

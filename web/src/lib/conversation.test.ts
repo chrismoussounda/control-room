@@ -58,3 +58,11 @@ it("puts a result with its call", () => {
   expect(entries).toHaveLength(1);
   expect(entries[0].result?.text).toBe("done");
 });
+
+it("knows the turn that its oldest page cuts", () => {
+  const turn = { startedAt: "2026-12-26T09:00:00Z", tokens: 5 };
+  const held = withNewer(undefined, page(10, 20, ["b"], { turn }));
+
+  expect(withNewer(held, page(20, 30, ["c"])).turn?.tokens).toBe(5);
+  expect(withOlder(held, page(0, 10, ["a"])).turn).toBeUndefined();
+});
