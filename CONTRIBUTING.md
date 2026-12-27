@@ -42,7 +42,7 @@ None by default. Write one only for a rule, a reason or a trap that the code and
 
 - Conventional Commits with a scope: `type(scope): subject`, English, imperative, short.
 - Types: `feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `perf`, `ci`.
-- One commit is one scoped change that builds and passes the checks on its own.
+- One commit is one scoped change that compiles on its own (`go vet ./...`, `pnpm typecheck`); the full checks run on the last commit of the branch.
 - Before a pull request is open, fold fixes into the commit they belong to (`--fixup` + autosquash). After, add commits on top; never force-push.
 
 ## Pull requests
