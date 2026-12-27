@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
+	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
@@ -26,12 +27,13 @@ var version = "dev"
 const (
 	sessionRefresh = 5 * time.Second
 	configRefresh  = 5 * time.Second
+	autostartName  = "Regie agent"
 )
 
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -50,6 +52,8 @@ func main() {
 		err = enrol(ctx, flag.Args()[1:])
 	case "connect":
 		err = connect(ctx, flag.Args()[1:])
+	case "autostart":
+		err = autostartCommand(flag.Args()[1:])
 	default:
 		stop()
 		flag.Usage()
@@ -239,4 +243,44 @@ func link(ctx context.Context, cfg agent.Config, api http.Handler) error {
 			fmt.Fprintf(os.Stderr, "%v, next try in %v\n", err, retry)
 		},
 	}.Run(ctx)
+}
+
+func autostartCommand(args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "off":
+		if err := autostart.Off(autostartName); err != nil {
+			return err
+		}
+		fmt.Println("no longer starts at sign-in")
+		return nil
+	case len(args) > 0 && args[0] == "on":
+	default:
+		return errors.New("usage: agent autostart <on|off> [flags of connect]")
+	}
+	flags, config, _ := connectFlags()
+	if help, err := parse(flags, args[1:]); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if err := autostart.ForBackground(flags); err != nil {
+		return err
+	}
+	if _, err := agent.Load(*config); err != nil {
+		return err
+	}
+	given, err := autostart.GivenFlags(flags, "config")
+	if err != nil {
+		return err
+	}
+	program, err := autostart.Current(autostartName, append([]string{"connect"}, given...)...)
+	if err != nil {
+		return err
+	}
+	if err := autostart.On(program); err != nil {
+		return err
+	}
+	fmt.Println("starts at the next sign-in; it writes to", *config+".log")
+	return nil
 }
