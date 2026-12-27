@@ -28,6 +28,44 @@ type Limits struct {
 	SevenDay *Window `json:"sevenDay,omitempty"`
 }
 
+// kept is the content of the file: limits belong to an account, and a profile can be signed in to another.
+type kept struct {
+	Account string `json:"account"`
+	Limits
+	// Left is what the account before this one had: a session opened under it goes on telling those figures.
+	Left *kept `json:"left,omitempty"`
+}
+
+func (k kept) of(account string) kept {
+	if k.Account == account {
+		return k
+	}
+	next := kept{Account: account}
+	if k.Account != "" {
+		k.Left = nil
+		next.Left = &k
+	}
+	return next
+}
+
+// fresh drops a window that is still the one of the account before.
+func (k kept) fresh(learnt, left *Window) *Window {
+	if learnt == nil || left == nil || !learnt.ResetsAt.Equal(left.ResetsAt) {
+		return learnt
+	}
+	// The same account under another plan goes on with the same windows, at other percentages.
+	if sameUser(k.Account, k.Left.Account) && learnt.Used != left.Used {
+		return learnt
+	}
+	return nil
+}
+
+func sameUser(a, b string) bool {
+	a, _, _ = strings.Cut(a, "/")
+	b, _, _ = strings.Cut(b, "/")
+	return a == b
+}
+
 // Status is what Claude Code hands to a status line, as far as it is of use here.
 type Status struct {
 	Model   string
@@ -113,15 +151,24 @@ func used(w *Window) float64 {
 
 // Keep adds what a session has just learnt to what its profile's other sessions told.
 func Keep(profileDir string, learnt Limits) error {
-	held, err := load(profileDir)
+	account, err := accountOf(profileDir)
+	if err != nil || account == "" {
+		return err
+	}
+	found, err := load(profileDir)
 	if err != nil {
 		return err
+	}
+	held := found.of(account)
+	if held.Left != nil {
+		learnt.FiveHour = held.fresh(learnt.FiveHour, held.Left.FiveHour)
+		learnt.SevenDay = held.fresh(learnt.SevenDay, held.Left.SevenDay)
 	}
 	merged := Limits{FiveHour: newer(held.FiveHour, learnt.FiveHour), SevenDay: newer(held.SevenDay, learnt.SevenDay)}
 	if same(merged.FiveHour, held.FiveHour) && same(merged.SevenDay, held.SevenDay) {
 		return nil
 	}
-	content, err := json.Marshal(merged)
+	content, err := json.Marshal(kept{Account: account, Limits: merged, Left: held.Left})
 	if err != nil {
 		return fmt.Errorf("write the limits: %w", err)
 	}
@@ -141,12 +188,18 @@ func Keep(profileDir string, learnt Limits) error {
 	return nil
 }
 
-// Read gives the limits of a profile as they are at that time; a window never seen is nil.
+// Read gives the limits of a profile as they are at that time; a window never seen is nil, as is every
+// window of a profile that is signed out.
 func Read(profileDir string, now time.Time) (Limits, error) {
-	held, err := load(profileDir)
+	account, err := accountOf(profileDir)
+	if err != nil || account == "" {
+		return Limits{}, err
+	}
+	found, err := load(profileDir)
 	if err != nil {
 		return Limits{}, err
 	}
+	held := found.of(account).Limits
 	for _, window := range []*Window{held.FiveHour, held.SevenDay} {
 		if window != nil && !window.ResetsAt.After(now) {
 			window.Used = 0
@@ -155,17 +208,57 @@ func Read(profileDir string, now time.Time) (Limits, error) {
 	return held, nil
 }
 
-func load(profileDir string) (Limits, error) {
-	content, err := os.ReadFile(filepath.Join(profileDir, fileName)) //nolint:gosec // a fixed name under a profile's own folder
+// accountOf names the account a profile is signed in to and its plan, or nothing when it is signed out.
+func accountOf(profileDir string) (string, error) {
+	inside, beside := filepath.Join(profileDir, ".claude.json"), profileDir+".json"
+	paths := []string{inside}
+	if filepath.Base(profileDir) == ".claude" {
+		// The default profile keeps this file next to its folder, unless it is named in CLAUDE_CONFIG_DIR.
+		paths = []string{beside, inside}
+	}
+	var content []byte
+	err := os.ErrNotExist
+	for _, path := range paths {
+		if content, err = os.ReadFile(path); !errors.Is(err, os.ErrNotExist) { //nolint:gosec // fixed names by a profile's own folder
+			break
+		}
+	}
 	if errors.Is(err, os.ErrNotExist) {
-		return Limits{}, nil
+		return "", nil
 	}
 	if err != nil {
-		return Limits{}, fmt.Errorf("read the limits: %w", err)
+		return "", fmt.Errorf("read the account: %w", err)
 	}
-	var held Limits
+	var settings struct {
+		Account *struct {
+			ID           string `json:"accountUuid"`
+			Organization string `json:"organizationUuid"`
+			Plan         string `json:"organizationType"`
+			Tier         string `json:"organizationRateLimitTier"`
+			OwnTier      string `json:"userRateLimitTier"`
+		} `json:"oauthAccount"`
+	}
+	if err := json.Unmarshal(content, &settings); err != nil {
+		return "", fmt.Errorf("read the account: %w", err)
+	}
+	a := settings.Account
+	if a == nil || a.ID == "" {
+		return "", nil
+	}
+	return strings.Join([]string{a.ID, a.Organization, a.Plan, a.Tier, a.OwnTier}, "/"), nil
+}
+
+func load(profileDir string) (kept, error) {
+	content, err := os.ReadFile(filepath.Join(profileDir, fileName)) //nolint:gosec // a fixed name under a profile's own folder
+	if errors.Is(err, os.ErrNotExist) {
+		return kept{}, nil
+	}
+	if err != nil {
+		return kept{}, fmt.Errorf("read the limits: %w", err)
+	}
+	var held kept
 	if json.Unmarshal(content, &held) != nil {
-		return Limits{}, nil
+		return kept{}, nil
 	}
 	return held, nil
 }

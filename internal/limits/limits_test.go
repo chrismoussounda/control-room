@@ -14,6 +14,24 @@ func window(used float64, ahead time.Duration) *Window {
 	return &Window{Used: used, ResetsAt: now.Add(ahead)}
 }
 
+func signIn(t *testing.T, dir, account string) {
+	t.Helper()
+	content := `{"oauthAccount":{"accountUuid":"` + account + `"}}`
+	if account == "" {
+		content = "{}"
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func profileOf(t *testing.T, account string) string {
+	t.Helper()
+	dir := t.TempDir()
+	signIn(t, dir, account)
+	return dir
+}
+
 func TestStatusOfClaudeCode(t *testing.T) {
 	status, err := ReadStatus(strings.NewReader(`{"model":{"display_name":"Opus"},"context_window":{"used_percentage":14},
 		"rate_limits":{"five_hour":{"used_percentage":12,"resets_at":1798415400}}}`))
@@ -48,7 +66,7 @@ func TestLine(t *testing.T) {
 }
 
 func TestStatusLineShowsWhatTheOtherSessionsLearnt(t *testing.T) {
-	dir := t.TempDir()
+	dir := profileOf(t, "one")
 	if err := Keep(dir, Limits{FiveHour: window(30, time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +80,7 @@ func TestStatusLineShowsWhatTheOtherSessionsLearnt(t *testing.T) {
 }
 
 func TestKeepHoldsTheLatestOfEveryWindow(t *testing.T) {
-	dir := t.TempDir()
+	dir := profileOf(t, "one")
 	keep := func(l Limits) {
 		t.Helper()
 		if err := Keep(dir, l); err != nil {
@@ -87,13 +105,97 @@ func TestKeepHoldsTheLatestOfEveryWindow(t *testing.T) {
 		t.Errorf("got %+v %+v once the five hours are over", got.FiveHour, got.SevenDay)
 	}
 	files, err := os.ReadDir(dir)
-	if err != nil || len(files) != 1 {
+	if err != nil || len(files) != 2 {
 		t.Errorf("left %v, %v", files, err)
 	}
 }
 
-func TestAProfileNeverSeenOrBrokenHasNoLimits(t *testing.T) {
+func TestLimitsBelongToTheAccount(t *testing.T) {
+	dir := profileOf(t, "one")
+	if err := Keep(dir, Limits{SevenDay: window(95, 6*24*time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	signIn(t, dir, "")
+	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
+		t.Errorf("got %+v, %v once signed out", got, err)
+	}
+	signIn(t, dir, "two")
+	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
+		t.Errorf("got %+v, %v under another account", got, err)
+	}
+	if err := Keep(dir, Limits{SevenDay: window(5, 2*24*time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Read(dir, now); err != nil || got.SevenDay == nil || got.SevenDay.Used != 5 {
+		t.Errorf("got %+v, %v after the first figures of the new account", got, err)
+	}
+}
+
+func TestAnOpenSessionDoesNotBringTheFormerAccountBack(t *testing.T) {
+	dir := profileOf(t, "one")
+	keep := func(l Limits) {
+		t.Helper()
+		if err := Keep(dir, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	former := window(95, 6*24*time.Hour)
+	keep(Limits{SevenDay: former})
+	signIn(t, dir, "two")
+	keep(Limits{SevenDay: former})
+	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
+		t.Errorf("got %+v, %v from a session of the former account", got.SevenDay, err)
+	}
+	keep(Limits{SevenDay: window(5, 2*24*time.Hour)})
+	keep(Limits{SevenDay: window(90, 6*24*time.Hour)})
+	if got, err := Read(dir, now); err != nil || got.SevenDay == nil || got.SevenDay.Used != 5 {
+		t.Errorf("got %+v, %v", got.SevenDay, err)
+	}
+}
+
+func TestAnotherPlanGoesOnWithTheSameWindows(t *testing.T) {
 	dir := t.TempDir()
+	plan := func(name string) {
+		t.Helper()
+		content := `{"oauthAccount":{"accountUuid":"one","organizationType":"` + name + `"}}`
+		if err := os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan("claude_pro")
+	for _, step := range []struct {
+		plan       string
+		told, want float64
+	}{{"claude_pro", 95, 95}, {"claude_max", 19, 19}, {"claude_max", 95, 19}} {
+		plan(step.plan)
+		if err := Keep(dir, Limits{SevenDay: window(step.told, 24*time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Read(dir, now); err != nil || got.SevenDay == nil || got.SevenDay.Used != step.want {
+			t.Errorf("%+v: got %+v, %v", step, got.SevenDay, err)
+		}
+	}
+}
+
+func TestTheDefaultProfileKeepsItsAccountNextToItsFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".claude")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	signIn(t, dir, "")
+	if err := os.WriteFile(dir+".json", []byte(`{"oauthAccount":{"accountUuid":"one"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Keep(dir, Limits{FiveHour: window(30, time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Read(dir, now); err != nil || got.FiveHour == nil {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestAProfileNeverSeenOrBrokenHasNoLimits(t *testing.T) {
+	dir := profileOf(t, "one")
 	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
 		t.Errorf("got %+v, %v", got, err)
 	}
@@ -123,6 +225,7 @@ func TestBest(t *testing.T) {
 		{"unknown is not chosen", []Candidate{{Profile: "a"}, profile("b", 80, 10, 6*day, 0)}, "b"},
 		{"all nearly spent", []Candidate{profile("a", 95, 10, 6*day, 0), profile("b", 10, 99, 6*day, 0)}, ""},
 		{"a week nearly spent stays so on its last hours", []Candidate{profile("a", 0, 95, time.Hour, 0), profile("b", 50, 10, 6*day, 0)}, "b"},
+		{"many sessions at work still leave a choice", []Candidate{profile("a", 45, 10, 6*day, 6), profile("b", 45, 10, 6*day, 5)}, "b"},
 		{"nothing known", []Candidate{{Profile: "a"}}, ""},
 	}
 	for _, tt := range tests {
