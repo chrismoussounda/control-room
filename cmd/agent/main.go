@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
+	"github.com/chrismoussounda/control-room/internal/autostart"
+	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
@@ -22,12 +24,16 @@ import (
 
 var version = "dev"
 
-const sessionRefresh = 5 * time.Second
+const (
+	sessionRefresh = 5 * time.Second
+	configRefresh  = 5 * time.Second
+	autostartName  = "Regie agent"
+)
 
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -46,6 +52,8 @@ func main() {
 		err = enrol(ctx, flag.Args()[1:])
 	case "connect":
 		err = connect(ctx, flag.Args()[1:])
+	case "autostart":
+		err = autostartCommand(flag.Args()[1:])
 	default:
 		stop()
 		flag.Usage()
@@ -159,45 +167,120 @@ func enrol(ctx context.Context, args []string) error {
 	if err := agent.Save(*config, cfg); err != nil {
 		return err
 	}
+	release, err := agent.Lock(*config)
+	if errors.Is(err, agent.ErrRunning) {
+		fmt.Printf("enrolled as %q, the agent that runs here links to the hub in a moment\n", *name)
+		return nil
+	}
+	if err == nil {
+		release()
+	}
 	fmt.Printf("enrolled as %q, now run: agent connect\n", *name)
 	return nil
 }
 
+func connectFlags() (flags *flag.FlagSet, config *string, quiet *bool) {
+	flags = flag.NewFlagSet("connect", flag.ContinueOnError)
+	quiet = flags.Bool("background", false, "write to a log file beside the config instead of the console")
+	return flags, configFlag(flags), quiet
+}
+
 func connect(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("connect", flag.ContinueOnError)
-	config := configFlag(flags)
+	flags, config, quiet := connectFlags()
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
 		}
 		return err
 	}
-	cfg, err := agent.Load(*config)
-	if err != nil {
+	if *quiet {
+		if err := background.LogBeside(*config); err != nil {
+			return err
+		}
+	}
+	// Before the lock, so that a machine that is not enrolled is told so.
+	if _, err := agent.Load(*config); err != nil {
 		return err
 	}
-	url, err := cfg.ConnectURL()
-	if err != nil {
+	release, err := agent.Lock(*config)
+	if errors.Is(err, agent.ErrRunning) {
 		return err
+	}
+	if err != nil {
+		// The lock only guards against a mistake: a folder that cannot be written to is no reason to stop.
+		fmt.Fprintln(os.Stderr, err)
+	} else {
+		defer release()
 	}
 	deps, stop, err := newDeps(ctx)
 	if err != nil {
 		return err
 	}
 	defer stop()
+	api := server.API(deps)
+	return agent.Follow(ctx, *config, configRefresh, func(ctx context.Context, cfg agent.Config) error {
+		return link(ctx, cfg, api)
+	})
+}
+
+func link(ctx context.Context, cfg agent.Config, api http.Handler) error {
+	url, err := cfg.ConnectURL()
+	if err != nil {
+		return err
+	}
 	return relay.Agent{
 		URL:     url,
 		Token:   cfg.Token,
-		Handler: server.API(deps),
+		Handler: api,
 		Linked: func(up bool) {
 			if up {
 				fmt.Printf("linked to %s\n", cfg.Hub)
 			} else {
-				fmt.Printf("link to %s lost, retrying\n", cfg.Hub)
+				fmt.Printf("link to %s lost\n", cfg.Hub)
 			}
 		},
 		Failed: func(err error, retry time.Duration) {
 			fmt.Fprintf(os.Stderr, "%v, next try in %v\n", err, retry)
 		},
 	}.Run(ctx)
+}
+
+func autostartCommand(args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "off":
+		if err := autostart.Off(autostartName); err != nil {
+			return err
+		}
+		fmt.Println("no longer starts at sign-in")
+		return nil
+	case len(args) > 0 && args[0] == "on":
+	default:
+		return errors.New("usage: agent autostart <on|off> [flags of connect]")
+	}
+	flags, config, _ := connectFlags()
+	if help, err := parse(flags, args[1:]); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if err := autostart.ForBackground(flags); err != nil {
+		return err
+	}
+	if _, err := agent.Load(*config); err != nil {
+		return err
+	}
+	given, err := autostart.GivenFlags(flags, "config")
+	if err != nil {
+		return err
+	}
+	program, err := autostart.Current(autostartName, append([]string{"connect"}, given...)...)
+	if err != nil {
+		return err
+	}
+	if err := autostart.On(program); err != nil {
+		return err
+	}
+	fmt.Println("starts at the next sign-in; it writes to", *config+".log")
+	return nil
 }

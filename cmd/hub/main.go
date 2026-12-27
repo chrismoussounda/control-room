@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/auth"
+	"github.com/chrismoussounda/control-room/internal/autostart"
+	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/hub"
 	"github.com/chrismoussounda/control-room/internal/push"
 	"github.com/chrismoussounda/control-room/internal/server"
@@ -24,10 +26,12 @@ import (
 
 var version = "dev"
 
+const autostartName = "Regie hub"
+
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: hub [-version] <serve|enrol|passkey> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: hub [-version] <serve|enrol|passkey|autostart> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -44,6 +48,8 @@ func main() {
 		err = printCode(ctx, flag.Args()[1:], auth.PurposeMachine)
 	case "passkey":
 		err = printCode(ctx, flag.Args()[1:], auth.PurposePasskey)
+	case "autostart":
+		err = autostartCommand(ctx, flag.Args()[1:])
 	default:
 		stop()
 		flag.Usage()
@@ -78,22 +84,39 @@ func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
 	return false, nil
 }
 
-func serve(ctx context.Context, args []string) error {
+type serveOptions struct {
+	addr, database, public *string
+	quiet                  *bool
+}
+
+func serveFlags() (*flag.FlagSet, serveOptions) {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
-	addr := flags.String("addr", "127.0.0.1:7420", "loopback address to listen on")
-	database := flags.String("db", defaultDatabase(), "database file")
-	public := flags.String("url", "", "address people type to reach the hub (default: http://localhost and the port of -addr)")
+	return flags, serveOptions{
+		addr:     flags.String("addr", "127.0.0.1:7420", "loopback address to listen on"),
+		database: flags.String("db", defaultDatabase(), "database file"),
+		public:   flags.String("url", "", "address people type to reach the hub (default: http://localhost and the port of -addr)"),
+		quiet:    flags.Bool("background", false, "write to a log file beside the database instead of the console"),
+	}
+}
+
+func serve(ctx context.Context, args []string) error {
+	flags, options := serveFlags()
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
 		}
 		return err
 	}
-	publicURL, err := publicAddress(*public, *addr)
+	if *options.quiet {
+		if err := background.LogBeside(*options.database); err != nil {
+			return err
+		}
+	}
+	publicURL, err := publicAddress(*options.public, *options.addr)
 	if err != nil {
 		return err
 	}
-	db, err := openStore(ctx, *database)
+	db, err := openStore(ctx, *options.database)
 	if err != nil {
 		return err
 	}
@@ -125,9 +148,14 @@ func serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return server.Run(ctx, *addr, h.Handler(), func(listening net.Addr) {
+	return server.Run(ctx, *options.addr, h.Handler(), func(listening net.Addr) {
 		fmt.Printf("listening on http://%s for %s\n", listening, publicURL)
 		if registered {
+			return
+		}
+		// Whoever can read the log must not find a code in it.
+		if *options.quiet {
+			fmt.Printf("no passkey yet: run `%s` for a code, then open %s\n", passkeyCommand(*options.database), publicURL)
 			return
 		}
 		code, _, err := codes.Issue(ctx, auth.PurposePasskey)
@@ -137,6 +165,17 @@ func serve(ctx context.Context, args []string) error {
 		}
 		fmt.Printf("no passkey yet: open %s and create one with the code %s (10 minutes; `hub passkey` gives another)\n", publicURL, code)
 	})
+}
+
+// A code is only good for the hub that reads the database it was written to.
+func passkeyCommand(database string) string {
+	if database == defaultDatabase() {
+		return "hub passkey"
+	}
+	if absolute, err := filepath.Abs(database); err == nil {
+		database = absolute
+	}
+	return fmt.Sprintf(`hub passkey -db "%s"`, database)
 }
 
 // Passkeys are bound to the name in the address bar, so the hub has to know it.
@@ -177,5 +216,48 @@ func printCode(ctx context.Context, args []string, purpose string) error {
 		return err
 	}
 	fmt.Printf("%s (valid until %s)\n", code, expiresAt.Local().Format("15:04"))
+	return nil
+}
+
+func autostartCommand(ctx context.Context, args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "off":
+		if err := autostart.Off(autostartName); err != nil {
+			return err
+		}
+		fmt.Println("no longer starts at sign-in")
+		return nil
+	case len(args) > 0 && args[0] == "on":
+	default:
+		return errors.New("usage: hub autostart <on|off> [flags of serve]")
+	}
+	flags, options := serveFlags()
+	if help, err := parse(flags, args[1:]); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if err := autostart.ForBackground(flags); err != nil {
+		return err
+	}
+	if err := server.CheckAddr(ctx, *options.addr); err != nil {
+		return err
+	}
+	if _, err := publicAddress(*options.public, *options.addr); err != nil {
+		return err
+	}
+	given, err := autostart.GivenFlags(flags, "db")
+	if err != nil {
+		return err
+	}
+	program, err := autostart.Current(autostartName, append([]string{"serve"}, given...)...)
+	if err != nil {
+		return err
+	}
+	if err := autostart.On(program); err != nil {
+		return err
+	}
+	fmt.Println("starts at the next sign-in; it writes to", *options.database+".log")
 	return nil
 }
