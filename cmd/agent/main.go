@@ -5,16 +5,19 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
 	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
+	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
@@ -33,7 +36,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -54,6 +57,8 @@ func main() {
 		err = connect(ctx, flag.Args()[1:])
 	case "autostart":
 		err = autostartCommand(flag.Args()[1:])
+	case "status-line":
+		err = statusLine(os.Stdin, os.Stdout)
 	default:
 		stop()
 		flag.Usage()
@@ -84,6 +89,23 @@ func printSessions(ctx context.Context) error {
 		return fmt.Errorf("list the sessions: %w", err)
 	}
 	return session.WriteTable(os.Stdout, session.WaitingFirst(sessions), time.Now())
+}
+
+func statusLine(input io.Reader, output io.Writer) error {
+	profileDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	if profileDir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("find the home folder: %w", err)
+		}
+		profileDir = filepath.Join(home, "."+terminal.DefaultProfile)
+	}
+	line, err := limits.StatusLine(profileDir, input, time.Now())
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(output, line)
+	return err
 }
 
 func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
