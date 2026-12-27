@@ -1,0 +1,105 @@
+package limits
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+var now = time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+
+func window(used float64, ahead time.Duration) *Window {
+	return &Window{Used: used, ResetsAt: now.Add(ahead)}
+}
+
+func TestStatusOfClaudeCode(t *testing.T) {
+	status, err := ReadStatus(strings.NewReader(`{"model":{"display_name":"Opus"},"context_window":{"used_percentage":14},
+		"rate_limits":{"five_hour":{"used_percentage":12,"resets_at":1798415400}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Model != "Opus" || status.Context != 14 || status.Limits.SevenDay != nil {
+		t.Errorf("got %+v", status)
+	}
+	if w := status.Limits.FiveHour; w == nil || w.Used != 12 || !w.ResetsAt.Equal(time.Unix(1798415400, 0)) {
+		t.Errorf("got %+v", w)
+	}
+	if _, err := ReadStatus(strings.NewReader("no")); err == nil {
+		t.Error("no error for an input that is not JSON")
+	}
+}
+
+func TestKeepHoldsTheLatestOfEveryWindow(t *testing.T) {
+	dir := t.TempDir()
+	keep := func(l Limits) {
+		t.Helper()
+		if err := Keep(dir, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep(Limits{FiveHour: window(30, time.Hour), SevenDay: window(40, 48*time.Hour)})
+	keep(Limits{FiveHour: window(20, time.Hour)})
+	keep(Limits{})
+	got, err := Read(dir, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.FiveHour.Used != 30 || got.SevenDay.Used != 40 {
+		t.Errorf("an idle session took the figures back: %+v %+v", got.FiveHour, got.SevenDay)
+	}
+	keep(Limits{FiveHour: window(5, 6*time.Hour)})
+	if got, _ = Read(dir, now); got.FiveHour.Used != 5 {
+		t.Errorf("got %+v after a new window", got.FiveHour)
+	}
+	if got, _ = Read(dir, now.Add(7*time.Hour)); got.FiveHour.Used != 0 || got.SevenDay.Used != 40 {
+		t.Errorf("got %+v %+v once the five hours are over", got.FiveHour, got.SevenDay)
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Errorf("left %v, %v", files, err)
+	}
+}
+
+func TestAProfileNeverSeenOrBrokenHasNoLimits(t *testing.T) {
+	dir := t.TempDir()
+	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, fileName), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestBest(t *testing.T) {
+	const day = 24 * time.Hour
+	profile := func(name string, five, seven float64, ahead time.Duration, working int) Candidate {
+		return Candidate{Profile: name, Limits: Limits{FiveHour: window(five, time.Hour), SevenDay: window(seven, ahead)}, Working: working}
+	}
+	tests := []struct {
+		name       string
+		candidates []Candidate
+		want       string
+	}{
+		{"most room", []Candidate{profile("a", 60, 10, 6*day, 0), profile("b", 20, 10, 6*day, 0)}, "b"},
+		{"the week counts too", []Candidate{profile("a", 0, 90, 6*day, 0), profile("b", 50, 20, 6*day, 0)}, "b"},
+		{"a week that ends soon is there to be spent", []Candidate{profile("a", 10, 60, day, 0), profile("b", 10, 40, 6*day, 0)}, "a"},
+		{"sessions at work will spend", []Candidate{profile("a", 10, 10, 6*day, 3), profile("b", 25, 10, 6*day, 0)}, "b"},
+		{"the least busy of equals", []Candidate{profile("a", 0, 50, 7*day, 2), profile("b", 0, 50, 7*day, 0)}, "b"},
+		{"unknown is not chosen", []Candidate{{Profile: "a"}, profile("b", 80, 10, 6*day, 0)}, "b"},
+		{"all nearly spent", []Candidate{profile("a", 95, 10, 6*day, 0), profile("b", 10, 99, 6*day, 0)}, ""},
+		{"a week nearly spent stays so on its last hours", []Candidate{profile("a", 0, 95, time.Hour, 0), profile("b", 50, 10, 6*day, 0)}, "b"},
+		{"nothing known", []Candidate{{Profile: "a"}}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Best(tt.candidates, now); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
