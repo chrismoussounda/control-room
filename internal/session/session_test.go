@@ -117,6 +117,34 @@ func TestListCountsLinkedSessionFoldersOnce(t *testing.T) {
 	}
 }
 
+func TestWorkingCountsForTheOwnerOrForAllThatShareTheFolder(t *testing.T) {
+	home := t.TempDir()
+	for name, content := range map[string]string{
+		"1.json": `{"pid":1,"sessionId":"a","status":"busy"}`,
+		"2.json": `{"pid":2,"sessionId":"b","status":"shell"}`,
+		"3.json": `{"pid":3,"sessionId":"c","status":"waiting"}`,
+		"4.json": `{"pid":4,"sessionId":"d","status":"idle"}`,
+	} {
+		writeSessionFile(t, home, ".claude", name, content)
+	}
+	writeSessionFile(t, home, ".claude-profile3", "5.json", `{"pid":5,"sessionId":"e","status":"busy"}`)
+	if err := os.Mkdir(filepath.Join(home, ".claude-profile2"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	linkDir(t, filepath.Join(home, ".claude", "sessions"), filepath.Join(home, ".claude-profile2", "sessions"))
+
+	check := func(first, second int) {
+		t.Helper()
+		got, err := Lister{Home: home, Alive: everyProcessAlive}.Working(t.Context())
+		if err != nil || got["claude"] != first || got["claude-profile2"] != second || got["claude-profile3"] != 1 {
+			t.Errorf("got %v, %v, want %d and %d", got, err, first, second)
+		}
+	}
+	check(2, 2)
+	writeTranscript(t, filepath.Join(home, ".claude-profile2"), "C--work", "a", `{}`)
+	check(1, 2)
+}
+
 func TestListSkipsDeadProcessesAndUnreadableFiles(t *testing.T) {
 	home := t.TempDir()
 	writeSessionFile(t, home, ".claude-profile2", "100.json",

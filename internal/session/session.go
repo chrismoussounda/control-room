@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -136,6 +137,35 @@ func (l Lister) open(ctx context.Context) ([]openRecord, error) {
 		}
 	}
 	return open, nil
+}
+
+// Working counts the sessions at work under each profile. When profiles share their folders and nothing
+// tells which one spends, the session counts for all of them.
+func (l Lister) Working(ctx context.Context) (map[string]int, error) {
+	open, err := l.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	working := map[string]int{}
+	for _, r := range open {
+		if r.Status != StatusBusy && r.Status != StatusShell {
+			continue
+		}
+		var dirs []string
+		owner, err := l.profileOf(r.profileDir, r.SessionID)
+		if errors.Is(err, ErrNotResumable) {
+			dirs, err = l.sharing(r.profileDir)
+		} else {
+			dirs = []string{owner}
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, dir := range dirs {
+			working[profileName(dir)]++
+		}
+	}
+	return working, nil
 }
 
 func (l Lister) SessionDirs() ([]string, error) {
