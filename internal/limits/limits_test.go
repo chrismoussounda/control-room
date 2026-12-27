@@ -31,6 +31,36 @@ func TestStatusOfClaudeCode(t *testing.T) {
 	}
 }
 
+func TestLine(t *testing.T) {
+	tests := []struct {
+		status Status
+		want   string
+	}{
+		{Status{Model: "Opus", Context: 14.4, Limits: Limits{FiveHour: window(12, time.Hour), SevenDay: window(0, time.Hour)}}, "Opus · context 14% · 5h 12% · week 0%"},
+		{Status{Model: "Opus"}, "Opus"},
+		{Status{}, ""},
+	}
+	for _, tt := range tests {
+		if got := tt.status.line(); got != tt.want {
+			t.Errorf("got %q, want %q", got, tt.want)
+		}
+	}
+}
+
+func TestStatusLineShowsWhatTheOtherSessionsLearnt(t *testing.T) {
+	dir := t.TempDir()
+	if err := Keep(dir, Limits{FiveHour: window(30, time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	const input = `{"model":{"display_name":"Opus"},"context_window":{"used_percentage":null}}`
+	if got, err := StatusLine(dir, strings.NewReader(input), now); err != nil || got != "Opus · 5h 30%" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if got, err := StatusLine(filepath.Join(dir, "gone"), strings.NewReader(input), now); err != nil || got != "Opus" {
+		t.Errorf("got %q, %v for a folder that cannot be written", got, err)
+	}
+}
+
 func TestKeepHoldsTheLatestOfEveryWindow(t *testing.T) {
 	dir := t.TempDir()
 	keep := func(l Limits) {

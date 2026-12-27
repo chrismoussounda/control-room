@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -66,6 +67,48 @@ func ReadStatus(input io.Reader) (Status, error) {
 		Context: given.Context.Used,
 		Limits:  Limits{FiveHour: read(given.Limits.FiveHour), SevenDay: read(given.Limits.SevenDay)},
 	}, nil
+}
+
+// StatusLine keeps what a session tells of its profile's limits, and gives the line it shows. Claude Code
+// blanks the line of a command that fails, so limits that cannot be kept are not a failure.
+func StatusLine(profileDir string, input io.Reader, now time.Time) (string, error) {
+	status, err := ReadStatus(input)
+	if err != nil {
+		return "", err
+	}
+	_ = Keep(profileDir, status.Limits)
+	if held, err := Read(profileDir, now); err == nil && held != (Limits{}) {
+		status.Limits = held
+	}
+	return status.line(), nil
+}
+
+func (s Status) line() string {
+	var parts []string
+	if s.Model != "" {
+		parts = append(parts, s.Model)
+	}
+	for _, share := range []struct {
+		name string
+		used float64
+		seen bool
+	}{
+		{"context", s.Context, s.Context > 0},
+		{"5h", used(s.Limits.FiveHour), s.Limits.FiveHour != nil},
+		{"week", used(s.Limits.SevenDay), s.Limits.SevenDay != nil},
+	} {
+		if share.seen {
+			parts = append(parts, fmt.Sprintf("%s %.0f%%", share.name, share.used))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func used(w *Window) float64 {
+	if w == nil {
+		return 0
+	}
+	return w.Used
 }
 
 // Keep adds what a session has just learnt to what its profile's other sessions told.
