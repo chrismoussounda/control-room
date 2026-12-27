@@ -40,6 +40,10 @@ The Machines page turns on notifications for the device it is opened on: the hub
 
 `hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
 
+## Start with Windows
+
+`agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.
+
 ## Reach it from other devices
 
 The hub and the agents never get a public port. Put the hub's machine and your devices in one Tailscale network, let Tailscale publish the hub's loopback port over HTTPS inside that network, and tell the hub the name people type, because passkeys are bound to it:
