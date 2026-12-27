@@ -195,10 +195,23 @@ it("shows the question a session waits on, and leads to its terminal", async () 
   expect(await screen.findByText("Which one?")).toBeInTheDocument();
   expect(screen.getByText("Blue")).toBeInTheDocument();
   expect(screen.getByText("input needed")).toBeInTheDocument();
+  expect(screen.queryByText(/has not written its request/)).toBeNull();
   expect(screen.getByRole("link", { name: "Answer" })).toHaveAttribute(
     "href",
     "/machines/m1/terminals/t1",
   );
+});
+
+it("says where to read a question that is not in the conversation yet", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "waiting",
+    waitingFor: "input needed",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findByText(/in the window where the session is open/),
+  ).toBeInTheDocument();
 });
 
 it("tells a session without a conversation from a hub that fails", async () => {

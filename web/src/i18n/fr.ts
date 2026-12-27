@@ -93,6 +93,10 @@ export const fr = {
       offline: "Cette machine est hors ligne.",
       agent: "La machine n'a pas pu reprendre la session.",
     },
+    unseen:
+      "Claude Code n'a pas encore écrit sa demande dans la conversation : elle se lit dans la fenêtre où la session est ouverte.",
+    unseenInTerminal:
+      "Claude Code n'a pas encore écrit sa demande dans la conversation : elle se lit dans son terminal.",
     result: "Résultat",
     toolFailed: "Échec",
     toolPending: "Pas encore de résultat",

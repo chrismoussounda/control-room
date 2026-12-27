@@ -9,7 +9,7 @@ import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
-import { workUnderWay } from "@/lib/turn";
+import { requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
 import { WorkLine } from "./work-line";
 
@@ -31,10 +31,12 @@ export function SessionScreen({
   const { atBottom, toBottom } = useStickToBottom(
     messages.entries[0]?.message.id,
     messages.entries,
-    Boolean(work),
+    Boolean(work) || session?.status,
   );
   const takeOver = useTakeOver(machineId, id, session?.status);
   const waiting = session?.status === "waiting";
+  const unseenRequest =
+    waiting && requestIsUnseen(messages.conversation, messages.entries);
 
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
@@ -139,10 +141,19 @@ export function SessionScreen({
           {t("conversation.failed")}
         </p>
       )}
-      {waiting && session.waitingFor && (
-        <p className="mb-4 border-l-2 border-primary pl-3 font-semibold break-words">
-          {session.waitingFor}
-        </p>
+      {waiting && (session.waitingFor || unseenRequest) && (
+        <div className="mb-4 border-l-2 border-primary pl-3 break-words">
+          <p className="font-semibold">{session.waitingFor}</p>
+          {unseenRequest && (
+            <p className="text-sm">
+              {t(
+                session.terminalId
+                  ? "conversation.unseenInTerminal"
+                  : "conversation.unseen",
+              )}
+            </p>
+          )}
+        </div>
       )}
       {!atBottom && (
         <Button

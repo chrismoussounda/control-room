@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { conversationEntries } from "./conversation";
 import { messagePageSchema } from "./message-schema";
 import { sessionSchema } from "./session-schema";
-import { turnUnderWay, workUnderWay } from "./turn";
+import { requestIsUnseen, turnUnderWay, workUnderWay } from "./turn";
 
 const time = (second: number) =>
   new Date(Date.UTC(2026, 11, 26, 10, 0, second));
@@ -124,4 +124,25 @@ it("stays in the turn when a question was just answered", () => {
   );
 
   expect(work).toMatchObject({ since: time(0), tokens: 10, call: undefined });
+});
+
+it("sees the call that waits for a permission beside one that is done", () => {
+  const call = (toolId: string) => ({
+    ...says("r1", 10),
+    kind: "tool",
+    toolId,
+    tool: "Bash",
+  });
+  const unseen = (messages: object[]) => {
+    const conversation = held(messages);
+    return requestIsUnseen(
+      conversation,
+      conversationEntries(conversation.messages),
+    );
+  };
+  const done = { kind: "result", toolId: "2" };
+
+  expect(unseen([opens, call("1"), call("2"), done])).toBe(false);
+  expect(unseen([opens, call("2"), done])).toBe(true);
+  expect(requestIsUnseen(undefined, [])).toBe(false);
 });

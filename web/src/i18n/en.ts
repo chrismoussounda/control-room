@@ -93,6 +93,10 @@ export const en: typeof fr = {
       offline: "This machine is offline.",
       agent: "The machine could not take over the session.",
     },
+    unseen:
+      "Claude Code has not written its request to the conversation yet: read it in the window where the session is open.",
+    unseenInTerminal:
+      "Claude Code has not written its request to the conversation yet: read it in its terminal.",
     result: "Result",
     toolFailed: "Failed",
     toolPending: "No result yet",

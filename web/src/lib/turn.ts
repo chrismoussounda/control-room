@@ -60,6 +60,16 @@ export function workUnderWay(
   return { since: turn.startedAt, tokens: turn.tokens, shell: false, call };
 }
 
+// Claude Code often writes a question to its transcript only once it is answered.
+export function requestIsUnseen(
+  conversation: Conversation | undefined,
+  entries: ConversationEntry[],
+): boolean {
+  if (!conversation) return false;
+  const turn = turnUnderWay(conversation);
+  return !turn || !pendingCall(entries, turn.startedAt);
+}
+
 function pendingCall(
   entries: ConversationEntry[],
   since: Date,
