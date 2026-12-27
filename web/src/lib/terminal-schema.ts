@@ -12,8 +12,21 @@ export const terminalsResponseSchema = z.object({
   terminals: z.array(terminalSchema),
 });
 
+const limitSchema = z.object({ used: z.number(), resetsAt: z.coerce.date() });
+
 export const profilesResponseSchema = z.object({
   profiles: z.array(z.string()),
+  // An older agent sends the names alone.
+  limits: z
+    .record(
+      z.string(),
+      z.object({
+        fiveHour: limitSchema.optional(),
+        sevenDay: limitSchema.optional(),
+      }),
+    )
+    .default({}),
+  best: z.string().optional(),
 });
 
 export const controlMessageSchema = z.discriminatedUnion("type", [
@@ -24,6 +37,8 @@ export const controlMessageSchema = z.discriminatedUnion("type", [
 ]);
 
 export type ControlMessage = z.infer<typeof controlMessageSchema>;
+
+export type Profiles = z.infer<typeof profilesResponseSchema>;
 
 export type Terminal = z.infer<typeof terminalSchema>;
 

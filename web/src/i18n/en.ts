@@ -138,6 +138,13 @@ export const en: typeof fr = {
     sentence: { open: "Open", on: "on", in: "in" },
     shell: "A shell",
     claude: "Claude ({{profile}})",
+    room: {
+      title: "Room left per profile",
+      fiveHour: "5h: {{left}}% left",
+      reset: "resets at {{time}}",
+      week: "week: {{left}}% left",
+      best: "advised",
+    },
     folder: "Folder",
     folderHint: "Home folder by default",
     open: "Open",

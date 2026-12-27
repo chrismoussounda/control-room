@@ -138,6 +138,13 @@ export const fr = {
     sentence: { open: "Ouvrir", on: "sur", in: "dans" },
     shell: "Un shell",
     claude: "Claude ({{profile}})",
+    room: {
+      title: "Place restante par profil",
+      fiveHour: "5 h : {{left}} % libres",
+      reset: "remise à zéro à {{time}}",
+      week: "semaine : {{left}} % libres",
+      best: "conseillé",
+    },
     folder: "Dossier",
     folderHint: "Dossier personnel par défaut",
     open: "Ouvrir",

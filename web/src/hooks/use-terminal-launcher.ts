@@ -2,10 +2,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api";
 import { sessionFolders } from "@/lib/session-folders";
+import { profileRooms } from "@/lib/profile-room";
 import { requestFor, shellTarget } from "@/lib/terminal-stream";
 import { useChannelStore } from "@/stores/channel";
 import { useMachineScope } from "./use-machines";
+import { useNow } from "./use-now";
 import { useCreateTerminal, useProfiles } from "./use-terminals";
+
+const clockEvery = 60_000;
 
 type Failure = "folder" | "offline" | "agent";
 
@@ -21,7 +25,9 @@ export function useTerminalLauncher() {
   const { machines, selected, several } = useMachineScope();
   const create = useCreateTerminal();
   const [chosen, setChosen] = useState<string>();
-  const [target, setTarget] = useState(shellTarget);
+  const [target, setTarget] = useState<string>();
+  const [touched, setTouched] = useState(false);
+  const [held, setHeld] = useState<Record<string, string>>({});
   const [cwd, setCwd] = useState("");
 
   const machine =
@@ -30,14 +36,25 @@ export function useTerminalLauncher() {
     machines.find((candidate) => candidate.online) ??
     machines[0];
   const canOpen = machine?.online ?? false;
-  const profiles = useProfiles(canOpen ? machine.id : undefined).data ?? [];
-  const current = profiles.includes(target) ? target : shellTarget;
+  const now = useNow(clockEvery);
+  const known = useProfiles(canOpen ? machine.id : undefined).data;
+  const profiles = known?.profiles ?? [];
+  const offered = [shellTarget, ...profiles];
+  const current =
+    [target, machine && held[machine.id], known?.best].find(
+      (name) => name && offered.includes(name),
+    ) ?? shellTarget;
+  // A form that is being filled in must not move to another profile when the best one changes.
+  if (touched && machine && known && !(machine.id in held))
+    setHeld({ ...held, [machine.id]: current });
   const sessions = useChannelStore((state) => state.sessions);
   const folders = sessionFolders(machine && sessions[machine.id]);
 
   // A form that is being filled in must not move to another machine when this one drops.
   const stay = () => {
-    if (machine?.online) setChosen(machine.id);
+    if (!machine?.online) return;
+    setChosen(machine.id);
+    setTouched(true);
   };
 
   function submit(event: FormEvent) {
@@ -62,6 +79,7 @@ export function useTerminalLauncher() {
     setMachine: setChosen,
     canOpen,
     profiles,
+    rooms: known ? profileRooms(known, now) : [],
     target: current,
     setTarget: (next: string) => {
       stay();
