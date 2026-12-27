@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
+	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
@@ -163,14 +164,24 @@ func enrol(ctx context.Context, args []string) error {
 	return nil
 }
 
+func connectFlags() (flags *flag.FlagSet, config *string, quiet *bool) {
+	flags = flag.NewFlagSet("connect", flag.ContinueOnError)
+	quiet = flags.Bool("background", false, "write to a log file beside the config instead of the console")
+	return flags, configFlag(flags), quiet
+}
+
 func connect(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("connect", flag.ContinueOnError)
-	config := configFlag(flags)
+	flags, config, quiet := connectFlags()
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
 		}
 		return err
+	}
+	if *quiet {
+		if err := background.LogBeside(*config); err != nil {
+			return err
+		}
 	}
 	cfg, err := agent.Load(*config)
 	if err != nil {
