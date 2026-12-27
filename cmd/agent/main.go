@@ -163,6 +163,14 @@ func enrol(ctx context.Context, args []string) error {
 	if err := agent.Save(*config, cfg); err != nil {
 		return err
 	}
+	release, err := agent.Lock(*config)
+	if errors.Is(err, agent.ErrRunning) {
+		fmt.Printf("enrolled as %q, the agent that runs here links to the hub in a moment\n", *name)
+		return nil
+	}
+	if err == nil {
+		release()
+	}
 	fmt.Printf("enrolled as %q, now run: agent connect\n", *name)
 	return nil
 }
@@ -186,8 +194,19 @@ func connect(ctx context.Context, args []string) error {
 			return err
 		}
 	}
+	// Before the lock, so that a machine that is not enrolled is told so.
 	if _, err := agent.Load(*config); err != nil {
 		return err
+	}
+	release, err := agent.Lock(*config)
+	if errors.Is(err, agent.ErrRunning) {
+		return err
+	}
+	if err != nil {
+		// The lock only guards against a mistake: a folder that cannot be written to is no reason to stop.
+		fmt.Fprintln(os.Stderr, err)
+	} else {
+		defer release()
 	}
 	deps, stop, err := newDeps(ctx)
 	if err != nil {
