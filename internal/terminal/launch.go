@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -78,6 +79,10 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 	return spec, nil
 }
 
+// sessionVariable leaves the user's own CLAUDE_CODE_ settings, as the path of Git Bash, which have the same
+// prefix.
+var sessionVariable = regexp.MustCompile(`^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_((CHILD|SESSION|MESSAGING|STARTER)_\w+|ENTRYPOINT|EXECPATH|SSE_PORT|FORCE_SESSION_PERSISTENCE))$`)
+
 // An agent started from inside a Claude session inherits variables that would make a session it opens, or
 // one started from its shells, a child of that session, which among other things stops it from writing a
 // transcript.
@@ -86,8 +91,7 @@ func outsideSession(environ []string) []string {
 		return environ
 	}
 	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
-		name := variable(entry)
-		return name == "CLAUDECODE" || name == "CLAUDE_PID" || name == "CLAUDE_EFFORT" || strings.HasPrefix(name, "CLAUDE_CODE_")
+		return sessionVariable.MatchString(variable(entry))
 	})
 }
 

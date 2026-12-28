@@ -35,12 +35,13 @@ func TestSpecForAShell(t *testing.T) {
 }
 
 func TestSpecForAShellDropsTheVariablesOfASurroundingSession(t *testing.T) {
-	spec, err := testLauncher(t.TempDir(), "PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=abc", "CLAUDE_PID=7", "CLAUDE_CONFIG_DIR=/mine").
+	spec, err := testLauncher(t.TempDir(), "PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=abc", "CLAUDE_CODE_MESSAGING_TOKEN=t", "CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_PID=7",
+		"CLAUDE_CONFIG_DIR=/mine", "CLAUDE_CODE_GIT_BASH_PATH=/bash").
 		Spec(Request{Kind: KindShell})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"PATH=/bin", "CLAUDE_CONFIG_DIR=/mine"}; !slices.Equal(spec.Env, want) {
+	if want := []string{"PATH=/bin", "CLAUDE_CONFIG_DIR=/mine", "CLAUDE_CODE_GIT_BASH_PATH=/bash"}; !slices.Equal(spec.Env, want) {
 		t.Errorf("env = %q, want %q", spec.Env, want)
 	}
 }
