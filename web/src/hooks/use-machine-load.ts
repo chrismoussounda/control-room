@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { machinesApi } from "@/lib/api";
-import { folderName, size } from "@/lib/format";
+import { folderName } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { useChannelStore } from "@/stores/channel";
 import { useNow } from "./use-now";
+import { useSizeLabel } from "./use-size-label";
 
 const refreshEvery = 10_000;
 const staleAfter = 3 * refreshEvery;
@@ -12,7 +13,8 @@ const lowDisk = 10 * 1024 ** 3;
 const sessionsShown = 5;
 
 export function useMachineLoad(machine: string) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const sizeLabel = useSizeLabel();
   const open = useChannelStore((state) => state.sessions[machine]);
   const now = useNow(refreshEvery);
   const { data, dataUpdatedAt, isError } = useQuery({
@@ -25,10 +27,6 @@ export function useMachineLoad(machine: string) {
   if (!data || isError || now.getTime() - dataUpdatedAt > staleAfter)
     return undefined;
 
-  const sizeLabel = (bytes: number) => {
-    const { value, unit } = size(bytes, i18n.language);
-    return t(`machines.load.size.${unit}`, { value });
-  };
   const roomLabel = ({ free, total }: { free: number; total: number }) =>
     t("machines.load.room", { free: sizeLabel(free), total: sizeLabel(total) });
 
