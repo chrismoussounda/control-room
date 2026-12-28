@@ -6,6 +6,8 @@ export const messageSchema = z.object({
   at: z.coerce.date(),
   text: z.string().default(""),
   cut: z.boolean().default(false),
+  // Asked for alone: if it is cut all the same, there is no more to ask for.
+  whole: z.boolean().default(false),
   images: z.number().default(0),
   toolId: z.string().optional(),
   tool: z.string().optional(),

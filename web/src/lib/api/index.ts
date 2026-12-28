@@ -5,5 +5,5 @@ export { ApiError } from "./errors";
 export { journalApi } from "./journal";
 export { machinesApi } from "./machines";
 export { pushApi } from "./push";
-export { sessionsApi, type PictureSource } from "./sessions";
+export { sessionsApi, type ConversationSource } from "./sessions";
 export { terminalsApi } from "./terminals";

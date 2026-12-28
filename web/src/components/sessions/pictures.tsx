@@ -2,10 +2,16 @@ import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { sessionsApi, type PictureSource } from "@/lib/api";
+import { sessionsApi, type ConversationSource } from "@/lib/api";
 import type { Message } from "@/lib/message-schema";
 
-export function Pictures({ of, from }: { of: Message; from: PictureSource }) {
+export function Pictures({
+  of,
+  from,
+}: {
+  of: Message;
+  from: ConversationSource;
+}) {
   if (of.images === 0) return null;
   return (
     <div className="flex max-w-34 shrink-0 flex-wrap content-start justify-end gap-2 md:max-w-70">

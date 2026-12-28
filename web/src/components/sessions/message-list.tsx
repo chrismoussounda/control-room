@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import type { PictureSource } from "@/lib/api";
+import type { ConversationSource } from "@/lib/api";
 import type { ConversationEntry } from "@/lib/conversation";
 import { useDurationLabel } from "@/hooks/use-duration-label";
 import { clockTime } from "@/lib/format";
@@ -14,7 +14,7 @@ import { ToolCall } from "./tool-call";
 type Place = {
   // The session's folder: paths inside it are shown from there.
   folder: string;
-  from: PictureSource;
+  from: ConversationSource;
 };
 
 export function MessageList({
@@ -65,7 +65,7 @@ const Entry = memo(function Entry({
           <div className="flex gap-3">
             <div className="min-w-0 flex-1 break-words whitespace-pre-wrap">
               {message.text}
-              <Cut of={message} />
+              <Cut of={message} from={from} />
             </div>
             <Pictures of={message} from={from} />
           </div>
@@ -76,7 +76,7 @@ const Entry = memo(function Entry({
         <div>
           <span className="sr-only">Claude</span>
           <MessageMarkdown text={message.text} />
-          <Cut of={message} />
+          <Cut of={message} from={from} />
         </div>
       );
     case "tool":
@@ -87,6 +87,7 @@ const Entry = memo(function Entry({
               message={message}
               result={result}
               folder={folder}
+              from={from}
               running={running}
             />
           </div>
@@ -97,7 +98,7 @@ const Entry = memo(function Entry({
       return (
         <pre className={terminal} aria-label={t("conversation.output")}>
           {message.text}
-          <Cut of={message} />
+          <Cut of={message} from={from} />
         </pre>
       );
     case "turnEnd":
@@ -133,7 +134,7 @@ const Entry = memo(function Entry({
           </summary>
           <div className="border-l-2 pl-3 break-words whitespace-pre-wrap">
             {message.text}
-            <Cut of={message} />
+            <Cut of={message} from={from} />
           </div>
         </details>
       );

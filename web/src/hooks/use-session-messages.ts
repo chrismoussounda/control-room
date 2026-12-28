@@ -11,7 +11,7 @@ import { queryKeys } from "@/lib/query-keys";
 
 const refreshEvery = 2_000;
 
-type Held = {
+export type Held = {
   conversation?: Conversation;
   state: "fresh" | "unwritten" | "failed";
 };

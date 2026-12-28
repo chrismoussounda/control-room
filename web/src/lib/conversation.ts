@@ -36,6 +36,15 @@ export function withOlder(
   };
 }
 
+export function withWhole(held: Conversation, whole: Message): Conversation {
+  return {
+    ...held,
+    messages: held.messages.map((message) =>
+      message.id === whole.id ? whole : message,
+    ),
+  };
+}
+
 const hidden = ["result", "thinking", "prompt"];
 
 // A result is shown with its call; one whose call is on an older page waits for that page.

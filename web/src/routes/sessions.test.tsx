@@ -572,3 +572,139 @@ it("changes its word while no tool runs", async () => {
   const work = await screen.findByRole("group", { name: "Work under way" });
   await waitFor(() => expect(work).toHaveTextContent("Simmering…"));
 });
+
+it("shows all of a shortened output on request", async () => {
+  const page = toolPage(
+    {
+      kind: "tool",
+      toolId: "1",
+      tool: "Bash",
+      input: [{ name: "command", value: "go test" }],
+    },
+    { kind: "result", toolId: "1", text: "first line", cut: true },
+  );
+  const result = page.messages[1];
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  let answers = false;
+  server.use(
+    http.get(
+      `*/api/machines/m1/sessions/a/messages/${result.id}`,
+      ({ request }) =>
+        answers && new URL(request.url).searchParams.get("transcript") === "t"
+          ? HttpResponse.json({
+              ...result,
+              text: "first line\nlast line",
+              cut: false,
+              whole: true,
+            })
+          : HttpResponse.json({ error: "gone" }, { status: 404 }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const output = await screen.findByLabelText("Result");
+  await user.click(within(output).getByRole("button", { name: "Show all" }));
+  expect(await within(output).findByRole("alert")).toBeInTheDocument();
+
+  answers = true;
+  await user.click(within(output).getByRole("button", { name: "Show all" }));
+  await waitFor(() => expect(output).toHaveTextContent("last line"));
+  expect(
+    within(output).queryByRole("button", { name: "Show all" }),
+  ).not.toBeInTheDocument();
+});
+
+it("keeps the reader's place when a text at the end is shown whole", async () => {
+  const page = toolPage({ kind: "assistant", text: "The start", cut: true });
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  const sizes = { height: 3000, scrollY: 2300 };
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/messages/0-0", () => {
+      sizes.height = 9000;
+      return HttpResponse.json({
+        ...page.messages[0],
+        text: "The start and the end",
+        cut: false,
+        whole: true,
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+  const more = await screen.findByRole("button", { name: "Show all" });
+  layout(sizes);
+  vi.mocked(window.scrollTo).mockClear();
+
+  await user.click(more);
+
+  expect(await screen.findByText("The start and the end")).toBeInTheDocument();
+  expect(window.scrollTo).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "Latest messages" }),
+  ).toBeInTheDocument();
+  vi.restoreAllMocks();
+});
+
+it("offers to load again a picture that did not come", async () => {
+  const page = toolPage({ kind: "user", text: "See", images: 1 });
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+  const thumbnail = await screen.findByRole("button", {
+    name: "Open the picture",
+  });
+
+  fireEvent.error(thumbnail.querySelector("img")!);
+  await user.click(screen.getByRole("button", { name: "Reload the picture" }));
+
+  expect(
+    screen.getByRole("button", { name: "Open the picture" }),
+  ).toBeInTheDocument();
+});
+
+it("offers the rest of an input whose changes are not drawn", async () => {
+  const patch = [{ oldStart: 1, newStart: 1, lines: ["+a"] }];
+  const page = toolPage(
+    {
+      kind: "tool",
+      toolId: "1",
+      tool: "MultiEdit",
+      input: [{ name: "edits", value: "- a" }],
+      cut: true,
+    },
+    { kind: "result", toolId: "1", text: "done", patch },
+    {
+      kind: "tool",
+      toolId: "2",
+      tool: "Edit",
+      input: [{ name: "old_string", value: "b" }],
+      cut: true,
+    },
+    { kind: "result", toolId: "2", text: "done", patch },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findAllByRole("button", { name: "Show all" }),
+  ).toHaveLength(1);
+});
+
+it("opens at its end a conversation that was already read", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  const user = userEvent.setup();
+  renderApp("/");
+  await user.click(await screen.findByRole("link", { name: "bank" }));
+  await screen.findByText("Fix the **total**");
+  await user.click(screen.getByRole("link", { name: "Back" }));
+  const link = await screen.findByRole("link", { name: "bank" });
+  layout({ height: 3000, scrollY: 0 });
+  vi.mocked(window.scrollTo).mockClear();
+
+  await user.click(link);
+
+  await screen.findByText("Fix the **total**");
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 3000);
+  vi.restoreAllMocks();
+});

@@ -30,6 +30,7 @@ export function SessionScreen({
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const { atBottom, toBottom } = useStickToBottom(
     messages.entries[0]?.message.id,
+    messages.conversation?.to,
     messages.entries,
     Boolean(work) || session?.status,
   );
