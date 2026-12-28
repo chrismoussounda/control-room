@@ -37,6 +37,12 @@ export function hubAnswers({
     http.get("*/api/machines/:machine/profiles", ({ params }) =>
       HttpResponse.json({ profiles: profiles[String(params.machine)] ?? [] }),
     ),
+    http.get("*/api/machines/:machine/busy", () =>
+      HttpResponse.json({ busy: false }),
+    ),
+    http.get("*/api/machines/:machine/absence", () =>
+      HttpResponse.json({ entries: [] }),
+    ),
     http.get("*/api/machines/:machine/terminals", ({ params }) =>
       HttpResponse.json({
         terminals: terminals[String(params.machine)] ?? [],

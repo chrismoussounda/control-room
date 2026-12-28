@@ -15,5 +15,9 @@ export function post(body?: unknown): RequestInit {
   };
 }
 
+export function put(body: unknown): RequestInit {
+  return { ...post(body), method: "PUT" };
+}
+
 export const machinePath = (machine: string) =>
   `/api/machines/${encodeURIComponent(machine)}`;

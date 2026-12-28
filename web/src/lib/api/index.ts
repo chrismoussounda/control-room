@@ -1,4 +1,5 @@
 export { authApi } from "./auth";
+export { busyApi } from "./busy";
 export { channelApi } from "./channel";
 export { ApiError } from "./errors";
 export { journalApi } from "./journal";

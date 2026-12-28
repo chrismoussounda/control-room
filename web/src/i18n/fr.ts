@@ -205,6 +205,28 @@ export const fr = {
     all: "Toutes les machines",
     offlineName: "{{name}} (hors ligne)",
   },
+  busy: {
+    title: "Votre présence",
+    start: "Je suis occupé",
+    stop: "Je suis de retour",
+    hint: "Quand vous êtes occupé, les sessions avancent sans attendre vos réponses ; les push, PR, merges et suppressions attendent votre retour.",
+    on: "Occupé : {{since}}. Les push, PR, merges et suppressions attendent votre retour.",
+    partly: "Occupé seulement sur {{machines}}.",
+    unreached: "Hors ligne, garde son état : {{machines}}.",
+    offline: "Aucune machine n'est connectée.",
+    failed: "Toutes les machines n'ont pas pris le changement.",
+    unchecked: "L'état d'une machine n'a pas pu être lu.",
+  },
+  absence: {
+    title: "Pendant votre absence",
+    failed: "Le journal d'une machine n'a pas pu être lu.",
+    kinds: {
+      question: "Question tranchée sans vous",
+      held: "Commande retenue",
+      relaunch: "Session relancée",
+      outcome: "Réponse après relance",
+    },
+  },
   notifications: {
     title: "Cet appareil",
     start: "Activer les notifications",
