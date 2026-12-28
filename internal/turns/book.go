@@ -56,6 +56,9 @@ func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time)
 	}
 	err = b.change(ctx, func(jobs []Job) []Job {
 		at := slices.IndexFunc(jobs, func(other Job) bool { return other.ID == job.ID })
+		if at >= 0 && jobs[at].StartedAt != nil {
+			return jobs
+		}
 		if at < 0 {
 			at = len(jobs)
 			job.AskedAt, job.StartedAt = now.UTC(), nil
@@ -70,6 +73,16 @@ func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time)
 	return reason, err
 }
 
+// Start lists a job that starts whatever the room left, so that the others count with it.
+func (b *Book) Start(ctx context.Context, job Job, holder Process, now time.Time) error {
+	started := now.UTC()
+	job.AskedAt, job.StartedAt, job.Process = started, &started, holder
+	return b.change(ctx, func(jobs []Job) []Job {
+		jobs = slices.DeleteFunc(jobs, func(other Job) bool { return other.ID == job.ID })
+		return append(jobs, job)
+	})
+}
+
 func (b *Book) Drop(ctx context.Context, id string) error {
 	return b.change(ctx, func(jobs []Job) []Job {
 		return slices.DeleteFunc(jobs, func(job Job) bool { return job.ID == id })
@@ -81,7 +94,7 @@ func (b *Book) Release(ctx context.Context, holder Process, needs ...string) (fr
 	err = b.change(ctx, func(jobs []Job) []Job {
 		left := []Job{}
 		for _, job := range jobs {
-			if job.StartedAt != nil && job.Process == holder {
+			if job.StartedAt != nil && job.Process == holder && len(job.Needs) > 0 {
 				held := job.Needs
 				job.Needs = slices.DeleteFunc(slices.Clone(held), func(need string) bool {
 					return len(needs) == 0 || slices.Contains(needs, need)
@@ -115,7 +128,10 @@ func (b *Book) Jobs() ([]Job, error) {
 	if err := json.Unmarshal(content, &jobs); err != nil {
 		return nil, fmt.Errorf("read the jobs: %w: %w", errBroken, err)
 	}
-	return slices.DeleteFunc(jobs, func(job Job) bool { return !b.Alive(job.Process.PID, job.Process.Start) }), nil
+	return slices.DeleteFunc(jobs, func(job Job) bool {
+		return !b.Alive(job.Process.PID, job.Process.Start) ||
+			job.Brief && job.StartedAt != nil && time.Since(*job.StartedAt) > briefLimit
+	}), nil
 }
 
 // read tries for a moment: Windows refuses while the file is being replaced.

@@ -78,9 +78,28 @@ Builds and test suites of several sessions can run together as long as the machi
 bin/agent run -memory 700 -what "web tests" -- pnpm test
 ```
 
-It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for ten minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. A job that ends or is killed gives its place back; on Windows, killing `agent run` ends its command too.
+It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for five minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. A job that ends or is killed gives its place back; on Windows, killing `agent run` ends its command too.
 
 `-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait. The memory is measured on Windows only: elsewhere jobs wait for what they name with `-needs` alone.
+
+To make the heavy commands of a project wait without `agent run` in front, list them in `.regie/heavy.json` at its root, with the memory each needs in MB; the first `match` that fits counts. It is a regular expression for one program with its arguments, those in quotes left out; start it with `^`, or it also fits a command that only names the program, as `grep vitest` does:
+
+```json
+{ "commands": [{ "match": "^((npx|pnpm exec) )?vitest|^pnpm test", "memory": 700 }] }
+```
+
+and put the hook in the `settings.json` of every profile folder, under `PreToolUse`, `PostToolUse` and `PostToolUseFailure`:
+
+```json
+{
+  "matcher": "Bash|PowerShell",
+  "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe turn-hook", "timeout": 600, "statusMessage": "Waiting for room" }]
+}
+```
+
+Put it under `Stop` and `UserPromptSubmit` too, without the `matcher`: they give back the place of a command you refused.
+
+The command starts anyway after nine minutes, or the time given with `-wait`, which must stay under the timeout of the hook. The file is looked for from the folder of the session upwards, or from the one a leading `cd` goes to; a project without it never waits. As for `busy-hook`, put it in only once the agent has the command.
 
 ## Start with Windows
 

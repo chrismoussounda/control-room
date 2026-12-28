@@ -42,7 +42,7 @@ func TestWhoCanStart(t *testing.T) {
 		"a job that just started counts":        {2000, []Job{started("build", 1000, time.Minute), waiting("me", 1000, 0)}, "needs 1000 MB, 500 MB can be given"},
 		"never less than nothing":               {100, []Job{waiting("me", 1000, 0)}, "needs 1000 MB, 0 MB can be given"},
 		"behind one that starts now":            {1500, []Job{waiting("first", 600, time.Second), waiting("me", 600, 0)}, "needs 600 MB, 400 MB can be given"},
-		"before one that does not fit":          {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 9*time.Minute), waiting("me", 1000, 0)}, ""},
+		"before one that does not fit":          {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 4*time.Minute), waiting("me", 1000, 0)}, ""},
 		"no longer once it has waited":          {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 11*time.Minute), waiting("me", 1000, 0)}, "needs 1000 MB, 0 MB can be given"},
 		"but when nothing runs":                 {1500, []Job{waiting("big", 4000, time.Hour), waiting("me", 1000, 0)}, ""},
 		"what is held":                          {9000, []Job{started("walk", 0, time.Hour, "phone"), waiting("me", 100, 0, "port-3000", "phone")}, "phone is held by: walk"},
@@ -60,6 +60,7 @@ func TestWhoCanStart(t *testing.T) {
 		"its session's turn hides no job":       {9000, []Job{by(7, heldBy(9, started("test", 0, time.Hour, "phone"))), heldBy(7, started("walk", 0, time.Hour, "phone")), by(7, waiting("me", 0, 0, "phone"))}, "phone is held by: test"},
 		"the need of one that waits for memory": {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 11*time.Minute, "phone"), waiting("me", 0, 0, "phone")}, "phone is kept for: big"},
 		"kept through another wait":             {9000, []Job{heldBy(7, started("walk", 0, time.Hour, "phone")), waiting("both", 0, time.Hour, "phone", "port"), waiting("next", 0, time.Hour, "port", "db"), by(7, waiting("me", 0, 0, "db"))}, ""},
+		"a job without needs holds nothing":     {9000, []Job{heldBy(7, started("tests", 10, time.Hour)), started("walk", 0, time.Hour, "phone"), waiting("both", 0, time.Hour, "phone", "port"), by(7, waiting("me", 0, 0, "port"))}, "port is kept for: both"},
 		"unknown":                               {9000, nil, "it is not in the list"},
 	} {
 		t.Run(name, func(t *testing.T) {
