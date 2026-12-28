@@ -52,7 +52,7 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 		}
 		spec.Title = "shell · " + filepath.Base(dir)
 		spec.Command, spec.Args = l.Shell[0], l.Shell[1:]
-		spec.Env = l.Environ()
+		spec.Env = outsideSession(l.Environ())
 	case KindClaude:
 		profiles, err := l.Profiles()
 		if err != nil {
@@ -66,7 +66,7 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 		if req.Resume != "" {
 			spec.Args = []string{"--resume", req.Resume}
 		}
-		spec.Env = sessionEnviron(l.Environ())
+		spec.Env = withoutProfile(outsideSession(l.Environ()))
 		// With the variable set, Claude Code reads its global settings inside the folder, which the
 		// default profile keeps next to it instead.
 		if req.Profile != DefaultProfile {
@@ -78,21 +78,24 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 	return spec, nil
 }
 
-// An agent started from inside a Claude session inherits variables that would make the new session
-// its child, which among other things stops it from writing a transcript.
-func sessionEnviron(environ []string) []string {
-	inSession := slices.ContainsFunc(environ, func(entry string) bool {
-		return strings.HasPrefix(strings.ToUpper(entry), "CLAUDECODE=")
-	})
-	kept := make([]string, 0, len(environ))
-	for _, entry := range environ {
-		name, _, _ := strings.Cut(strings.ToUpper(entry), "=")
-		switch {
-		case name == "CLAUDE_CONFIG_DIR":
-		case inSession && (name == "CLAUDECODE" || name == "CLAUDE_PID" || name == "CLAUDE_EFFORT" || strings.HasPrefix(name, "CLAUDE_CODE_")):
-		default:
-			kept = append(kept, entry)
-		}
+// An agent started from inside a Claude session inherits variables that would make a session it opens, or
+// one started from its shells, a child of that session, which among other things stops it from writing a
+// transcript.
+func outsideSession(environ []string) []string {
+	if !slices.ContainsFunc(environ, func(entry string) bool { return variable(entry) == "CLAUDECODE" }) {
+		return environ
 	}
-	return kept
+	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		name := variable(entry)
+		return name == "CLAUDECODE" || name == "CLAUDE_PID" || name == "CLAUDE_EFFORT" || strings.HasPrefix(name, "CLAUDE_CODE_")
+	})
+}
+
+func withoutProfile(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool { return variable(entry) == "CLAUDE_CONFIG_DIR" })
+}
+
+func variable(entry string) string {
+	name, _, _ := strings.Cut(strings.ToUpper(entry), "=")
+	return name
 }
