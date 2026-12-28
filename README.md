@@ -111,9 +111,32 @@ bin/agent ask pr -title "feat: search by name" -body-file pr.md
 bin/agent ask merge -base origin/main
 ```
 
-The request shows on the first page with its commits and its diff, and the devices that take notifications hear of it. Yes takes two presses, and a word can go with either answer. `agent ask` then prints the word and ends with exit code 0 for yes, 3 for no, or 4 when the branch has moved: a yes is for the commit that was shown and no other. The request goes away with the command, so let the session run it in the background. It does nothing by itself: the session does the push after the yes. The checks are the session's own words. Without `-base`, a push is compared with the same branch on `origin`, and the rest with the main branch of `origin`.
+The request shows on the first page with its commits and its diff, and the devices that take notifications hear of it. Yes takes two presses, and a word can go with either answer. `agent ask` then prints the word and ends with exit code 0 for yes, 3 for no, or 4 when the branch has moved: a yes is for the commit that was shown and no other. The request goes away with the command, so let the session run it in the background. It does nothing by itself: the session does the push after the yes. What `-checks` says is the session's own words; the results of `agent check` show apart from it, and go on being filled while the request waits. Without `-base`, a push is compared with the same branch on `origin`, and the rest with the main branch of `origin`.
 
 For a session to use it, say so in the project's `CLAUDE.md`.
+
+## Check a branch
+
+A project lists its checks in `.regie/checks.json`, read from the commit:
+
+```json
+{
+  "lend": ["web/node_modules"],
+  "each": [{ "name": "go vet", "run": "go vet ./...", "memory": 350, "paths": ["*.go", "go.mod"] }],
+  "last": [{ "name": "web tests", "run": "pnpm test", "folder": "web", "env": { "CI": "1" }, "memory": 800, "paths": ["web"] }]
+}
+```
+
+`each` are light checks for every commit, `last` the full ones for the last commit only. `run` goes to `cmd` on Windows and to `sh` elsewhere, `memory` is in MB, 1000 when none is given, and a check with `paths` runs only for changes that touch them, told as Git pathspecs.
+
+```sh
+bin/agent check
+bin/agent check status
+```
+
+`agent check` starts all that has not passed yet, as many at once as the memory allows, in the same list as `agent run`. It ends with exit code 0 once all have passed. The full checks run where you are, on committed files only. The light ones run in a Git worktree of their own, removed at the end; `lend` names the folders Git does not hold that it needs, which are linked and not copied, so a light check must not write in them. The commits are those since the main branch of `origin`, or since `-base`.
+
+A result is kept for the content that was checked and the text of the check: a rebase that changes no file keeps it, and a check stopped before its end is told as cut, never as passed. The results and the logs are beside the agent's config, in `agent.json.checks`.
 
 ## Start with Windows
 
