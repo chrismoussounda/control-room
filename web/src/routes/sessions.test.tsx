@@ -524,3 +524,20 @@ it("says that a checklist was refused", async () => {
   expect(await screen.findByText("Failed")).toBeInTheDocument();
   expect(screen.getByLabelText("Result")).toHaveTextContent("Not allowed");
 });
+
+it("changes its word while no tool runs", async () => {
+  const startedAt = new Date(Date.now() - 6_500).toISOString();
+  const page = toolPage({
+    kind: "user",
+    text: "Go",
+    at: startedAt,
+    opensTurn: true,
+  });
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page), {
+    statusSince: startedAt,
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  const work = await screen.findByRole("group", { name: "Work under way" });
+  await waitFor(() => expect(work).toHaveTextContent("Simmering…"));
+});

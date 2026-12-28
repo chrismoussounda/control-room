@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useWorkWord } from "@/hooks/use-work-word";
 import { compactCount } from "@/lib/format";
 import { toolView } from "@/lib/tool-view";
 import type { Work } from "@/lib/turn";
@@ -6,6 +7,7 @@ import { Elapsed } from "./elapsed";
 
 export function WorkLine({ work, folder }: { work: Work; folder: string }) {
   const { t, i18n } = useTranslation();
+  const word = useWorkWord(work.since);
   const view = work.call && toolView(work.call, undefined, folder);
   return (
     <div
@@ -22,7 +24,7 @@ export function WorkLine({ work, folder }: { work: Work; folder: string }) {
           ? t("conversation.work.shell")
           : view
             ? `${view.name} · ${view.target}`
-            : t("conversation.work.thinking")}
+            : word}
       </span>
       <span className="flex shrink-0 gap-x-1 text-muted-foreground">
         <Elapsed since={work.since} />
