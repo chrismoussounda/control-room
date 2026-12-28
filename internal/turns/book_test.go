@@ -1,0 +1,197 @@
+package turns
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"github.com/chrismoussounda/control-room/internal/load"
+)
+
+var (
+	first  = Process{PID: 1, Start: "a"}
+	second = Process{PID: 2, Start: "b"}
+)
+
+func testBook(t *testing.T, freeMegabytes uint64) (*Book, map[Process]bool) {
+	t.Helper()
+	dead := map[Process]bool{}
+	book := Beside(filepath.Join(t.TempDir(), "regie", "agent.json"))
+	book.Alive = func(pid int, start string) bool { return !dead[Process{pid, start}] }
+	book.Memory = func() (load.Room, error) {
+		return load.Room{Free: freeMegabytes * megabyte, Total: 16000 * megabyte}, nil
+	}
+	return book, dead
+}
+
+func ask(t *testing.T, book *Book, id string, megabytes uint64, by, holder Process, needs ...string) string {
+	t.Helper()
+	job := Job{ID: id, What: id, Memory: megabytes * megabyte, Needs: needs, Process: by}
+	reason, err := book.Take(t.Context(), job, holder, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reason
+}
+
+func ids(t *testing.T, book *Book) string {
+	t.Helper()
+	jobs, err := book.Jobs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := ""
+	for _, job := range jobs {
+		list += fmt.Sprintf("%s:%t ", job.ID, job.StartedAt != nil)
+	}
+	return list
+}
+
+func TestAJobWaitsUntilTheOneBeforeIsDropped(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	if reason := ask(t, book, "build", 1000, first, first); reason != "" {
+		t.Fatalf("the first job waits: %s", reason)
+	}
+	for range 2 {
+		if reason := ask(t, book, "tests", 1000, second, second); reason == "" {
+			t.Fatal("the second job started without room")
+		}
+	}
+	if got := ids(t, book); got != "build:true tests:false " {
+		t.Fatalf("jobs: %s", got)
+	}
+	if err := book.Drop(t.Context(), "build"); err != nil {
+		t.Fatal(err)
+	}
+	if reason := ask(t, book, "tests", 1000, second, second); reason != "" {
+		t.Fatalf("still waits: %s", reason)
+	}
+}
+
+func TestWhatADeadProcessHeldIsFree(t *testing.T) {
+	book, dead := testBook(t, 2000)
+	ask(t, book, "walk", 0, first, first, "phone")
+	dead[first] = true
+	if reason := ask(t, book, "next", 0, second, second, "phone"); reason != "" {
+		t.Fatalf("waits for a dead process: %s", reason)
+	}
+}
+
+func TestAStartedJobLivesWithItsHolderAndIsReleasedByIt(t *testing.T) {
+	book, dead := testBook(t, 2000)
+	session := Process{PID: 9, Start: "s"}
+	ask(t, book, "walk", 0, first, session, "phone", "port")
+	dead[first] = true
+	if got := ids(t, book); got != "walk:true " {
+		t.Fatalf("after the process that asked: %s", got)
+	}
+	for _, step := range []struct {
+		by    Process
+		needs []string
+		freed string
+		left  string
+	}{
+		{second, nil, "[]", "walk:true "},
+		{session, []string{"phone"}, "[phone]", "walk:true "},
+		{session, nil, "[port]", ""},
+	} {
+		freed, err := book.Release(t.Context(), step.by, step.needs...)
+		if got := ids(t, book); err != nil || fmt.Sprint(freed) != step.freed || got != step.left {
+			t.Fatalf("%+v: freed %v, left %q, %v", step, freed, got, err)
+		}
+	}
+}
+
+func TestABrokenFileIsStartedAgain(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	ask(t, book, "old", 0, first, first)
+	for _, content := range []string{"[{", "{}", `[{"askedAt":"soon"}]`} {
+		if err := os.WriteFile(book.path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := book.Jobs(); err == nil {
+			t.Errorf("%s was read without a word", content)
+		}
+		if reason := ask(t, book, "new", 1000, first, first); reason != "" {
+			t.Fatalf("after %s, waits: %s", content, reason)
+		}
+	}
+}
+
+func TestOneOfManyGetsWhatCannotBeShared(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	started := make(chan string, 8)
+	var all sync.WaitGroup
+	for i := range cap(started) {
+		all.Go(func() {
+			process := Process{PID: 100 + i, Start: "x"}
+			job := Job{ID: fmt.Sprint(i), Needs: []string{"phone"}, Process: process}
+			reason, err := book.Take(t.Context(), job, process, now)
+			if err != nil {
+				t.Error(err)
+			} else if reason == "" {
+				started <- job.ID
+			}
+		})
+	}
+	all.Wait()
+	if len(started) != 1 {
+		t.Fatalf("%d jobs hold the phone", len(started))
+	}
+}
+
+func TestTheListIsReadWhileItChanges(t *testing.T) {
+	book, _ := testBook(t, 600)
+	ask(t, book, "build", 100, first, first)
+	stop := make(chan struct{})
+	var writer sync.WaitGroup
+	writer.Go(func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				if err := book.Drop(t.Context(), "none"); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}
+	})
+	failed := 0
+	for range 2000 {
+		if jobs, err := book.Jobs(); err != nil || len(jobs) != 1 {
+			failed++
+			t.Logf("%d jobs, %v", len(jobs), err)
+		}
+	}
+	close(stop)
+	writer.Wait()
+	if failed > 0 {
+		t.Errorf("%d reads of 2000 failed", failed)
+	}
+}
+
+func TestAMachineThatCannotBeMeasuredStillWatchesTheNeeds(t *testing.T) {
+	book, _ := testBook(t, 0)
+	book.Memory = func() (load.Room, error) { return load.Room{}, errors.ErrUnsupported }
+	if reason := ask(t, book, "server", 4000, first, first, "port"); reason != "" {
+		t.Fatalf("waits: %s", reason)
+	}
+	if reason := ask(t, book, "other", 4000, second, second, "port"); reason != "port is held by: server" {
+		t.Fatalf("the port is given twice: %q", reason)
+	}
+}
+
+func TestAJobBiggerThanTheMachineIsRefused(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	if _, err := book.Take(t.Context(), Job{ID: "big", Memory: 20000 * megabyte, Process: first}, first, now); !errors.Is(err, ErrNeverFits) {
+		t.Fatalf("got %v", err)
+	}
+	if got := ids(t, book); got != "" {
+		t.Errorf("jobs: %s", got)
+	}
+}

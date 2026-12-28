@@ -31,3 +31,10 @@ func TestAliveIsFalseForAProcessThatCannotBeOpened(t *testing.T) {
 		t.Error("a process that cannot be opened is reported alive")
 	}
 }
+
+func TestAliveForTheStartTimeOfTheProcess(t *testing.T) {
+	start := Start(os.Getpid())
+	if start == "" || !Alive(os.Getpid(), start) {
+		t.Errorf("the test process, started at %q, is reported dead", start)
+	}
+}

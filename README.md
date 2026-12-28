@@ -70,6 +70,18 @@ Put the hooks in only once the agent has the `busy-hook` command: an older one r
 
 `hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
 
+## Heavy jobs
+
+Builds and test suites of several sessions can run together as long as the machine's memory allows. Start them through the agent:
+
+```sh
+bin/agent run -memory 700 -what "web tests" -- pnpm test
+```
+
+It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for ten minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. A job that ends or is killed gives its place back; on Windows, killing `agent run` ends its command too.
+
+`-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait. The memory is measured on Windows only: elsewhere jobs wait for what they name with `-needs` alone.
+
 ## Start with Windows
 
 `agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.

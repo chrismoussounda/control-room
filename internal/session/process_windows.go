@@ -28,10 +28,26 @@ func Alive(pid int, procStart string) bool {
 	if procStart == "" {
 		return true
 	}
+	return startOf(handle) == procStart
+}
+
+// Start is the procStart that Alive compares, empty when the process cannot be read.
+func Start(pid int) string {
+	if pid <= 0 || int64(pid) > math.MaxUint32 {
+		return ""
+	}
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(handle) //nolint:errcheck
+	return startOf(handle)
+}
+
+func startOf(handle windows.Handle) string {
 	var creation, exit, kernel, user windows.Filetime
 	if windows.GetProcessTimes(handle, &creation, &exit, &kernel, &user) != nil {
-		return false
+		return ""
 	}
-	started := uint64(creation.HighDateTime)<<32 | uint64(creation.LowDateTime)
-	return strconv.FormatUint(started, 10) == procStart
+	return strconv.FormatUint(uint64(creation.HighDateTime)<<32|uint64(creation.LowDateTime), 10)
 }

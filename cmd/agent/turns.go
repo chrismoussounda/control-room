@@ -1,0 +1,223 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/chrismoussounda/control-room/internal/load"
+	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/turns"
+)
+
+const (
+	// waitedTooLong is EX_TEMPFAIL: the command did not run, and may later.
+	waitedTooLong = 75
+
+	// heldVariable tells the commands of a job what it holds.
+	heldVariable = "REGIE_TURN_NEEDS"
+
+	defaultWait = 30 * time.Minute
+	needsHelp   = "what only one job can hold, separated by commas, for example phone,port-3000"
+	whatHelp    = "what the job is, for those who wait"
+	waitHelp    = "longest wait"
+)
+
+func runInTurn(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("run", flag.ContinueOnError)
+	config := configFlag(flags)
+	memory := flags.Uint64("memory", 1000, "memory the job needs, in MB")
+	needs := flags.String("needs", "", needsHelp)
+	what := flags.String("what", "", whatHelp)
+	wait := flags.Duration("wait", defaultWait, waitHelp)
+	if help, err := parse(flags, args); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if flags.NArg() == 0 {
+		return errors.New("usage: agent run [-memory MB] [-needs names] [-what text] [-wait time] -- <command>")
+	}
+	command, err := commandOf(ctx, flags.Args())
+	if err != nil {
+		return err
+	}
+	if *what == "" {
+		*what = strings.Join(flags.Args(), " ")
+	}
+
+	book, own := openBook(*config), processOf(os.Getpid())
+	job := newJob(*what, *needs)
+	job.Memory = *memory << 20
+	if outer, nested := os.LookupEnv(heldVariable); nested {
+		// It is part of a job that has its turn, and would wait for it without end.
+		held := names(outer)
+		job.Memory = 0
+		job.Needs = slices.DeleteFunc(job.Needs, func(need string) bool { return slices.Contains(held, need) })
+		command.Env = append(os.Environ(), heldVariable+"="+strings.Join(append(held, job.Needs...), ","))
+	} else {
+		command.Env = append(os.Environ(), heldVariable+"="+strings.Join(job.Needs, ","))
+	}
+	defer func() {
+		if err := book.Drop(context.WithoutCancel(ctx), job.ID); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
+	err = book.Wait(ctx, job, own, *wait, tellWaiting)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, turns.ErrWaitedTooLong) || errors.Is(err, turns.ErrNeverFits) || err != nil && len(job.Needs) > 0 {
+		return err
+	}
+	if err != nil {
+		// The list helps jobs share the memory; without it they still have to run.
+		fmt.Fprintln(os.Stderr, "running without a turn:", err)
+	}
+	letGo, err := endWithThisProcess()
+	if err != nil {
+		return err
+	}
+	defer letGo()
+	return command.Run()
+}
+
+func commandOf(ctx context.Context, args []string) (*exec.Cmd, error) {
+	command := exec.CommandContext(ctx, args[0], args[1:]...) //nolint:gosec // the command is the user's own
+	if command.Err != nil {
+		return nil, command.Err
+	}
+	switch strings.ToLower(filepath.Ext(command.Path)) {
+	case ".cmd", ".bat":
+		// cmd.exe takes a slash in the name of a file for an option.
+		command.Args[0] = filepath.FromSlash(command.Args[0])
+		quoted := slices.ContainsFunc(args[1:], func(arg string) bool { return arg == "" || strings.ContainsAny(arg, " \t") })
+		if quoted && strings.Contains(command.Args[0], " ") {
+			// cmd.exe drops the quotes around the path when others follow.
+			return nil, fmt.Errorf("%s is a batch file with a space in its path, which takes no argument in quotes: start it from a shell, as in agent run -- bash -c '...'", command.Path)
+		}
+		// cmd.exe reads the arguments of a batch file once more, after Go has quoted them for a program.
+		if slices.ContainsFunc(args[1:], func(arg string) bool { return strings.ContainsAny(arg, "&|<>^%\"()\r\n") }) {
+			return nil, fmt.Errorf("%s is a batch file, which would misread one of these arguments: start it from a shell, as in agent run -- bash -c '...'", command.Path)
+		}
+	}
+	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
+	command.Cancel = func() error { return askToEnd(ctx, command.Process) }
+	return command, nil
+}
+
+func turnCommand(ctx context.Context, args []string, output io.Writer) error {
+	usage := errors.New("usage: agent turn <take -needs names -what text [-wait time] | free [-needs names] | status>")
+	if len(args) == 0 {
+		return usage
+	}
+	flags := flag.NewFlagSet("turn "+args[0], flag.ContinueOnError)
+	config := configFlag(flags)
+	needs, what, wait := new(string), new(string), new(time.Duration)
+	switch args[0] {
+	case "take":
+		what = flags.String("what", "", whatHelp)
+		wait = flags.Duration("wait", defaultWait, waitHelp)
+		needs = flags.String("needs", "", needsHelp)
+	case "free":
+		needs = flags.String("needs", "", needsHelp+"; all when empty")
+	case "status":
+	default:
+		return usage
+	}
+	if help, err := parse(flags, args[1:]); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if flags.NArg() > 0 {
+		return fmt.Errorf("%q is not expected; %w", flags.Arg(0), usage)
+	}
+	book := openBook(*config)
+	if args[0] == "status" {
+		jobs, err := book.Jobs()
+		if err != nil {
+			return err
+		}
+		return writeJobs(output, jobs, time.Now())
+	}
+
+	holder := surroundingSession()
+	if holder.PID == 0 {
+		return errors.New("a turn is held by a Claude session, and this command runs in none: use agent run")
+	}
+	if args[0] == "free" {
+		freed, err := book.Release(ctx, holder, names(*needs)...)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(output, "freed: %s\n", strings.Join(freed, ", "))
+		return err
+	}
+	job := newJob(*what, *needs)
+	if job.What == "" || len(job.Needs) == 0 {
+		return usage
+	}
+	if err := book.Wait(ctx, job, holder, *wait, tellWaiting); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintln(output, "taken until agent turn free, or the end of this session")
+	return err
+}
+
+func openBook(config string) *turns.Book {
+	book := turns.Beside(config)
+	book.Alive, book.Memory = session.Alive, load.Memory
+	return book
+}
+
+func newJob(what, needs string) turns.Job {
+	return turns.Job{ID: rand.Text(), What: what, Needs: names(needs), Process: processOf(os.Getpid()), Session: surroundingSession()}
+}
+
+func names(list string) []string {
+	return strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+func processOf(pid int) turns.Process {
+	return turns.Process{PID: pid, Start: session.Start(pid)}
+}
+
+// surroundingSession is the Claude session this command runs in: Claude Code gives its pid to all it starts.
+func surroundingSession() turns.Process {
+	pid, _ := strconv.Atoi(os.Getenv("CLAUDE_PID"))
+	if !session.Alive(pid, "") {
+		return turns.Process{}
+	}
+	return processOf(pid)
+}
+
+func tellWaiting(reason string) {
+	fmt.Fprintf(os.Stderr, "%s waiting: %s\n", time.Now().Format("15:04"), reason)
+}
+
+func writeJobs(output io.Writer, jobs []turns.Job, now time.Time) error {
+	table := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(table, "STATE\tSINCE\tMEMORY\tNEEDS\tWHAT") //nolint:errcheck // Flush tells
+	for _, job := range jobs {
+		state, since := "waiting", job.AskedAt
+		if job.StartedAt != nil {
+			state, since = "running", *job.StartedAt
+		}
+		fmt.Fprintf(table, "%s\t%s\t%d MB\t%s\t%s\n", state, now.Sub(since).Round(time.Second), job.Memory>>20, strings.Join(job.Needs, ","), job.What) //nolint:errcheck // as above
+	}
+	return table.Flush()
+}
