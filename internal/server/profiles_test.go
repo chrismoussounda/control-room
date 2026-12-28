@@ -63,3 +63,20 @@ func TestProfilesComeWithTheirLimitsAndTheBestOne(t *testing.T) {
 		})
 	}
 }
+
+func TestBestProfileIsNamedOnItsOwn(t *testing.T) {
+	deps := Deps{
+		Working:  func(context.Context) (map[string]int, error) { return map[string]int{"claude": 1}, nil },
+		Profiles: func() ([]string, error) { return []string{"claude", "claude-profile2"}, nil },
+		Limits: func(string) (limits.Limits, error) {
+			return limits.Limits{FiveHour: &limits.Window{Used: 20, ResetsAt: time.Now().Add(time.Hour)}}, nil
+		},
+	}
+	if best, err := BestProfile(t.Context(), deps); err != nil || best != "claude-profile2" {
+		t.Fatalf("best %q, %v", best, err)
+	}
+	deps.Profiles = func() ([]string, error) { return nil, errors.New("disk gone") }
+	if _, err := BestProfile(t.Context(), deps); err == nil {
+		t.Fatal("profiles that cannot be listed were not told")
+	}
+}

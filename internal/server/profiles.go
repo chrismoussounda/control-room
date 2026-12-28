@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -25,6 +26,15 @@ func profileRoutes(mux *http.ServeMux, deps Deps) {
 		}
 		writeJSON(w, http.StatusOK, weighProfiles(r.Context(), deps, profiles))
 	})
+}
+
+// BestProfile names the profile with the most room, or nothing when none can be told from the others.
+func BestProfile(ctx context.Context, deps Deps) (string, error) {
+	profiles, err := deps.Profiles()
+	if err != nil {
+		return "", fmt.Errorf("list the profiles: %w", err)
+	}
+	return weighProfiles(ctx, deps, profiles).Best, nil
 }
 
 // A profile can be chosen without its limits: what cannot be read is only left out.
