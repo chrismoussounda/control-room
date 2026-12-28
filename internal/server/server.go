@@ -30,6 +30,7 @@ type Deps struct {
 	Working   func(ctx context.Context) (map[string]int, error)
 	Launcher  TerminalLauncher
 	Terminals *terminal.Manager
+	Busy      BusyKeeper
 }
 
 // New is the API for a browser on the same machine.
@@ -63,6 +64,7 @@ func API(deps Deps) http.Handler {
 	takeoverRoutes(mux, deps)
 	profileRoutes(mux, deps)
 	terminalRoutes(mux, deps)
+	busyRoutes(mux, deps)
 	return mux
 }
 
