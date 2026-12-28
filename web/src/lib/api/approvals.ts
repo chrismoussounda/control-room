@@ -4,6 +4,12 @@ import {
   type Approval,
   type WholeApproval,
 } from "@/lib/approval-schema";
+import {
+  checkLogSchema,
+  checksSchema,
+  type Check,
+  type CheckLog,
+} from "@/lib/check-schema";
 import { call, machinePath, post } from "./http";
 
 const approvalPath = (machine: string, id: string) =>
@@ -18,6 +24,18 @@ export const approvalsApi = {
   async get(machine: string, id: string): Promise<WholeApproval> {
     const response = await call(approvalPath(machine, id));
     return wholeApprovalSchema.parse(await response.json());
+  },
+
+  async checks(machine: string, id: string): Promise<Check[]> {
+    const response = await call(`${approvalPath(machine, id)}/checks`);
+    return checksSchema.parse(await response.json()).checks;
+  },
+
+  async checkLog(machine: string, id: string, at: number): Promise<CheckLog> {
+    const response = await call(
+      `${approvalPath(machine, id)}/checks/${at}/log`,
+    );
+    return checkLogSchema.parse(await response.json());
   },
 
   async answer(input: {

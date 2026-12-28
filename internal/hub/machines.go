@@ -59,6 +59,12 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/machines/{machine}/approvals/{approval}", func(w http.ResponseWriter, r *http.Request) {
 		h.relayWhole(w, r, "", "/api/approvals/"+url.PathEscape(r.PathValue("approval")))
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/approvals/{approval}/checks", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/approvals/"+url.PathEscape(r.PathValue("approval"))+"/checks")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/approvals/{approval}/checks/{at}/log", func(w http.ResponseWriter, r *http.Request) {
+		h.relayWhole(w, r, "", "/api/approvals/"+url.PathEscape(r.PathValue("approval"))+"/checks/"+url.PathEscape(r.PathValue("at"))+"/log")
+	})
 	mux.HandleFunc("POST /api/machines/{machine}/approvals/{approval}/answer", func(w http.ResponseWriter, r *http.Request) {
 		status, asked, answer := h.relay(w, r, "/api/approvals/"+url.PathEscape(r.PathValue("approval"))+"/answer")
 		if status == http.StatusOK {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/approvals"
+	"github.com/chrismoussounda/control-room/internal/checks"
 	"github.com/chrismoussounda/control-room/internal/session"
 )
 
@@ -37,7 +38,7 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	base := flags.String("base", "", "what the work is compared with; found by itself when empty")
 	title := flags.String("title", "", "title of the pull request, or what this is about; the last commit's when empty")
 	bodyFile := flags.String("body-file", "", "file that holds the text of the pull request")
-	checks := flags.String("checks", "", "the checks that were run and their results")
+	told := flags.String("checks", "", "the checks that were run besides those of agent check, and their results")
 	if help, err := parse(flags, args[1:]); err != nil {
 		if help {
 			return nil
@@ -62,8 +63,12 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	if len(commits) == 0 {
 		return fmt.Errorf("%s has nothing more than %s", place.Branch, place.Base)
 	}
+	wants, err := wantsOf(ctx, place)
+	if err != nil {
+		return err
+	}
 	request := approvals.Request{
-		ID: rand.Text(), Action: action, Place: place, Title: *title, Checks: *checks,
+		ID: rand.Text(), Action: action, Place: place, Title: *title, Checks: *told, Wants: wants,
 		Process: processOf(os.Getpid()), Session: surroundingSession(), AskedAt: time.Now().UTC(),
 	}
 	if request.Title == "" {
@@ -97,6 +102,15 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	}
 	_, err = fmt.Fprintf(output, "the user said yes in Régie: %s %s at %s, and nothing else\n", action, place.Branch, place.Commit)
 	return err
+}
+
+// wantsOf gives nothing for a project that lists no checks.
+func wantsOf(ctx context.Context, place approvals.Place) ([]checks.Want, error) {
+	work, err := checks.ReadWork(ctx, place.Folder, place.BaseCommit, place.Commit)
+	if errors.Is(err, checks.ErrNoPlan) {
+		return nil, nil
+	}
+	return work.Wants(), err
 }
 
 // asksOf reads nothing when it fails: the sessions are listed all the same.

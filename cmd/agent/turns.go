@@ -59,7 +59,6 @@ func runInTurn(ctx context.Context, args []string) error {
 		*what = strings.Join(flags.Args(), " ")
 	}
 
-	book, own := openBook(*config), processOf(os.Getpid())
 	job := newJob(*what, *needs)
 	job.Memory = *memory << 20
 	if outer, nested := os.LookupEnv(heldVariable); nested {
@@ -71,28 +70,39 @@ func runInTurn(ctx context.Context, args []string) error {
 	} else {
 		command.Env = append(os.Environ(), heldVariable+"="+strings.Join(job.Needs, ","))
 	}
-	defer func() {
-		if err := book.Drop(context.WithoutCancel(ctx), job.ID); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		}
-	}()
-	err = book.Wait(ctx, job, own, *wait, tellWaiting)
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if errors.Is(err, turns.ErrWaitedTooLong) || errors.Is(err, turns.ErrNeverFits) || err != nil && len(job.Needs) > 0 {
+	done, err := startInTurn(ctx, openBook(*config), job, *wait, tellWaiting)
+	if err != nil {
 		return err
 	}
-	if err != nil {
-		// The list helps jobs share the memory; without it they still have to run.
-		fmt.Fprintln(os.Stderr, "running without a turn:", err)
-	}
+	defer done()
 	letGo, err := endWithThisProcess()
 	if err != nil {
 		return err
 	}
 	defer letGo()
 	return command.Run()
+}
+
+// startInTurn returns once the job may run, for as long as this process lives or until done.
+func startInTurn(ctx context.Context, book *turns.Book, job turns.Job, wait time.Duration, tell func(reason string)) (done func(), err error) {
+	done = func() {
+		if err := book.Drop(context.WithoutCancel(ctx), job.ID); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}
+	err = book.Wait(ctx, job, job.Process, wait, tell)
+	if err == nil {
+		return done, nil
+	}
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	} else if !errors.Is(err, turns.ErrWaitedTooLong) && !errors.Is(err, turns.ErrNeverFits) && len(job.Needs) == 0 {
+		// The list helps jobs share the memory; without it they still have to run.
+		fmt.Fprintln(os.Stderr, "running without a turn:", err)
+		return done, nil
+	}
+	done()
+	return nil, err
 }
 
 func commandOf(ctx context.Context, args []string) (*exec.Cmd, error) {

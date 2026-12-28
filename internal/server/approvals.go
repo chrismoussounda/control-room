@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/approvals"
+	"github.com/chrismoussounda/control-room/internal/checks"
 )
 
 const wordLimit = 1000
@@ -18,6 +21,20 @@ type ApprovalBook interface {
 	Waiting() ([]approvals.Request, error)
 	Find(id string) (approvals.Request, error)
 	Answer(ctx context.Context, id string, answer approvals.Answer) (approvals.Request, error)
+}
+
+type CheckResults interface {
+	Get(key string) (checks.Result, bool, error)
+	Log(key string) (text string, cut bool, err error)
+}
+
+type checkView struct {
+	Commit string `json:"commit"`
+	Name   string `json:"name"`
+	Light  bool   `json:"light"`
+	// State is empty for a check that has not run.
+	State checks.State `json:"state"`
+	Took  int64        `json:"tookMs"`
 }
 
 type approvalView struct {
@@ -71,6 +88,47 @@ func approvalRoutes(mux *http.ServeMux, deps Deps) {
 			return
 		}
 		writeJSON(w, http.StatusOK, whole)
+	})
+	mux.HandleFunc("GET /api/approvals/{id}/checks", func(w http.ResponseWriter, r *http.Request) {
+		request, err := deps.Approvals.Find(r.PathValue("id"))
+		if err != nil {
+			refuseApproval(w, r, err)
+			return
+		}
+		views := make([]checkView, 0, len(request.Wants))
+		for _, want := range request.Wants {
+			result, _, err := deps.Checks.Get(want.Key)
+			if err != nil {
+				refuseApproval(w, r, err)
+				return
+			}
+			views = append(views, checkView{
+				Commit: want.Commit, Name: want.Check, Light: want.Light, State: result.State, Took: result.Took.Milliseconds(),
+			})
+		}
+		writeJSON(w, http.StatusOK, map[string][]checkView{"checks": views})
+	})
+	mux.HandleFunc("GET /api/approvals/{id}/checks/{at}/log", func(w http.ResponseWriter, r *http.Request) {
+		request, err := deps.Approvals.Find(r.PathValue("id"))
+		if err != nil {
+			refuseApproval(w, r, err)
+			return
+		}
+		at, err := strconv.Atoi(r.PathValue("at"))
+		if err != nil || at < 0 || at >= len(request.Wants) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such check"})
+			return
+		}
+		text, cut, err := deps.Checks.Log(request.Wants[at].Key)
+		if errors.Is(err, fs.ErrNotExist) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "this check has no log"})
+			return
+		}
+		if err != nil {
+			refuseApproval(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"text": text, "cut": cut})
 	})
 	mux.HandleFunc("POST /api/approvals/{id}/answer", func(w http.ResponseWriter, r *http.Request) {
 		var asked struct {

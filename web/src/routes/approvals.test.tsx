@@ -47,7 +47,42 @@ beforeEach(() => {
   hubAnswers({ approvals: { m1: [request] } });
   server.use(
     http.get("*/api/machines/m1/approvals/a1", () => HttpResponse.json(whole)),
+    // An agent that does not know the checks yet.
+    http.get("*/api/machines/m1/approvals/a1/checks", () =>
+      HttpResponse.json({}, { status: 404 }),
+    ),
   );
+});
+
+it("shows the checks apart from what the session tells, with the log of a failure", async () => {
+  const check = { commit: "0123456789abcdef", light: false, tookMs: 65_000 };
+  server.use(
+    http.get("*/api/machines/m1/approvals/a1/checks", () =>
+      HttpResponse.json({
+        checks: [
+          { ...check, name: "vet", light: true, state: "passed" },
+          { ...check, name: "race", state: "failed" },
+          { ...check, name: "lint", state: "" },
+        ],
+      }),
+    ),
+    http.get("*/api/machines/m1/approvals/a1/checks/1/log", () =>
+      HttpResponse.json({ text: "FAIL internal/hub", cut: true }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/approvals/a1");
+
+  const list = await screen.findByRole("list", { name: "Checked by Régie" });
+  const rows = within(list).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "vet 1 commit passed",
+    "race 1m 5s failed",
+    "lint  not run",
+  ]);
+  await user.click(within(list).getByText("race"));
+  expect(await screen.findByText("FAIL internal/hub")).toBeVisible();
+  expect(screen.getByText("Only the end of the log.")).toBeVisible();
 });
 
 it("opens a request from the first page and sends a yes after a second press", async () => {
@@ -71,6 +106,18 @@ it("opens a request from the first page and sends a yes after a second press", a
   ).toBeVisible();
   expect(answers).toEqual([{ yes: true, word: "go" }]);
   expect(screen.queryByRole("button", { name: "No" })).toBeNull();
+});
+
+it("says that the results of the checks could not be read", async () => {
+  server.use(
+    http.get("*/api/machines/m1/approvals/a1/checks", () =>
+      HttpResponse.json({}, { status: 503 }),
+    ),
+  );
+  renderApp("/machines/m1/approvals/a1");
+  expect(
+    await screen.findByText("The results could not be read."),
+  ).toBeVisible();
 });
 
 it("sends a no at once", async () => {

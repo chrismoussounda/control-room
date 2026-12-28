@@ -7,11 +7,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/chrismoussounda/control-room/internal/git"
 )
 
 func run(t *testing.T, folder string, args ...string) string {
 	t.Helper()
-	output, err := git(t.Context(), folder, args...)
+	output, err := git.Output(t.Context(), folder, args...)
 	if err != nil {
 		t.Fatal(err)
 	}

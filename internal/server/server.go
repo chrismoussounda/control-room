@@ -35,6 +35,7 @@ type Deps struct {
 	Busy      BusyKeeper
 	Turns     TurnBook
 	Approvals ApprovalBook
+	Checks    CheckResults
 }
 
 // New is the API for a browser on the same machine.

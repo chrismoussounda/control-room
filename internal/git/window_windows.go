@@ -1,4 +1,4 @@
-package approvals
+package git
 
 import (
 	"os/exec"
