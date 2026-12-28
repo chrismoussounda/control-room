@@ -44,6 +44,28 @@ The name of a session opens its conversation, which follows what is said while t
 
 The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal, or its conversation if it runs in none. The page can be installed as an app from the browser's menu.
 
+On the same page, **I'm busy** tells every connected machine that you cannot answer. The sessions there go on without you: a question is sent back to the session, which checks the choices, picks one and writes down why; pushes, pull requests, merges, deletions and the like are held until **I'm back**; a session that stops on a question goes on once. This is a net under the rules you give your sessions and no wall: a script that does it goes through. Each absence starts a new list of what was done meanwhile, under the button. Claude Code asks the agent through hooks, in the `settings.json` of every profile folder; they do nothing while you are not busy.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion|Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe busy-hook" }]
+      }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe busy-hook" }] }
+    ]
+  }
+}
+```
+
+An agent started with `-config` keeps the state beside that file: give the hook the same one, as in `agent.exe busy-hook -config D:/regie/work.json`, or it sees no busy state at all.
+
+Put the hooks in only once the agent has the `busy-hook` command: an older one refuses it with an exit code that blocks every command of the session.
+
 `hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
 
 ## Start with Windows
