@@ -43,6 +43,9 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 			h.relay(w, r, "/api/busy")
 		})
 	}
+	mux.HandleFunc("GET /api/machines/{machine}/load", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/load")
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/absence", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/absence")
 	})

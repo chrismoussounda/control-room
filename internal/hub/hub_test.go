@@ -164,6 +164,9 @@ func stubAgent() http.Handler {
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(make([]byte, relayAnswerLimit+1))
 	})
+	mux.HandleFunc("GET /api/load", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]int{"memory": 1})
+	})
 	mux.HandleFunc("GET /api/absence", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"entries": {}})
 	})
@@ -523,6 +526,15 @@ func TestRevokeGoesThroughWhenTheClientHasLeft(t *testing.T) {
 	}
 	if left, err := f.hub.store.Machines(context.Background()); err != nil || len(left) != 0 {
 		t.Fatalf("machines left = %+v, %v", left, err)
+	}
+}
+
+func TestTheLoadIsRelayed(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	if status, body := f.do(http.MethodGet, "/api/machines/"+desk.MachineID+"/load", ""); status != http.StatusOK || body != `{"memory":1}` {
+		t.Fatalf("%d %s", status, body)
 	}
 }
 
