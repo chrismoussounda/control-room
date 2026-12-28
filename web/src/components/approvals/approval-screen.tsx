@@ -5,6 +5,7 @@ import { MessageMarkdown } from "@/components/sessions/message-markdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApproval } from "@/hooks/use-approval";
+import { ApprovalChecks } from "./approval-checks";
 import { DiffFile } from "./diff-file";
 
 const wordLimit = 300;
@@ -77,6 +78,7 @@ export function ApprovalScreen({
               </>
             )}
           </dl>
+          <ApprovalChecks machineId={machineId} id={id} />
         </>
       )}
       {failure && (
