@@ -11,6 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
@@ -25,6 +26,8 @@ type Deps struct {
 	Takeover  SessionTaker
 	Feed      *session.Feed
 	Profiles  func() ([]string, error)
+	Limits    func(profile string) (limits.Limits, error)
+	Working   func(ctx context.Context) (map[string]int, error)
 	Launcher  TerminalLauncher
 	Terminals *terminal.Manager
 }
@@ -58,6 +61,7 @@ func API(deps Deps) http.Handler {
 	})
 	messageRoutes(mux, deps)
 	takeoverRoutes(mux, deps)
+	profileRoutes(mux, deps)
 	terminalRoutes(mux, deps)
 	return mux
 }

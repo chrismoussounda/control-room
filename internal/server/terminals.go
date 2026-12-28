@@ -32,16 +32,6 @@ type controlMessage struct {
 }
 
 func terminalRoutes(mux *http.ServeMux, deps Deps) {
-	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) {
-		profiles, err := deps.Profiles()
-		if err != nil {
-			slog.ErrorContext(r.Context(), "list the profiles", "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list the profiles"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string][]string{"profiles": profiles})
-	})
-
 	mux.HandleFunc("GET /api/terminals", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]terminal.Info{"terminals": deps.Terminals.List()})
 	})

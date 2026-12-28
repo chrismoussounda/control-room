@@ -78,21 +78,12 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 // profileOf tells the profile a session was started under. Profiles can share one sessions folder:
 // only the transcript then says whose session it is, unless they share that too.
 func (l Lister) profileOf(listedUnder, sessionID string) (string, error) {
-	names, err := l.Profiles()
+	sharing, err := l.sharing(listedUnder)
 	if err != nil {
 		return "", err
 	}
-	shared, err := os.Stat(filepath.Join(listedUnder, "sessions"))
-	if err != nil {
-		return "", err
-	}
-	var sharing, holding []string
-	for _, name := range names {
-		dir := filepath.Join(l.Home, "."+name)
-		if info, err := os.Stat(filepath.Join(dir, "sessions")); err != nil || !os.SameFile(info, shared) {
-			continue
-		}
-		sharing = append(sharing, dir)
+	var holding []string
+	for _, dir := range sharing {
 		if newestTranscript(dir, sessionID) != "" {
 			holding = append(holding, dir)
 		}
@@ -105,6 +96,26 @@ func (l Lister) profileOf(listedUnder, sessionID string) (string, error) {
 	default:
 		return "", ErrNotResumable
 	}
+}
+
+// sharing lists the profiles that use the sessions folder of this one, itself included.
+func (l Lister) sharing(profileDir string) ([]string, error) {
+	names, err := l.Profiles()
+	if err != nil {
+		return nil, err
+	}
+	shared, err := os.Stat(filepath.Join(profileDir, "sessions"))
+	if err != nil {
+		return nil, err
+	}
+	var dirs []string
+	for _, name := range names {
+		dir := filepath.Join(l.Home, "."+name)
+		if info, err := os.Stat(filepath.Join(dir, "sessions")); err == nil && os.SameFile(info, shared) {
+			dirs = append(dirs, dir)
+		}
+	}
+	return dirs, nil
 }
 
 // Claude Code cuts a longer folder name here and adds a hash of the whole path.

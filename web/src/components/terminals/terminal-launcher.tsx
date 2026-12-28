@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useTerminalLauncher } from "@/hooks/use-terminal-launcher";
 import { shellTarget } from "@/lib/terminal-stream";
+import { ProfileRooms } from "./profile-rooms";
 
 // iOS Safari zooms the page when a focused field has text under 16 px.
 const blank =
@@ -78,6 +79,7 @@ export function TerminalLauncher() {
       >
         {t("terminals.open")}
       </Button>
+      <ProfileRooms rooms={launcher.rooms} />
       {launcher.failure && (
         <p
           role="alert"

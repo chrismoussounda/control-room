@@ -2,6 +2,7 @@ import {
   profilesResponseSchema,
   terminalSchema,
   terminalsResponseSchema,
+  type Profiles,
   type Terminal,
   type TerminalRequest,
 } from "@/lib/terminal-schema";
@@ -9,9 +10,9 @@ import { ApiError } from "./errors";
 import { call, machinePath, post } from "./http";
 
 export const terminalsApi = {
-  async profiles(machine: string): Promise<string[]> {
+  async profiles(machine: string): Promise<Profiles> {
     const response = await call(`${machinePath(machine)}/profiles`);
-    return profilesResponseSchema.parse(await response.json()).profiles;
+    return profilesResponseSchema.parse(await response.json());
   },
 
   async list(machine: string): Promise<Terminal[]> {
