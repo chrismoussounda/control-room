@@ -220,6 +220,15 @@ export const en: typeof fr = {
     shown: "Machines shown",
     all: "All machines",
     offlineName: "{{name}} (offline)",
+    load: {
+      memory: "Free memory",
+      disk: "Free disk",
+      room: "{{free}} of {{total}}",
+      diskLow: "The disk is nearly full.",
+      sessions: "Memory used by the sessions' programs",
+      sessionsOf: "Memory used by the sessions of {{name}}",
+      size: { megabytes: "{{value}} MB", gigabytes: "{{value}} GB" },
+    },
   },
   busy: {
     title: "Your presence",

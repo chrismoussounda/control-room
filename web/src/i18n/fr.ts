@@ -220,6 +220,15 @@ export const fr = {
     shown: "Machines affichées",
     all: "Toutes les machines",
     offlineName: "{{name}} (hors ligne)",
+    load: {
+      memory: "Mémoire libre",
+      disk: "Disque libre",
+      room: "{{free}} sur {{total}}",
+      diskLow: "Le disque est presque plein.",
+      sessions: "Mémoire prise par les programmes des sessions",
+      sessionsOf: "Mémoire prise par les sessions de {{name}}",
+      size: { megabytes: "{{value}} Mo", gigabytes: "{{value}} Go" },
+    },
   },
   busy: {
     title: "Votre présence",
