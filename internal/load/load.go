@@ -37,6 +37,9 @@ type process struct {
 	sessionPID int
 }
 
+// Memory measures the memory alone, which is much faster than Read.
+func Memory() (Room, error) { return memoryRoom() }
+
 // Read measures the machine; sessions gives the id of each session by its pid, and home is on the disk
 // to measure.
 func Read(home string, sessions map[int]string) (Machine, error) {
