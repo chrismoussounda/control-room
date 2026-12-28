@@ -34,6 +34,7 @@ type Deps struct {
 	Terminals *terminal.Manager
 	Busy      BusyKeeper
 	Turns     TurnBook
+	Approvals ApprovalBook
 }
 
 // New is the API for a browser on the same machine.
@@ -70,6 +71,7 @@ func API(deps Deps) http.Handler {
 	busyRoutes(mux, deps)
 	loadRoutes(mux, deps)
 	turnRoutes(mux, deps)
+	approvalRoutes(mux, deps)
 	return mux
 }
 

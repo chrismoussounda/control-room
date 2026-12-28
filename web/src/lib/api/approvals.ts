@@ -1,0 +1,34 @@
+import {
+  approvalsSchema,
+  wholeApprovalSchema,
+  type Approval,
+  type WholeApproval,
+} from "@/lib/approval-schema";
+import { call, machinePath, post } from "./http";
+
+const approvalPath = (machine: string, id: string) =>
+  `${machinePath(machine)}/approvals/${encodeURIComponent(id)}`;
+
+export const approvalsApi = {
+  async list(machine: string): Promise<Approval[]> {
+    const response = await call(`${machinePath(machine)}/approvals`);
+    return approvalsSchema.parse(await response.json()).approvals;
+  },
+
+  async get(machine: string, id: string): Promise<WholeApproval> {
+    const response = await call(approvalPath(machine, id));
+    return wholeApprovalSchema.parse(await response.json());
+  },
+
+  async answer(input: {
+    machine: string;
+    id: string;
+    yes: boolean;
+    word: string;
+  }): Promise<void> {
+    await call(
+      `${approvalPath(input.machine, input.id)}/answer`,
+      post({ yes: input.yes, word: input.word }),
+    );
+  },
+};

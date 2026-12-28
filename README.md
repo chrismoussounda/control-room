@@ -101,6 +101,20 @@ Put it under `Stop` and `UserPromptSubmit` too, without the `matcher`: they give
 
 The command starts anyway after nine minutes, or the time given with `-wait`, which must stay under the timeout of the hook. The file is looked for from the folder of the session upwards, or from the one a leading `cd` goes to; a project without it never waits. As for `busy-hook`, put it in only once the agent has the command.
 
+## Ask before a push
+
+A Claude session asks for a push, a pull request or a merge from its repository and waits for the answer:
+
+```sh
+bin/agent ask push -checks "all tests pass"
+bin/agent ask pr -title "feat: search by name" -body-file pr.md
+bin/agent ask merge -base origin/main
+```
+
+The request shows on the first page with its commits and its diff, and the devices that take notifications hear of it. Yes takes two presses, and a word can go with either answer. `agent ask` then prints the word and ends with exit code 0 for yes, 3 for no, or 4 when the branch has moved: a yes is for the commit that was shown and no other. The request goes away with the command, so let the session run it in the background. It does nothing by itself: the session does the push after the yes. The checks are the session's own words. Without `-base`, a push is compared with the same branch on `origin`, and the rest with the main branch of `origin`.
+
+For a session to use it, say so in the project's `CLAUDE.md`.
+
 ## Start with Windows
 
 `agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.

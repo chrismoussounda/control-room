@@ -1,0 +1,121 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { beforeEach, expect, it } from "vitest";
+import { hubAnswers } from "@/test/hub";
+import { renderApp } from "@/test/render-app";
+import { server } from "@/test/server";
+
+const request = {
+  id: "a1",
+  action: "push",
+  project: "shop",
+  branch: "feat/two",
+  commit: "0123456789abcdef",
+  base: "origin/main",
+  title: "feat: two",
+  askedAt: new Date(Date.now() - 150_000).toISOString(),
+};
+const whole = {
+  ...request,
+  body: "",
+  checks: "all tests pass",
+  commitCount: 1,
+  fileCount: 1,
+  replaces: 0,
+  commits: [{ hash: "0123456", subject: "feat: two" }],
+  diff: {
+    text: "diff --git a/two.txt b/two.txt\n--- /dev/null\n+++ b/two.txt\n@@ -0,0 +1 @@\n+two lines\n",
+  },
+};
+let answers: unknown[];
+
+function answersWith(status: number) {
+  server.use(
+    http.post(
+      "*/api/machines/m1/approvals/a1/answer",
+      async ({ request: sent }) => {
+        answers.push(await sent.json());
+        return HttpResponse.json({}, { status });
+      },
+    ),
+  );
+}
+
+beforeEach(() => {
+  answers = [];
+  hubAnswers({ approvals: { m1: [request] } });
+  server.use(
+    http.get("*/api/machines/m1/approvals/a1", () => HttpResponse.json(whole)),
+  );
+});
+
+it("opens a request from the first page and sends a yes after a second press", async () => {
+  answersWith(200);
+  const user = userEvent.setup();
+  renderApp("/");
+
+  const list = await screen.findByRole("list", { name: "To approve" });
+  expect(list).toHaveTextContent("shop · feat/two");
+  await user.click(within(list).getByRole("link"));
+
+  expect(await screen.findByText("all tests pass")).toBeVisible();
+  expect(screen.getByText("two lines")).toBeVisible();
+  await user.type(screen.getByRole("textbox"), "go ");
+  await user.click(screen.getByRole("button", { name: "Yes" }));
+  expect(answers).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Confirm the push" }));
+
+  expect(
+    await screen.findByText("Yes sent to the session, for this commit only."),
+  ).toBeVisible();
+  expect(answers).toEqual([{ yes: true, word: "go" }]);
+  expect(screen.queryByRole("button", { name: "No" })).toBeNull();
+});
+
+it("sends a no at once", async () => {
+  answersWith(200);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/approvals/a1");
+  await user.click(await screen.findByRole("button", { name: "No" }));
+  expect(await screen.findByText("No sent to the session.")).toBeVisible();
+  expect(answers).toEqual([{ yes: false, word: "" }]);
+});
+
+it("takes no other answer once the branch has changed", async () => {
+  answersWith(409);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/approvals/a1");
+  await user.click(await screen.findByRole("button", { name: "Yes" }));
+  await user.click(screen.getByRole("button", { name: "Confirm the push" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Nothing was accepted.",
+  );
+  expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
+});
+
+it("warns beside the buttons of what the reader does not see", async () => {
+  server.use(
+    http.get("*/api/machines/m1/approvals/a1", () =>
+      HttpResponse.json({
+        ...whole,
+        commitCount: 240,
+        fileCount: 12,
+        replaces: 3,
+        diff: { ...whole.diff, cut: true },
+      }),
+    ),
+  );
+  answersWith(410);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/approvals/a1");
+  expect(
+    await screen.findByText(/3 commits will disappear from the remote branch/),
+  ).toBeVisible();
+  expect(screen.getByText(/Files shown: 1 of 12/)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "240 commits" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "No" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This request already has an answer.",
+  );
+});

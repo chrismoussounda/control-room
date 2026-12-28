@@ -34,6 +34,16 @@ type Session struct {
 	ContextTokens int       `json:"contextTokens"`
 	// TerminalID is the agent's terminal the session runs in; empty for a session opened by hand.
 	TerminalID string `json:"terminalId,omitempty"`
+	// Asks are the requests for the user's yes that wait, while the session itself goes on.
+	Asks []Ask `json:"asks,omitempty"`
+}
+
+type Ask struct {
+	ID      string    `json:"id"`
+	Action  string    `json:"action"`
+	Title   string    `json:"title"`
+	Project string    `json:"project"`
+	AskedAt time.Time `json:"askedAt"`
 }
 
 type Lister struct {
@@ -43,6 +53,8 @@ type Lister struct {
 	Alive  func(pid int, procStart string) bool
 	// TerminalOf names the terminal a process runs in; nil when the lister has no terminals.
 	TerminalOf func(pid int) string
+	// Asks gives the requests that wait, by the pid of their session; nil when nothing keeps them.
+	Asks func() map[int][]Ask
 }
 
 type record struct {
@@ -69,6 +81,10 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	var asks map[int][]Ask
+	if l.Asks != nil {
+		asks = l.Asks()
+	}
 	sessions := make([]Session, 0, len(open))
 	for _, r := range open {
 		sessions = append(sessions, Session{
@@ -83,6 +99,7 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 			StatusSince:   time.UnixMilli(r.StatusUpdatedAt).UTC(),
 			ContextTokens: ContextTokens(r.profileDir, r.SessionID),
 			TerminalID:    r.terminalID,
+			Asks:          asks[r.PID],
 		})
 	}
 	sort.SliceStable(sessions, func(i, j int) bool {

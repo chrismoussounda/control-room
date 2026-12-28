@@ -1,0 +1,29 @@
+import { z } from "zod";
+
+const approvalSchema = z.object({
+  id: z.string(),
+  action: z.enum(["push", "pr", "merge"]),
+  project: z.string(),
+  branch: z.string(),
+  commit: z.string(),
+  base: z.string(),
+  title: z.string(),
+  askedAt: z.coerce.date(),
+});
+
+export const approvalsSchema = z.object({
+  approvals: z.array(approvalSchema),
+});
+
+export const wholeApprovalSchema = approvalSchema.extend({
+  body: z.string(),
+  checks: z.string(),
+  commitCount: z.number(),
+  fileCount: z.number(),
+  replaces: z.number(),
+  commits: z.array(z.object({ hash: z.string(), subject: z.string() })),
+  diff: z.object({ text: z.string(), cut: z.boolean().default(false) }),
+});
+
+export type Approval = z.infer<typeof approvalSchema>;
+export type WholeApproval = z.infer<typeof wholeApprovalSchema>;

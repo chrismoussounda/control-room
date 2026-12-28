@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"testing"
@@ -60,7 +61,7 @@ func TestListReadsEveryProfile(t *testing.T) {
 			return "t1"
 		}
 		return ""
-	}}.List(t.Context())
+	}, Asks: func() map[int][]Ask { return map[int][]Ask{100: {{ID: "r1"}}} }}.List(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestListReadsEveryProfile(t *testing.T) {
 		{Profile: "claude", PID: 300, ID: "c", Name: "site", Cwd: "/work/site", Status: StatusWaiting, WaitingFor: "input needed",
 			StartedAt: time.UnixMilli(3000).UTC(), StatusSince: time.UnixMilli(3500).UTC()},
 		{Profile: "claude-profile3", PID: 100, ID: "a", Name: "bank", Cwd: "/work/bank", Status: StatusIdle,
-			StartedAt: time.UnixMilli(1000).UTC(), StatusSince: time.UnixMilli(1500).UTC()},
+			StartedAt: time.UnixMilli(1000).UTC(), StatusSince: time.UnixMilli(1500).UTC(), Asks: []Ask{{ID: "r1"}}},
 		{Profile: "claude-profile3", PID: 200, ID: "b", Name: "shop", Cwd: "/work/shop", Status: StatusBusy,
 			StartedAt: time.UnixMilli(2000).UTC(), StatusSince: time.UnixMilli(2500).UTC(), TerminalID: "t1"},
 	}
@@ -77,7 +78,7 @@ func TestListReadsEveryProfile(t *testing.T) {
 		t.Fatalf("got %d sessions, want %d: %+v", len(got), len(want), got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if !reflect.DeepEqual(got[i], want[i]) {
 			t.Errorf("session %d:\n got %+v\nwant %+v", i, got[i], want[i])
 		}
 	}

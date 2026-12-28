@@ -27,9 +27,17 @@ type Notifier interface {
 	Send(ctx context.Context, message push.Message)
 }
 
+// sessionKey names what waits: a session, or with no pid a request one has made.
 type sessionKey struct {
 	id  string
 	pid int
+}
+
+// news is what a device hears of if it still waits after a moment.
+type news struct {
+	key     sessionKey
+	since   time.Time
+	message func(machineID, machine string) push.Message
 }
 
 type question struct {
@@ -79,7 +87,7 @@ func (h *Hub) subscribe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// noteWaiting plans a notification for each session that has begun to wait since the machine's last
+// noteWaiting plans a notification for each session or request that has begun to wait since the machine's last
 // list. The first list of a machine is only the starting point: its questions may be hours old.
 func (h *Hub) noteWaiting(machineID string, list json.RawMessage) {
 	if h.notifier == nil {
@@ -91,24 +99,23 @@ func (h *Hub) noteWaiting(machineID string, list json.RawMessage) {
 	}
 	now := h.now()
 	noted := make(map[sessionKey]question, len(sessions))
-	var begun []session.Session
+	var begun []news
 	h.mu.Lock()
 	before, known := h.waiting[machineID]
 	listed := make(map[sessionKey]bool, len(sessions))
 	for _, s := range sessions {
 		key := sessionKey{s.ID, s.PID}
 		listed[key] = true
-		if s.Status != session.StatusWaiting {
-			continue
+		for _, n := range newsOf(s) {
+			if q, planned := before[n.key]; !planned || !q.since.Equal(n.since) {
+				begun = append(begun, n)
+			}
+			noted[n.key] = question{since: n.since}
 		}
-		if q, planned := before[key]; !planned || !q.since.Equal(s.StatusSince) {
-			begun = append(begun, s)
-		}
-		noted[key] = question{since: s.StatusSince}
 	}
 	// A session is missing from a list while Claude Code rewrites its file: that ends no question.
 	for key, q := range before {
-		if listed[key] {
+		if _, waits := noted[key]; waits || listed[key] {
 			continue
 		}
 		if q.missingSince.IsZero() {
@@ -123,29 +130,46 @@ func (h *Hub) noteWaiting(machineID string, list json.RawMessage) {
 	if !known {
 		return
 	}
-	for _, s := range begun {
-		time.AfterFunc(h.notifyAfter, func() { h.notifyIfStillWaiting(machineID, s) })
+	for _, n := range begun {
+		time.AfterFunc(h.notifyAfter, func() { h.notifyIfStillWaiting(machineID, n) })
 	}
 }
 
-func (h *Hub) notifyIfStillWaiting(machineID string, s session.Session) {
+func newsOf(s session.Session) []news {
+	var list []news
+	if s.Status == session.StatusWaiting {
+		list = append(list, news{sessionKey{s.ID, s.PID}, s.StatusSince, func(machineID, machine string) push.Message {
+			return waitingMessage(machineID, machine, s)
+		}})
+	}
+	for _, ask := range s.Asks {
+		list = append(list, news{sessionKey{id: ask.ID}, ask.AskedAt, func(machineID, machine string) push.Message {
+			return push.Message{
+				Title: ask.Project + " · " + machine, Body: ask.Action + ": " + ask.Title, Tag: ask.ID,
+				Path: "/machines/" + url.PathEscape(machineID) + "/approvals/" + url.PathEscape(ask.ID),
+			}
+		}})
+	}
+	return list
+}
+
+func (h *Hub) notifyIfStillWaiting(machineID string, n news) {
 	if h.ctx.Err() != nil {
 		return
 	}
-	key := sessionKey{s.ID, s.PID}
 	h.mu.Lock()
 	machine := h.machines[machineID].Name
 	_, linked := h.sessions[machineID]
-	q, waiting := h.waiting[machineID][key]
-	waiting = waiting && q.since.Equal(s.StatusSince)
+	q, waiting := h.waiting[machineID][n.key]
+	waiting = waiting && q.since.Equal(n.since)
 	here := linked && q.missingSince.IsZero()
 	if waiting && !here {
 		// The list that holds the session again plans it again.
-		delete(h.waiting[machineID], key)
+		delete(h.waiting[machineID], n.key)
 	}
 	h.mu.Unlock()
 	if waiting && here {
-		h.notifier.Send(h.ctx, waitingMessage(machineID, machine, s))
+		h.notifier.Send(h.ctx, n.message(machineID, machine))
 	}
 }
 
