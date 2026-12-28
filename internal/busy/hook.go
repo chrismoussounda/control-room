@@ -104,7 +104,7 @@ func deny(reason string) any {
 	}}
 }
 
-var notProse = regexp.MustCompile("(?s)```.*?```|`[^`\n]*`|https?://\\S*[^\\s?.,;:!)]")
+var notProse = regexp.MustCompile("(?s)```.*?```|`[^`\n]*`|https?://\\S*[^\\s?.,;:!)*_\"'”’»\\]>]")
 
 // asks looks at the whole message, since a recommendation often follows the question: one turn too many
 // costs less than a session that waits until the user is back.
