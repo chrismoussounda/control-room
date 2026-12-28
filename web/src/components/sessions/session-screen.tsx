@@ -132,6 +132,7 @@ export function SessionScreen({
         <MessageList
           entries={messages.entries}
           folder={session?.cwd ?? ""}
+          from={messages.from}
           workingSince={work?.since}
         />
       )}

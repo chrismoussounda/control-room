@@ -525,6 +525,37 @@ it("says that a checklist was refused", async () => {
   expect(screen.getByLabelText("Result")).toHaveTextContent("Not allowed");
 });
 
+it("opens a picture that the session read", async () => {
+  const page = toolPage(
+    {
+      kind: "tool",
+      toolId: "1",
+      tool: "Read",
+      input: [{ name: "file_path", value: "C:\\work\\bank\\shot.png" }],
+    },
+    { kind: "result", toolId: "1", images: 1 },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(
+    await screen.findByRole("button", { name: "Open the picture" }),
+  );
+
+  const opened = await screen.findByRole("dialog");
+  expect(opened.querySelector("img")).toHaveAttribute(
+    "src",
+    `/api/machines/m1/sessions/a/images/1-0/0?transcript=${latest.transcript}`,
+  );
+  await user.click(
+    within(opened).getByRole("button", { name: "Close the picture" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+});
+
 it("changes its word while no tool runs", async () => {
   const startedAt = new Date(Date.now() - 6_500).toISOString();
   const page = toolPage({

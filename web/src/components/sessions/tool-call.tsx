@@ -9,7 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DiffLines } from "./diff-lines";
 import { Elapsed } from "./elapsed";
-import { Cut, Images } from "./message-notes";
+import { Cut } from "./message-notes";
 import { terminal } from "./styles";
 
 const panel =
@@ -148,14 +148,13 @@ export function ToolCall({ message, result, folder, running }: Props) {
           </dl>
         )}
         {!view.command && <Cut of={message} />}
-        {result && (view.output || result.images > 0 || result.cut) && (
+        {result && (view.output || result.cut) && (
           <pre
             className={view.command ? terminal : panel}
             aria-label={t("conversation.result")}
           >
             {view.output}
             <Cut of={result} />
-            <Images of={result} />
           </pre>
         )}
       </div>

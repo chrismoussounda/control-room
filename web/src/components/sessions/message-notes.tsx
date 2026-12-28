@@ -8,13 +8,3 @@ export function Cut({ of }: { of: Message }) {
   if (!of.cut) return null;
   return <span className={note}>{t("conversation.cut")}</span>;
 }
-
-export function Images({ of }: { of: Message }) {
-  const { t } = useTranslation();
-  if (of.images === 0) return null;
-  return (
-    <span className={note}>
-      {t("conversation.images", { count: of.images })}
-    </span>
-  );
-}

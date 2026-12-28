@@ -66,9 +66,16 @@ export function useSessionMessages(machine: string, session: string) {
     [conversation],
   );
 
+  const transcript = conversation?.transcript ?? "";
+  const from = useMemo(
+    () => ({ machine, session, transcript }),
+    [machine, session, transcript],
+  );
+
   return {
     conversation,
     entries,
+    from,
     isPending: newest.isPending,
     unwritten: newest.data?.state === "unwritten",
     failed: newest.data?.state === "failed",

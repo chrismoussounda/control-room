@@ -1,22 +1,26 @@
 import { ChevronRight } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
+import type { PictureSource } from "@/lib/api";
 import type { ConversationEntry } from "@/lib/conversation";
 import { useDurationLabel } from "@/hooks/use-duration-label";
 import { clockTime } from "@/lib/format";
 import { MessageMarkdown } from "./message-markdown";
-import { Cut, Images } from "./message-notes";
+import { Cut } from "./message-notes";
+import { Pictures } from "./pictures";
 import { terminal } from "./styles";
 import { ToolCall } from "./tool-call";
 
 type Place = {
   // The session's folder: paths inside it are shown from there.
   folder: string;
+  from: PictureSource;
 };
 
 export function MessageList({
   entries,
   folder,
+  from,
   workingSince,
 }: Place & { entries: ConversationEntry[]; workingSince?: Date }) {
   const { t } = useTranslation();
@@ -28,6 +32,7 @@ export function MessageList({
             message={message}
             result={result}
             folder={folder}
+            from={from}
             running={
               !result &&
               workingSince !== undefined &&
@@ -44,6 +49,7 @@ const Entry = memo(function Entry({
   message,
   result,
   folder,
+  from,
   running,
 }: ConversationEntry & Place & { running: boolean }) {
   const { t, i18n } = useTranslation();
@@ -56,10 +62,12 @@ const Entry = memo(function Entry({
           <p className="mb-1 text-xs text-muted-foreground">
             {t("conversation.you")} · {clockTime(message.at, i18n.language)}
           </p>
-          <div className="break-words whitespace-pre-wrap">
-            {message.text}
-            <Cut of={message} />
-            <Images of={message} />
+          <div className="flex gap-3">
+            <div className="min-w-0 flex-1 break-words whitespace-pre-wrap">
+              {message.text}
+              <Cut of={message} />
+            </div>
+            <Pictures of={message} from={from} />
           </div>
         </div>
       );
@@ -73,12 +81,17 @@ const Entry = memo(function Entry({
       );
     case "tool":
       return (
-        <ToolCall
-          message={message}
-          result={result}
-          folder={folder}
-          running={running}
-        />
+        <div className="flex gap-3">
+          <div className="min-w-0 flex-1">
+            <ToolCall
+              message={message}
+              result={result}
+              folder={folder}
+              running={running}
+            />
+          </div>
+          {result && <Pictures of={result} from={from} />}
+        </div>
       );
     case "output":
       return (

@@ -6,7 +6,17 @@ export type MessagePosition = { transcript: string } & (
   { after: number } | { before: number }
 );
 
+export type PictureSource = {
+  machine: string;
+  session: string;
+  transcript: string;
+};
+
 export const sessionsApi = {
+  pictureUrl(from: PictureSource, message: string, index: number): string {
+    return `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/images/${encodeURIComponent(message)}/${index}?${new URLSearchParams({ transcript: from.transcript })}`;
+  },
+
   async messages(input: {
     machine: string;
     session: string;
