@@ -60,6 +60,7 @@ func TestWhoCanStart(t *testing.T) {
 		"its session's turn hides no job":       {9000, []Job{by(7, heldBy(9, started("test", 0, time.Hour, "phone"))), heldBy(7, started("walk", 0, time.Hour, "phone")), by(7, waiting("me", 0, 0, "phone"))}, "phone is held by: test"},
 		"the need of one that waits for memory": {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 11*time.Minute, "phone"), waiting("me", 0, 0, "phone")}, "phone is kept for: big"},
 		"kept through another wait":             {9000, []Job{heldBy(7, started("walk", 0, time.Hour, "phone")), waiting("both", 0, time.Hour, "phone", "port"), waiting("next", 0, time.Hour, "port", "db"), by(7, waiting("me", 0, 0, "db"))}, ""},
+		"a job without needs holds nothing":     {9000, []Job{heldBy(7, started("tests", 10, time.Hour)), started("walk", 0, time.Hour, "phone"), waiting("both", 0, time.Hour, "phone", "port"), by(7, waiting("me", 0, 0, "port"))}, "port is kept for: both"},
 		"unknown":                               {9000, nil, "it is not in the list"},
 	} {
 		t.Run(name, func(t *testing.T) {

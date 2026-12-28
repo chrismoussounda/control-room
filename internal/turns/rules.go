@@ -16,6 +16,8 @@ const (
 	warmup = 3 * time.Minute
 	// patience is how long smaller jobs may pass before one that does not fit yet.
 	patience = 5 * time.Minute
+	// briefLimit is how long a brief job counts among those that run.
+	briefLimit = 30 * time.Minute
 )
 
 // Process is told by its start time too, because Windows reuses pids.
@@ -37,6 +39,10 @@ type Job struct {
 	Session   Process    `json:"session"`
 	AskedAt   time.Time  `json:"askedAt"`
 	StartedAt *time.Time `json:"startedAt,omitempty"`
+	// Brief is for a job whose end may never be told: it leaves the list by itself.
+	Brief bool `json:"brief,omitempty"`
+	// GoesOn is for a brief job whose command was left in the background.
+	GoesOn bool `json:"goesOn,omitempty"`
 }
 
 // waitsFor tells why a job of the list cannot start yet, or nothing when it can. The list is in the order
@@ -97,7 +103,7 @@ type claims struct{ held, kept []Job }
 func (c claims) block(job Job) string {
 	// Those things are kept for may wait, even through others, for what this session holds: stopping it
 	// too would leave them all waiting.
-	holding := slices.ContainsFunc(c.held, func(holder Job) bool { return holds(job.Session, holder) })
+	holding := slices.ContainsFunc(c.held, func(holder Job) bool { return len(holder.Needs) > 0 && holds(job.Session, holder) })
 	for _, need := range job.Needs {
 		for _, holder := range c.held {
 			if slices.Contains(holder.Needs, need) && !holds(job.Session, holder) {
