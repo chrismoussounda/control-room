@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ErrUnsupported = errors.New("starting at sign-in is only available on Windows")
+	ErrUnsupported = errors.New("starting at sign-in is only available on Windows and Linux")
 	ErrTooLong     = errors.New("the start command is too long for Windows, use shorter paths")
 )
 

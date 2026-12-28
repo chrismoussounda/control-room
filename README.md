@@ -138,9 +138,9 @@ bin/agent check status
 
 A result is kept for the content that was checked and the text of the check: a rebase that changes no file keeps it, and a check stopped before its end is told as cut, never as passed. The results and the logs are beside the agent's config, in `agent.json.checks`.
 
-## Start with Windows
+## Start with the machine
 
-`agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.
+`agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. On Linux they add a systemd unit of the user, `regie-agent.service` or `regie-hub.service`, and the files are in `~/.config/regie`; `loginctl enable-linger` makes it start with the machine, before anyone signs in, and `systemctl --user start regie-agent` starts it at once. Claude Code is looked for in the `PATH` you had when you turned it on. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.
 
 ## Reach it from other devices
 
