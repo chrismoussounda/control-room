@@ -200,6 +200,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),
+		Turns:     openBook(config),
 	}, terminals.CloseAll, nil
 }
 
