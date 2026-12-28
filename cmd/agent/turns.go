@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -176,6 +177,35 @@ func turnCommand(ctx context.Context, args []string, output io.Writer) error {
 	}
 	_, err := fmt.Fprintln(output, "taken until agent turn free, or the end of this session")
 	return err
+}
+
+// turnHook reports its own failures without failing: a hook that does would be in the way of the command.
+func turnHook(ctx context.Context, args []string, input io.Reader, output io.Writer) error {
+	flags := flag.NewFlagSet("turn-hook", flag.ContinueOnError)
+	config := configFlag(flags)
+	wait := flags.Duration("wait", 9*time.Minute, waitHelp+", less than the timeout of the hook")
+	if help, err := parse(flags, args); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	holder := surroundingSession()
+	if holder.PID == 0 {
+		return nil
+	}
+	event, err := turns.ReadEvent(input)
+	message := ""
+	if err == nil {
+		message, err = openBook(*config).Handle(ctx, event, processOf(os.Getpid()), holder, *wait)
+	}
+	if err != nil {
+		message = "the hook for heavy commands failed: " + err.Error()
+	}
+	if message == "" {
+		return nil
+	}
+	return json.NewEncoder(output).Encode(map[string]string{"systemMessage": "Régie: " + message})
 }
 
 func openBook(config string) *turns.Book {
