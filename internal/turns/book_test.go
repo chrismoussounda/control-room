@@ -195,3 +195,26 @@ func TestAJobBiggerThanTheMachineIsRefused(t *testing.T) {
 		t.Errorf("jobs: %s", got)
 	}
 }
+
+func TestAJobIsPutBeforeTheOthersThatWait(t *testing.T) {
+	book, _ := testBook(t, 600)
+	ask(t, book, "build", 100, first, first)
+	for _, id := range []string{"a", "b", "c"} {
+		ask(t, book, id, 5000, first, first)
+	}
+	for _, step := range []struct {
+		id    string
+		found bool
+		want  string
+	}{
+		{"c", true, "build:true c:false a:false b:false "},
+		{"c", true, "build:true c:false a:false b:false "},
+		{"build", false, "build:true c:false a:false b:false "},
+		{"gone", false, "build:true c:false a:false b:false "},
+	} {
+		found, err := book.First(t.Context(), step.id)
+		if got := ids(t, book); err != nil || found != step.found || got != step.want {
+			t.Errorf("%s: %t, %v, %s", step.id, found, err, got)
+		}
+	}
+}

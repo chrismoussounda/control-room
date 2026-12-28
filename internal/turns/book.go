@@ -83,6 +83,25 @@ func (b *Book) Start(ctx context.Context, job Job, holder Process, now time.Time
 	})
 }
 
+// First puts a job before the others that wait. It tells false when that job no longer waits.
+func (b *Book) First(ctx context.Context, id string) (found bool, err error) {
+	err = b.change(ctx, func(jobs []Job) []Job {
+		at := slices.IndexFunc(jobs, func(job Job) bool { return job.ID == id && job.StartedAt == nil })
+		if found = at >= 0; !found {
+			return jobs
+		}
+		job := jobs[at]
+		job.First = true
+		jobs = slices.Delete(jobs, at, at+1)
+		next := slices.IndexFunc(jobs, func(job Job) bool { return job.StartedAt == nil })
+		if next < 0 {
+			next = len(jobs)
+		}
+		return slices.Insert(jobs, next, job)
+	})
+	return found, err
+}
+
 func (b *Book) Drop(ctx context.Context, id string) error {
 	return b.change(ctx, func(jobs []Job) []Job {
 		return slices.DeleteFunc(jobs, func(job Job) bool { return job.ID == id })
