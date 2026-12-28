@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/chrismoussounda/control-room/internal/checks"
 	"github.com/chrismoussounda/control-room/internal/sharedlist"
 	"github.com/chrismoussounda/control-room/internal/turns"
 )
@@ -33,6 +34,8 @@ type Request struct {
 	Body  string `json:"body,omitempty"`
 	// Checks is what the session says it ran, not a proof.
 	Checks string `json:"checks,omitempty"`
+	// Wants are the checks of the project for this work, whose results are read when the user looks.
+	Wants []checks.Want `json:"wants,omitempty"`
 	// Process is the one that waits for the answer; the request ends with it.
 	Process turns.Process `json:"process"`
 	// Session is the Claude session it was asked from, if any.
