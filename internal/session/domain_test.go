@@ -12,6 +12,10 @@ func TestSameDomain(t *testing.T) {
 		{"linux:laptop.home.lan", "linux:laptop", true},
 		{"linux:laptop", "win32:laptop", false},
 		{"linux:container", "linux:laptop", false},
+		{linuxDomain("abc\n", "pid:[4026531836]"), "linux:abc:pid:[4026531836]", true},
+		{linuxDomain("", "pid:[4026531836]"), "linux::pid:[4026531836]", true},
+		{linuxDomain("abc", "pid:[4026531836]"), "linux:abc:pid:[4026532696]", false},
+		{linuxDomain("abc", "pid:[4026531836]"), "linux:def:pid:[4026531836]", false},
 		{"odd", "odd", true},
 		{"odd", "win32:laptop", false},
 	}
