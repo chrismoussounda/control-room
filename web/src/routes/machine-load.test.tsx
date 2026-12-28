@@ -93,3 +93,15 @@ it("asks nothing of a machine that is offline, and shows nothing for one that ca
   expect(screen.queryByText("Free memory")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("hides figures that are no longer refreshed", async () => {
+  hubAnswers({ loads: { m1: load } });
+  const { queryClient } = renderApp("/machines");
+  await screen.findByText("120 GB of 476 GB");
+
+  const key = queryKeys.load("m1");
+  queryClient.setQueryData(key, queryClient.getQueryData(key), {
+    updatedAt: Date.now() - 60_000,
+  });
+  await expect.poll(() => screen.queryByText("120 GB of 476 GB")).toBeNull();
+});
