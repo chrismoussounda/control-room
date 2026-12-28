@@ -46,6 +46,12 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/machines/{machine}/load", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/load")
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/turns", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/turns")
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/turns/{job}/first", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/turns/"+url.PathEscape(r.PathValue("job"))+"/first")
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/absence", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/absence")
 	})
