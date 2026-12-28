@@ -83,7 +83,7 @@ func TestLongInputsAreCut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, cut := inputFields(input)
+	fields, cut := inputFields(input, inPage)
 	if !cut || len(fields) != 2 || len(fields[0].Value) != toolLimit {
 		t.Errorf("got %d fields, cut %t", len(fields), cut)
 	}
@@ -93,7 +93,7 @@ func TestLongInputsAreCut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result.addPatch(patch)
+	result.addPatch(patch, inPage)
 	if !result.Cut || len(result.Patch) != 1 || len(result.Patch[0].Lines) != 1 {
 		t.Errorf("got %d hunks, cut %t", len(result.Patch), result.Cut)
 	}

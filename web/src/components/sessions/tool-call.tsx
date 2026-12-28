@@ -6,10 +6,11 @@ import {
   toolView,
   type ToolView,
 } from "@/lib/tool-view";
+import type { ConversationSource } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { DiffLines } from "./diff-lines";
 import { Elapsed } from "./elapsed";
-import { Cut, Images } from "./message-notes";
+import { Cut } from "./message-notes";
 import { terminal } from "./styles";
 
 const panel =
@@ -23,9 +24,13 @@ const todoMarks = {
   pending: { mark: "☐", label: "toDo" },
 } as const;
 
-type Props = ConversationEntry & { folder: string; running: boolean };
+type Props = ConversationEntry & {
+  folder: string;
+  from: ConversationSource;
+  running: boolean;
+};
 
-export function ToolCall({ message, result, folder, running }: Props) {
+export function ToolCall({ message, result, folder, from, running }: Props) {
   const { t } = useTranslation();
 
   if (message.questions.length > 0)
@@ -126,7 +131,7 @@ export function ToolCall({ message, result, folder, running }: Props) {
               ${" "}
             </span>
             {view.command}
-            <Cut of={message} />
+            <Cut of={message} from={from} />
           </pre>
         )}
         {view.diff.length > 0 && (
@@ -147,15 +152,16 @@ export function ToolCall({ message, result, folder, running }: Props) {
             ))}
           </dl>
         )}
-        {!view.command && <Cut of={message} />}
-        {result && (view.output || result.images > 0 || result.cut) && (
+        {!view.command && !(view.diff.length > 0 && result?.patch.length) && (
+          <Cut of={message} from={from} />
+        )}
+        {result && (view.output || result.cut) && (
           <pre
             className={view.command ? terminal : panel}
             aria-label={t("conversation.result")}
           >
             {view.output}
-            <Cut of={result} />
-            <Images of={result} />
+            <Cut of={result} from={from} />
           </pre>
         )}
       </div>

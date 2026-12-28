@@ -1,4 +1,9 @@
-import { messagePageSchema, type MessagePage } from "@/lib/message-schema";
+import {
+  messagePageSchema,
+  messageSchema,
+  type Message,
+  type MessagePage,
+} from "@/lib/message-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
 import { call, machinePath, post } from "./http";
 
@@ -6,7 +11,17 @@ export type MessagePosition = { transcript: string } & (
   { after: number } | { before: number }
 );
 
+export type ConversationSource = {
+  machine: string;
+  session: string;
+  transcript: string;
+};
+
 export const sessionsApi = {
+  pictureUrl(from: ConversationSource, message: string, index: number): string {
+    return `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/images/${encodeURIComponent(message)}/${index}?${new URLSearchParams({ transcript: from.transcript })}`;
+  },
+
   async messages(input: {
     machine: string;
     session: string;
@@ -22,6 +37,13 @@ export const sessionsApi = {
       `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/messages?${query}`,
     );
     return messagePageSchema.parse(await response.json());
+  },
+
+  async wholeMessage(from: ConversationSource, id: string): Promise<Message> {
+    const response = await call(
+      `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/messages/${encodeURIComponent(id)}?${new URLSearchParams({ transcript: from.transcript })}`,
+    );
+    return messageSchema.parse(await response.json());
   },
 
   async takeOver(input: {

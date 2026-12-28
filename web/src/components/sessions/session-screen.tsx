@@ -30,6 +30,7 @@ export function SessionScreen({
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const { atBottom, toBottom } = useStickToBottom(
     messages.entries[0]?.message.id,
+    messages.conversation?.to,
     messages.entries,
     Boolean(work) || session?.status,
   );
@@ -132,6 +133,7 @@ export function SessionScreen({
         <MessageList
           entries={messages.entries}
           folder={session?.cwd ?? ""}
+          from={messages.from}
           workingSince={work?.since}
         />
       )}

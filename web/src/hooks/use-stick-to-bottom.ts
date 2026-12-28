@@ -11,26 +11,33 @@ const nearBottom = 80;
 const pageHeight = () => document.documentElement.scrollHeight;
 
 // Follows a page that grows downwards while the reader is at its end, and keeps the reader's place
-// when it grows upwards.
+// when it grows upwards or in the middle.
 export function useStickToBottom(
   first: string | undefined,
   last: unknown,
+  content: unknown,
   foot: unknown,
 ) {
   const [atBottom, setAtBottom] = useState(true);
   const following = useRef(true);
-  const before = useRef({ first, height: 0 });
+  const before = useRef<{
+    first?: string;
+    last?: unknown;
+    foot?: unknown;
+    height: number;
+  }>({ height: 0 });
 
   const toBottom = useCallback(() => window.scrollTo(0, pageHeight()), []);
 
+  const look = useCallback(() => {
+    const height = pageHeight();
+    before.current.height = height;
+    following.current =
+      window.scrollY + window.innerHeight >= height - nearBottom;
+    setAtBottom(following.current);
+  }, []);
+
   useEffect(() => {
-    const look = () => {
-      const height = pageHeight();
-      before.current.height = height;
-      following.current =
-        window.scrollY + window.innerHeight >= height - nearBottom;
-      setAtBottom(following.current);
-    };
     const onResize = () => {
       if (following.current) toBottom();
     };
@@ -43,15 +50,17 @@ export function useStickToBottom(
       window.removeEventListener("toggle", look, true);
       window.removeEventListener("resize", onResize);
     };
-  }, [toBottom]);
+  }, [look, toBottom]);
 
   useLayoutEffect(() => {
     const height = pageHeight();
-    if (following.current) toBottom();
-    else if (before.current.first !== first)
-      window.scrollBy(0, height - before.current.height);
-    before.current = { first, height };
-  }, [first, last, foot, toBottom]);
+    const was = before.current;
+    before.current = { first, last, foot, height };
+    const older = was.first !== first;
+    if (!older && was.last === last && was.foot === foot) look();
+    else if (following.current) toBottom();
+    else if (older) window.scrollBy(0, height - was.height);
+  }, [first, last, content, foot, look, toBottom]);
 
   return { atBottom, toBottom };
 }

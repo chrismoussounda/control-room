@@ -19,6 +19,10 @@ const (
 	relayTimeout      = 15 * time.Second
 	relayRequestLimit = 4 << 10
 	relayAnswerLimit  = 1 << 20
+	// Claude Code takes pictures of 5 MB at most, before they are encoded; a whole message stays under that.
+	relayWholeLimit   = 8 << 20
+	relayWholeTimeout = 2 * time.Minute
+	pictureTag        = `"kept"`
 	journalShown      = 100
 )
 
@@ -59,6 +63,21 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/messages", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/messages?"+r.URL.Query().Encode())
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/messages/{message}", func(w http.ResponseWriter, r *http.Request) {
+		h.relayWhole(w, r, "", "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/messages/"+
+			url.PathEscape(r.PathValue("message"))+"?"+r.URL.Query().Encode())
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/images/{message}/{index}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// The browser asks each time, so that a closed login shows nothing; but what a transcript holds
+		// at one place never changes, so a copy it already has is still right.
+		if r.Header.Get("If-None-Match") == pictureTag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		h.relayWhole(w, r, pictureTag, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/images/"+
+			url.PathEscape(r.PathValue("message"))+"/"+url.PathEscape(r.PathValue("index"))+"?"+r.URL.Query().Encode())
 	})
 	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/takeover", func(w http.ResponseWriter, r *http.Request) {
 		status, asked, answer := h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/takeover")
@@ -171,6 +190,24 @@ func (h *Hub) revoke(w http.ResponseWriter, r *http.Request) {
 // relay sends the request to the machine's agent, copies the answer back and returns what was
 // exchanged; the status is 0 when the agent was not reached.
 func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (status int, asked, answer []byte) {
+	// A client that hangs up must not hide from the journal what its request went on to do.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), relayTimeout)
+	defer cancel()
+	return h.relayUpTo(ctx, relayAnswerLimit, w, r, "", agentPath)
+}
+
+// relayWhole is for the long answers, which a slow link needs time for on both sides of the hub. A tag
+// lets the browser keep the answer.
+func (h *Hub) relayWhole(w http.ResponseWriter, r *http.Request, tag, agentPath string) {
+	ctx, cancel := context.WithTimeout(r.Context(), relayWholeTimeout)
+	defer cancel()
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * relayWholeTimeout)); err != nil {
+		slog.WarnContext(r.Context(), "give a long answer more time", "error", err)
+	}
+	h.relayUpTo(ctx, relayWholeLimit, w, r, tag, agentPath)
+}
+
+func (h *Hub) relayUpTo(ctx context.Context, limit int64, w http.ResponseWriter, r *http.Request, tag, agentPath string) (status int, asked, answer []byte) {
 	link, known := h.link(r.PathValue("machine"))
 	if !known {
 		writeError(w, http.StatusNotFound, "unknown machine")
@@ -185,9 +222,6 @@ func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (s
 		writeError(w, http.StatusRequestEntityTooLarge, "the request is too large")
 		return 0, nil, nil
 	}
-	// A client that hangs up must not hide from the journal what its request went on to do.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), relayTimeout)
-	defer cancel()
 	// The host is a placeholder: the link's client reaches the agent whatever the name, so the
 	// request cannot be steered to another server.
 	//nolint:gosec
@@ -205,13 +239,21 @@ func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (s
 		return 0, nil, nil
 	}
 	defer resp.Body.Close() //nolint:errcheck
-	answer, err = io.ReadAll(io.LimitReader(resp.Body, relayAnswerLimit))
+	answer, err = io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "machine offline")
 		return 0, nil, nil
 	}
+	if int64(len(answer)) > limit {
+		writeError(w, http.StatusBadGateway, "the answer is too large")
+		return 0, nil, nil
+	}
 	if contentType := resp.Header.Get("Content-Type"); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
+	}
+	if tag != "" && resp.StatusCode == http.StatusOK {
+		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("ETag", tag)
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(answer)

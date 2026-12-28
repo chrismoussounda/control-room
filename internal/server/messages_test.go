@@ -36,6 +36,43 @@ func (fakeMessages) MessagesBefore(id string, at session.Position) (session.Page
 	return answered("before", id, at)
 }
 
+func (fakeMessages) WholeMessage(id, transcript, message string) (session.Message, error) {
+	if id == "broken" {
+		return session.Message{}, errors.New("disk gone")
+	}
+	if transcript != "t" || message != "12-0" {
+		return session.Message{}, session.ErrNoMessage
+	}
+	return session.Message{ID: message, Text: "all of it", Whole: true}, nil
+}
+
+func (fakeMessages) Picture(id, transcript, message string, index int) (session.Picture, error) {
+	if id == "broken" {
+		return session.Picture{}, errors.New("disk gone")
+	}
+	if transcript != "t" || message != "12-0" || index != 1 {
+		return session.Picture{}, session.ErrNoPicture
+	}
+	return session.Picture{Type: "image/png", Data: []byte("png")}, nil
+}
+
+func TestPictureEndpoint(t *testing.T) {
+	handler := API(Deps{Messages: fakeMessages{}})
+	for path, want := range map[string]int{
+		"abc/images/12-0/1?transcript=t": http.StatusOK, "abc/images/12-0/2?transcript=t": http.StatusNotFound,
+		"abc/images/12-0/x?transcript=t": http.StatusBadRequest, "broken/images/12-0/1?transcript=t": http.StatusInternalServerError,
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/sessions/"+path, nil))
+		if rec.Code != want {
+			t.Errorf("%s: status %d, want %d", path, rec.Code, want)
+		}
+		if want == http.StatusOK && (rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Body.String() != "png") {
+			t.Errorf("%s: %v %s", path, rec.Header(), rec.Body)
+		}
+	}
+}
+
 func TestMessagesEndpoint(t *testing.T) {
 	tests := []struct {
 		path   string
@@ -46,6 +83,9 @@ func TestMessagesEndpoint(t *testing.T) {
 		{"abc/messages?transcript=t&after=12", http.StatusOK, `"text":"after abc t 12"`},
 		{"abc/messages?transcript=t&before=12", http.StatusOK, `"text":"before abc t 12"`},
 		{"abc/messages?after=x", http.StatusBadRequest, "not a number"},
+		{"abc/messages/12-0?transcript=t", http.StatusOK, `"text":"all of it"`},
+		{"abc/messages/13-0?transcript=t", http.StatusNotFound, "no such message"},
+		{"broken/messages/12-0?transcript=t", http.StatusInternalServerError, "could not read"},
 		{"gone/messages", http.StatusNotFound, "no transcript"},
 		{"broken/messages", http.StatusInternalServerError, "could not read"},
 	}
