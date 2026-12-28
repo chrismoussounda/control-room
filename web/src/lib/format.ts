@@ -45,6 +45,22 @@ export function compactCount(count: number, language: string): string {
   });
 }
 
+export type Size = { value: string; unit: "megabytes" | "gigabytes" };
+
+// In powers of 1024, as Windows counts them.
+export function size(bytes: number, language: string): Size {
+  const megabytes = Math.round(bytes / 1024 ** 2);
+  if (megabytes < 1024)
+    return { value: megabytes.toLocaleString(language), unit: "megabytes" };
+  const gigabytes = bytes / 1024 ** 3;
+  return {
+    value: gigabytes.toLocaleString(language, {
+      maximumFractionDigits: gigabytes < 100 ? 1 : 0,
+    }),
+    unit: "gigabytes",
+  };
+}
+
 export function thousands(tokens: number): number | null {
   return tokens > 0 ? Math.round(tokens / 1000) : null;
 }

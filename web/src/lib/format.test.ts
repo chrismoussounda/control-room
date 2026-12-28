@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { duration, enrolCommand, folderName, since, thousands } from "./format";
+import {
+  duration,
+  enrolCommand,
+  folderName,
+  since,
+  size,
+  thousands,
+} from "./format";
 
 const now = new Date("2026-12-25T12:00:00Z");
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -29,6 +36,20 @@ describe("thousands", () => {
     [0, null],
   ])("%d tokens", (tokens, expected) => {
     expect(thousands(tokens)).toBe(expected);
+  });
+});
+
+describe("size", () => {
+  const gigabyte = 1024 ** 3;
+
+  it.each([
+    [0, "en", { value: "0", unit: "megabytes" }],
+    [929 * 1024 ** 2, "en", { value: "929", unit: "megabytes" }],
+    [gigabyte - 1, "en", { value: "1", unit: "gigabytes" }],
+    [4.68 * gigabyte, "fr", { value: "4,7", unit: "gigabytes" }],
+    [476.3 * gigabyte, "en", { value: "476", unit: "gigabytes" }],
+  ])("%d bytes in %s", (bytes, language, expected) => {
+    expect(size(bytes, language)).toEqual(expected);
   });
 });
 

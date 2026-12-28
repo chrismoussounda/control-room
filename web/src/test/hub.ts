@@ -26,17 +26,26 @@ export function hubAnswers({
   sessions = {},
   profiles = {},
   terminals = {},
+  loads = {},
 }: {
   machines?: (typeof desk)[];
   sessions?: PerMachine;
   profiles?: PerMachine;
   terminals?: PerMachine;
+  loads?: Record<string, unknown>;
 } = {}) {
   server.use(
     http.get("*/api/machines", () => HttpResponse.json({ machines })),
     http.get("*/api/machines/:machine/profiles", ({ params }) =>
       HttpResponse.json({ profiles: profiles[String(params.machine)] ?? [] }),
     ),
+    // An agent too old to measure its machine does not know the route.
+    http.get("*/api/machines/:machine/load", ({ params }) => {
+      const load = loads[String(params.machine)];
+      return load
+        ? HttpResponse.json(load)
+        : new HttpResponse(null, { status: 404 });
+    }),
     http.get("*/api/machines/:machine/busy", () =>
       HttpResponse.json({ busy: false }),
     ),

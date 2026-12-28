@@ -12,6 +12,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/chrismoussounda/control-room/internal/limits"
+	"github.com/chrismoussounda/control-room/internal/load"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
@@ -28,6 +29,7 @@ type Deps struct {
 	Profiles  func() ([]string, error)
 	Limits    func(profile string) (limits.Limits, error)
 	Working   func(ctx context.Context) (map[string]int, error)
+	Load      func(ctx context.Context) (load.Machine, error)
 	Launcher  TerminalLauncher
 	Terminals *terminal.Manager
 	Busy      BusyKeeper
@@ -65,6 +67,7 @@ func API(deps Deps) http.Handler {
 	profileRoutes(mux, deps)
 	terminalRoutes(mux, deps)
 	busyRoutes(mux, deps)
+	loadRoutes(mux, deps)
 	return mux
 }
 
