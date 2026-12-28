@@ -145,6 +145,18 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"profiles": {"default", "profile3"}})
 	})
+	mux.HandleFunc("GET /api/sessions/{id}/images/{message}/{index}", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("index") == "9" {
+			_, _ = w.Write(make([]byte, relayWholeLimit+1))
+			return
+		}
+		if r.PathValue("index") != "0" || r.URL.Query().Get("transcript") != "t" {
+			writeError(w, http.StatusNotFound, "no such picture")
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(make([]byte, relayAnswerLimit+1))
+	})
 	mux.HandleFunc("GET /api/absence", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"entries": {}})
 	})
@@ -504,5 +516,55 @@ func TestRevokeGoesThroughWhenTheClientHasLeft(t *testing.T) {
 	}
 	if left, err := f.hub.store.Machines(context.Background()); err != nil || len(left) != 0 {
 		t.Fatalf("machines left = %+v, %v", left, err)
+	}
+}
+
+func TestPicturesAreRelayedWhole(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	path := "/api/machines/" + desk.MachineID + "/sessions/s/images/12-0/"
+	if status, body := f.do(http.MethodGet, path+"0?transcript=t", ""); status != http.StatusOK || len(body) != relayAnswerLimit+1 {
+		t.Fatalf("picture = %d, %d bytes", status, len(body))
+	}
+	if status, _ := f.do(http.MethodGet, path+"1?transcript=t", ""); status != http.StatusNotFound {
+		t.Fatalf("missing picture = %d", status)
+	}
+
+	again := func(path, held string, login *http.Cookie) (int, string) {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("If-None-Match", held)
+		if login != nil {
+			req.AddCookie(login)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode, resp.Header.Get("ETag")
+	}
+	if status, _ := again(path+"0?transcript=t", pictureTag, f.login); status != http.StatusNotModified {
+		t.Fatalf("picture the browser has = %d", status)
+	}
+	if status, _ := again(path+"0?transcript=t", pictureTag, nil); status != http.StatusUnauthorized {
+		t.Fatalf("without a login = %d", status)
+	}
+	for _, tt := range []struct {
+		path   string
+		status int
+		tag    string
+	}{
+		{path + "0?transcript=t", http.StatusOK, pictureTag},
+		{path + "1?transcript=t", http.StatusNotFound, ""},
+		{path + "9?transcript=t", http.StatusBadGateway, ""},
+		{"/api/machines/unknown/sessions/s/images/12-0/0", http.StatusNotFound, ""},
+	} {
+		if status, tag := again(tt.path, "", f.login); status != tt.status || tag != tt.tag {
+			t.Errorf("%s = %d, tag %q", tt.path, status, tag)
+		}
 	}
 }
