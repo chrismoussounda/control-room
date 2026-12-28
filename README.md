@@ -82,6 +82,25 @@ It waits until the memory it asks for is free, runs the command and ends with it
 
 `-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait. The memory is measured on Windows only: elsewhere jobs wait for what they name with `-needs` alone.
 
+To make the heavy commands of a project wait without `agent run` in front, list them in `.regie/heavy.json` at its root, with the memory each needs in MB; the first `match` that fits counts. It is a regular expression for one program with its arguments, those in quotes left out; start it with `^`, or it also fits a command that only names the program, as `grep vitest` does:
+
+```json
+{ "commands": [{ "match": "^((npx|pnpm exec) )?vitest|^pnpm test", "memory": 700 }] }
+```
+
+and put the hook in the `settings.json` of every profile folder, under `PreToolUse`, `PostToolUse` and `PostToolUseFailure`:
+
+```json
+{
+  "matcher": "Bash|PowerShell",
+  "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe turn-hook", "timeout": 600, "statusMessage": "Waiting for room" }]
+}
+```
+
+Put it under `Stop` and `UserPromptSubmit` too, without the `matcher`: they give back the place of a command you refused.
+
+The command starts anyway after nine minutes, or the time given with `-wait`, which must stay under the timeout of the hook. The file is looked for from the folder of the session upwards, or from the one a leading `cd` goes to; a project without it never waits. As for `busy-hook`, put it in only once the agent has the command.
+
 ## Start with Windows
 
 `agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.
