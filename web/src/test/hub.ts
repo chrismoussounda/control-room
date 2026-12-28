@@ -27,12 +27,14 @@ export function hubAnswers({
   profiles = {},
   terminals = {},
   loads = {},
+  jobs = {},
 }: {
   machines?: (typeof desk)[];
   sessions?: PerMachine;
   profiles?: PerMachine;
   terminals?: PerMachine;
   loads?: Record<string, unknown>;
+  jobs?: PerMachine;
 } = {}) {
   server.use(
     http.get("*/api/machines", () => HttpResponse.json({ machines })),
@@ -46,6 +48,9 @@ export function hubAnswers({
         ? HttpResponse.json(load)
         : new HttpResponse(null, { status: 404 });
     }),
+    http.get("*/api/machines/:machine/turns", ({ params }) =>
+      HttpResponse.json({ jobs: jobs[String(params.machine)] ?? [] }),
+    ),
     http.get("*/api/machines/:machine/busy", () =>
       HttpResponse.json({ busy: false }),
     ),

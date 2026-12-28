@@ -1,0 +1,61 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { ApiError, jobsApi } from "@/lib/api";
+import { queryKeys } from "@/lib/query-keys";
+import { useNow } from "./use-now";
+import { useSinceLabel } from "./use-since-label";
+import { useSizeLabel } from "./use-size-label";
+
+const refreshEvery = 5_000;
+const clockTick = 30_000;
+
+const startedMeanwhile = (error: unknown) =>
+  error instanceof ApiError && error.status === 404;
+
+export function useJobs(machine: string) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const now = useNow(clockTick);
+  const sinceLabel = useSinceLabel();
+  const sizeLabel = useSizeLabel();
+  const queryKey = queryKeys.jobs(machine);
+  const { data, isError } = useQuery({
+    queryKey,
+    queryFn: () => jobsApi.list(machine),
+    refetchInterval: refreshEvery,
+  });
+  const first = useMutation({
+    mutationFn: ({ id }: { id: string; order: string }) =>
+      jobsApi.putFirst({ machine, id }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
+  const jobs = isError ? [] : (data ?? []);
+  const next = jobs.find((job) => !job.running);
+  const order = jobs.map((job) => `${job.id} ${job.running}`).join();
+  return {
+    failed:
+      first.isError &&
+      !startedMeanwhile(first.error) &&
+      first.variables.order === order,
+    disabled: first.isPending,
+    jobs: jobs.map((job) => ({
+      id: job.id,
+      what: job.what,
+      running: job.running,
+      state: t(
+        job.running ? "machines.jobs.running" : "machines.jobs.waiting",
+        {
+          since: sinceLabel(now, job.since),
+        },
+      ),
+      asks: [job.memory > 0 && sizeLabel(job.memory), ...job.needs]
+        .filter(Boolean)
+        .join(" · "),
+      putFirst:
+        job.running || (job === next && job.first)
+          ? undefined
+          : () => first.mutate({ id: job.id, order }),
+    })),
+  };
+}

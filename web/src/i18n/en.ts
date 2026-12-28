@@ -220,6 +220,15 @@ export const en: typeof fr = {
     shown: "Machines shown",
     all: "All machines",
     offlineName: "{{name}} (offline)",
+    jobs: {
+      title: "Heavy jobs",
+      titleOf: "Heavy jobs of {{name}}",
+      running: "Running: {{since}}",
+      waiting: "Waiting: {{since}}",
+      putFirst: "Put first",
+      putFirstOf: "Put first: {{what}}",
+      failed: "The order could not be changed.",
+    },
     load: {
       memory: "Free memory",
       disk: "Free disk",

@@ -2,6 +2,7 @@ export { authApi } from "./auth";
 export { busyApi } from "./busy";
 export { channelApi } from "./channel";
 export { ApiError } from "./errors";
+export { jobsApi } from "./jobs";
 export { journalApi } from "./journal";
 export { machinesApi } from "./machines";
 export { pushApi } from "./push";
