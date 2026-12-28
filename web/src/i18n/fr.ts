@@ -325,6 +325,8 @@ export const fr = {
       terminal_opened: "Terminal ouvert",
       terminal_closed: "Terminal fermé",
       session_taken: "Session reprise en main",
+      approval_yes: "Demande acceptée",
+      approval_no: "Demande refusée",
     },
   },
   since: {
