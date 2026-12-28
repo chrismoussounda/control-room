@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -53,11 +54,11 @@ type Position struct {
 }
 
 func (l Lister) LatestMessages(sessionID string) (Page, error) {
-	return l.readTranscript(sessionID, func(t transcript) (Page, error) { return t.latest() })
+	return readTranscript(l, sessionID, func(t transcript) (Page, error) { return t.latest() })
 }
 
 func (l Lister) MessagesAfter(sessionID string, at Position) (Page, error) {
-	return l.readTranscript(sessionID, func(t transcript) (Page, error) {
+	return readTranscript(l, sessionID, func(t transcript) (Page, error) {
 		if !t.holds(at) {
 			return t.reset()
 		}
@@ -66,7 +67,7 @@ func (l Lister) MessagesAfter(sessionID string, at Position) (Page, error) {
 }
 
 func (l Lister) MessagesBefore(sessionID string, at Position) (Page, error) {
-	return l.readTranscript(sessionID, func(t transcript) (Page, error) {
+	return readTranscript(l, sessionID, func(t transcript) (Page, error) {
 		if !t.holds(at) {
 			return t.reset()
 		}
@@ -74,27 +75,28 @@ func (l Lister) MessagesBefore(sessionID string, at Position) (Page, error) {
 	})
 }
 
-func (l Lister) readTranscript(sessionID string, read func(transcript) (Page, error)) (Page, error) {
+func readTranscript[T any](l Lister, sessionID string, read func(transcript) (T, error)) (T, error) {
+	var none T
 	path, err := l.transcriptPath(sessionID)
 	if err != nil {
-		return Page{}, err
+		return none, err
 	}
 	file, err := os.Open(path) //nolint:gosec // path is built from folder listings under the profile folders
 	if err != nil {
-		return Page{}, fmt.Errorf("open the transcript: %w", err)
+		return none, fmt.Errorf("open the transcript: %w", err)
 	}
 	defer file.Close() //nolint:errcheck
 	end, err := lastLineEnd(file)
 	if err != nil {
-		return Page{}, fmt.Errorf("read the transcript: %w", err)
+		return none, fmt.Errorf("read the transcript: %w", err)
 	}
 	name := fnv.New64a()
 	_, _ = name.Write([]byte(path))
-	page, err := read(transcript{file: file, name: strconv.FormatUint(name.Sum64(), 36), end: end})
+	answer, err := read(transcript{file: file, name: strconv.FormatUint(name.Sum64(), 36), end: end})
 	if err != nil {
-		return Page{}, fmt.Errorf("read the transcript: %w", err)
+		return none, fmt.Errorf("read the transcript: %w", err)
 	}
-	return page, nil
+	return answer, nil
 }
 
 func (l Lister) transcriptPath(sessionID string) (string, error) {
@@ -143,6 +145,15 @@ func (t transcript) holds(at Position) bool {
 	before := make([]byte, 1)
 	_, err := t.file.ReadAt(before, at.Offset-1)
 	return err == nil && before[0] == '\n'
+}
+
+// line gives the whole line that starts there.
+func (t transcript) line(from int64) ([]byte, error) {
+	line, err := bufio.NewReaderSize(io.NewSectionReader(t.file, from, min(t.end-from, pageScan)), lineSearchChunk).ReadBytes('\n')
+	if errors.Is(err, io.EOF) {
+		err = nil
+	}
+	return line, err
 }
 
 func (t transcript) latest() (Page, error) { return t.backward(t.end) }

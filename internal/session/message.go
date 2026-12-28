@@ -59,6 +59,8 @@ type Message struct {
 	Response   string `json:"response,omitempty"`
 	Tokens     int    `json:"tokens,omitempty"`
 	DurationMs int64  `json:"durationMs,omitempty"`
+	// pictures are the sources of the Images, which are only sent when asked for.
+	pictures []json.RawMessage
 }
 
 type Field struct {
@@ -123,10 +125,19 @@ type contentBlock struct {
 	ToolUseID string          `json:"tool_use_id"`
 	Content   json.RawMessage `json:"content"`
 	IsError   bool            `json:"is_error"`
+	Source    json.RawMessage `json:"source"`
 }
 
 // lineMessages reads the conversation out of one transcript line; most lines hold none.
 func lineMessages(raw []byte, offset int64) []Message {
+	messages := lineMessagesWithPictures(raw, offset)
+	for i := range messages {
+		messages[i].pictures = nil
+	}
+	return messages
+}
+
+func lineMessagesWithPictures(raw []byte, offset int64) []Message {
 	var line conversationLine
 	if json.Unmarshal(raw, &line) != nil || line.IsSidechain || line.IsCompactSummary {
 		return nil
@@ -179,12 +190,12 @@ func userMessages(content json.RawMessage, from origin) []Message {
 		if block.Type != "tool_result" {
 			continue
 		}
-		text, images := plainText(blocks(block.Content))
-		result := Message{Kind: MessageResult, ToolID: block.ToolUseID, Images: images, Error: block.IsError}
+		text, pictures := plainText(blocks(block.Content))
+		result := Message{Kind: MessageResult, ToolID: block.ToolUseID, Images: len(pictures), pictures: pictures, Error: block.IsError}
 		result.Text, result.Cut = shorten(terminalText(text), toolLimit)
 		messages = append(messages, result)
 	}
-	text, images := plainText(blocks(content))
+	text, pictures := plainText(blocks(content))
 	if from.Kind == "task-notification" || strings.HasPrefix(text, "<task-notification>") {
 		summary, _ := shorten(tagged(text, "summary"), summaryLimit)
 		return append(messages, Message{Kind: MessageTask, Text: summary})
@@ -215,10 +226,10 @@ func userMessages(content json.RawMessage, from origin) []Message {
 	if command := tagged(text, "command-name"); command != "" {
 		text = strings.TrimSpace(command + " " + tagged(text, "command-args"))
 	}
-	if strings.HasPrefix(text, "<local-command-") || (text == "" && images == 0) {
+	if strings.HasPrefix(text, "<local-command-") || (text == "" && len(pictures) == 0) {
 		return messages
 	}
-	typed := Message{Kind: MessageUser, Images: images}
+	typed := Message{Kind: MessageUser, Images: len(pictures), pictures: pictures}
 	typed.Text, typed.Cut = shorten(text, textLimit)
 	return append(messages, typed)
 }
@@ -313,17 +324,17 @@ func blocks(content json.RawMessage) []contentBlock {
 	return list
 }
 
-func plainText(list []contentBlock) (text string, images int) {
+func plainText(list []contentBlock) (text string, pictures []json.RawMessage) {
 	var parts []string
 	for _, block := range list {
 		switch block.Type {
 		case "text":
 			parts = append(parts, block.Text)
 		case "image":
-			images++
+			pictures = append(pictures, block.Source)
 		}
 	}
-	return strings.TrimSpace(strings.Join(parts, "\n")), images
+	return strings.TrimSpace(strings.Join(parts, "\n")), pictures
 }
 
 func tagged(text, tag string) string {
