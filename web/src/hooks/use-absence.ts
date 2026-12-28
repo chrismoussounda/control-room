@@ -22,9 +22,16 @@ export function useAbsence() {
 
   const entries = online
     .flatMap((machine, index) =>
-      (journals[index].data ?? []).map((entry, position) => ({
+      (journals[index].data ?? []).map((entry) => ({
         ...entry,
-        key: `${machine.id}/${entry.at.getTime()}/${position}`,
+        // Never the position: each new entry would shift it and close the one being read.
+        key: [
+          machine.id,
+          entry.at.getTime(),
+          entry.session,
+          entry.kind,
+          entry.detail,
+        ].join("/"),
         machine,
       })),
     )
