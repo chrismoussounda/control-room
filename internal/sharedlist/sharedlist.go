@@ -26,7 +26,7 @@ var errBroken = errors.New("the list cannot be read")
 type File[T any] struct{ Path string }
 
 func (f File[T]) Read() ([]T, error) {
-	content, err := f.content()
+	content, err := ReadFile(f.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return []T{}, nil
 	}
@@ -40,10 +40,10 @@ func (f File[T]) Read() ([]T, error) {
 	return list, nil
 }
 
-// content tries for a moment: Windows refuses while the file is being replaced.
-func (f File[T]) content() ([]byte, error) {
+// ReadFile tries for a moment: Windows refuses while the file is being replaced.
+func ReadFile(path string) ([]byte, error) {
 	for deadline := time.Now().Add(readLimit); ; time.Sleep(readRetry) {
-		content, err := os.ReadFile(f.Path)
+		content, err := os.ReadFile(path) //nolint:gosec // named by the caller
 		if err == nil || errors.Is(err, fs.ErrNotExist) || time.Now().After(deadline) {
 			return content, err
 		}
