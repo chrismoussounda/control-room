@@ -36,6 +36,16 @@ func (fakeMessages) MessagesBefore(id string, at session.Position) (session.Page
 	return answered("before", id, at)
 }
 
+func (fakeMessages) WholeMessage(id, transcript, message string) (session.Message, error) {
+	if id == "broken" {
+		return session.Message{}, errors.New("disk gone")
+	}
+	if transcript != "t" || message != "12-0" {
+		return session.Message{}, session.ErrNoMessage
+	}
+	return session.Message{ID: message, Text: "all of it", Whole: true}, nil
+}
+
 func (fakeMessages) Picture(id, transcript, message string, index int) (session.Picture, error) {
 	if id == "broken" {
 		return session.Picture{}, errors.New("disk gone")
@@ -73,6 +83,9 @@ func TestMessagesEndpoint(t *testing.T) {
 		{"abc/messages?transcript=t&after=12", http.StatusOK, `"text":"after abc t 12"`},
 		{"abc/messages?transcript=t&before=12", http.StatusOK, `"text":"before abc t 12"`},
 		{"abc/messages?after=x", http.StatusBadRequest, "not a number"},
+		{"abc/messages/12-0?transcript=t", http.StatusOK, `"text":"all of it"`},
+		{"abc/messages/13-0?transcript=t", http.StatusNotFound, "no such message"},
+		{"broken/messages/12-0?transcript=t", http.StatusInternalServerError, "could not read"},
 		{"gone/messages", http.StatusNotFound, "no transcript"},
 		{"broken/messages", http.StatusInternalServerError, "could not read"},
 	}
