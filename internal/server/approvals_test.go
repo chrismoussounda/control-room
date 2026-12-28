@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/approvals"
+	"github.com/chrismoussounda/control-room/internal/checks"
 )
 
 type fakeApprovals struct {
@@ -22,7 +24,10 @@ func (f fakeApprovals) Waiting() ([]approvals.Request, error) {
 	}}, nil
 }
 
-func (f fakeApprovals) Find(string) (approvals.Request, error) {
+func (f fakeApprovals) Find(id string) (approvals.Request, error) {
+	if id == "checked" {
+		return approvals.Request{Wants: []checks.Want{{Commit: "c1", Check: "vet", Light: true, Key: "k1"}, {Commit: "c2", Check: "race", Key: "k2"}}}, nil
+	}
 	return approvals.Request{}, approvals.ErrGone
 }
 
@@ -35,6 +40,22 @@ func (f fakeApprovals) Answer(_ context.Context, id string, answer approvals.Ans
 	return requests[0], err
 }
 
+type fakeResults struct{}
+
+func (fakeResults) Get(key string) (checks.Result, bool, error) {
+	if key == "k1" {
+		return checks.Result{State: checks.Failed, Took: 1500 * time.Millisecond}, true, nil
+	}
+	return checks.Result{}, false, nil
+}
+
+func (fakeResults) Log(key string) (string, bool, error) {
+	if key == "k1" {
+		return "broken", true, nil
+	}
+	return "", false, fs.ErrNotExist
+}
+
 func TestApprovalEndpoints(t *testing.T) {
 	view := `{"id":"a","action":"push","project":"shop","branch":"feat/two","commit":"c1","base":"origin/main","title":"feat: two","askedAt":"2026-12-28T09:00:00Z"}`
 	book := fakeApprovals{given: &approvals.Answer{}}
@@ -45,12 +66,19 @@ func TestApprovalEndpoints(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/approvals", "", http.StatusOK, `{"approvals":[` + view + `]}`},
 		{http.MethodGet, "/api/approvals/z", "", http.StatusNotFound, `{"error":"this request is no longer there"}`},
+		{
+			http.MethodGet, "/api/approvals/checked/checks", "", http.StatusOK,
+			`{"checks":[{"commit":"c1","name":"vet","light":true,"state":"failed","tookMs":1500},{"commit":"c2","name":"race","light":false,"state":"","tookMs":0}]}`,
+		},
+		{http.MethodGet, "/api/approvals/checked/checks/0/log", "", http.StatusOK, `{"cut":true,"text":"broken"}`},
+		{http.MethodGet, "/api/approvals/checked/checks/1/log", "", http.StatusNotFound, `{"error":"this check has no log"}`},
+		{http.MethodGet, "/api/approvals/checked/checks/2/log", "", http.StatusNotFound, `{"error":"no such check"}`},
 		{http.MethodPost, "/api/approvals/a/answer", `{"word":"ok"}`, http.StatusBadRequest, `{"error":"the body is not an answer"}`},
 		{http.MethodPost, "/api/approvals/moved/answer", `{"yes":true}`, http.StatusConflict, `{"error":"the branch has changed since this was asked"}`},
 		{http.MethodPost, "/api/approvals/a/answer", `{"yes":true,"word":" go "}`, http.StatusOK, view},
 	} {
 		rec := httptest.NewRecorder()
-		API(Deps{Approvals: book}).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.asked)))
+		API(Deps{Approvals: book, Checks: fakeResults{}}).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.asked)))
 		if rec.Code != tt.status || strings.TrimSpace(rec.Body.String()) != tt.body {
 			t.Errorf("%s %s: %d %s", tt.method, tt.path, rec.Code, rec.Body)
 		}
