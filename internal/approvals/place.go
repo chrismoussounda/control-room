@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/chrismoussounda/control-room/internal/git"
 )
 
 const (
@@ -44,8 +45,6 @@ type Counts struct {
 	Replaces int `json:"replaces"`
 }
 
-var errNoCommit = errors.New("no such commit")
-
 type Commit struct {
 	Hash    string `json:"hash"`
 	Subject string `json:"subject"`
@@ -62,10 +61,10 @@ type Diff struct {
 func Look(ctx context.Context, folder string, action Action, base string) (Place, error) {
 	place := Place{Base: base}
 	var err error
-	if place.Folder, err = git(ctx, folder, "rev-parse", "--show-toplevel"); err != nil {
+	if place.Folder, err = git.Output(ctx, folder, "rev-parse", "--show-toplevel"); err != nil {
 		return Place{}, err
 	}
-	ref, err := git(ctx, folder, "symbolic-ref", "HEAD")
+	ref, err := git.Output(ctx, folder, "symbolic-ref", "HEAD")
 	if err != nil {
 		return Place{}, errors.New("no branch is checked out here")
 	}
@@ -78,7 +77,7 @@ func Look(ctx context.Context, folder string, action Action, base string) (Place
 		return Place{}, fmt.Errorf("%s has no commit yet", place.Branch)
 	}
 	if action == Push {
-		if place.RemoteCommit, err = commitOf(ctx, folder, "refs/remotes/origin/"+place.Branch); err != nil && !errors.Is(err, errNoCommit) {
+		if place.RemoteCommit, err = git.CommitOf(ctx, folder, "refs/remotes/origin/"+place.Branch); err != nil && !errors.Is(err, git.ErrNoCommit) {
 			return Place{}, err
 		}
 	}
@@ -90,15 +89,15 @@ func Look(ctx context.Context, folder string, action Action, base string) (Place
 		}
 	}
 	for _, candidate := range candidates {
-		place.BaseCommit, err = commitOf(ctx, folder, candidate)
-		if errors.Is(err, errNoCommit) {
+		place.BaseCommit, err = git.CommitOf(ctx, folder, candidate)
+		if errors.Is(err, git.ErrNoCommit) {
 			continue
 		}
 		if err != nil {
 			return Place{}, err
 		}
 		place.Base = candidate
-		if _, err := git(ctx, folder, "merge-base", place.BaseCommit, place.Commit); err != nil {
+		if _, err := git.Output(ctx, folder, "merge-base", place.BaseCommit, place.Commit); err != nil {
 			return Place{}, fmt.Errorf("%s has no history in common with %s: name another one with -base", place.Branch, candidate)
 		}
 		return place, nil
@@ -108,8 +107,8 @@ func Look(ctx context.Context, folder string, action Action, base string) (Place
 
 // Head gives nothing for a branch that is no longer there, or has no commit yet.
 func Head(ctx context.Context, folder, branch string) (string, error) {
-	commit, err := commitOf(ctx, folder, "refs/heads/"+branch)
-	if errors.Is(err, errNoCommit) {
+	commit, err := git.CommitOf(ctx, folder, "refs/heads/"+branch)
+	if errors.Is(err, git.ErrNoCommit) {
 		return "", nil
 	}
 	return commit, err
@@ -126,13 +125,13 @@ func (p Place) Counts(ctx context.Context) (Counts, error) {
 			return Counts{}, err
 		}
 	}
-	names, err := git(ctx, p.Folder, "diff", "--name-only", "-z", p.BaseCommit+"..."+p.Commit)
+	names, err := git.Output(ctx, p.Folder, "diff", "--name-only", "-z", p.BaseCommit+"..."+p.Commit)
 	counts.Files = strings.Count(names, "\x00")
 	return counts, err
 }
 
 func (p Place) count(ctx context.Context, commits string) (int, error) {
-	number, err := git(ctx, p.Folder, "rev-list", "--count", commits)
+	number, err := git.Output(ctx, p.Folder, "rev-list", "--count", commits)
 	if err != nil {
 		return 0, err
 	}
@@ -140,7 +139,7 @@ func (p Place) count(ctx context.Context, commits string) (int, error) {
 }
 
 func (p Place) Commits(ctx context.Context) ([]Commit, error) {
-	list, err := git(ctx, p.Folder, "log", "--max-count="+commitsShown, "--format=%h %s", p.BaseCommit+".."+p.Commit)
+	list, err := git.Output(ctx, p.Folder, "log", "--max-count="+commitsShown, "--format=%h %s", p.BaseCommit+".."+p.Commit)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +154,7 @@ func (p Place) Commits(ctx context.Context) ([]Commit, error) {
 func (p Place) Diff(ctx context.Context) (Diff, error) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	command := gitCommand(ctx, p.Folder, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+	command := git.Command(ctx, p.Folder, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/", p.BaseCommit+"..."+p.Commit)
 	output, err := command.StdoutPipe()
 	if err != nil {
@@ -174,47 +173,7 @@ func (p Place) Diff(ctx context.Context) (Diff, error) {
 		err = ended
 	}
 	if err != nil {
-		return Diff{}, fmt.Errorf("read the diff: %v", err) //nolint:errorlint // as gitFailure
+		return Diff{}, fmt.Errorf("read the diff: %v", err) //nolint:errorlint // as git.Failure
 	}
 	return Diff{Text: strings.ToValidUTF8(string(text), "\uFFFD"), Cut: cut}, nil
-}
-
-func commitOf(ctx context.Context, folder, name string) (string, error) {
-	commit, err := git(ctx, folder, "rev-parse", "--verify", "--quiet", "--end-of-options", name+"^{commit}")
-	var failed gitFailure
-	if errors.As(err, &failed) && failed.code == 1 {
-		return "", errNoCommit
-	}
-	return commit, err
-}
-
-// gitFailure keeps no *exec.ExitError, which the agent takes for the end of a command it runs for the user.
-type gitFailure struct {
-	command, words string
-	code           int
-}
-
-func (f gitFailure) Error() string {
-	if f.words == "" {
-		return fmt.Sprintf("git %s failed with exit code %d", f.command, f.code)
-	}
-	return fmt.Sprintf("git %s: %s", f.command, f.words)
-}
-
-func git(ctx context.Context, folder string, args ...string) (string, error) {
-	output, err := gitCommand(ctx, folder, args...).Output()
-	if err != nil {
-		var ended *exec.ExitError
-		if errors.As(err, &ended) {
-			return "", gitFailure{command: args[0], words: strings.TrimSpace(string(ended.Stderr)), code: ended.ExitCode()}
-		}
-		return "", fmt.Errorf("git %s: %w", args[0], err)
-	}
-	return strings.TrimSpace(string(output)), nil
-}
-
-func gitCommand(ctx context.Context, folder string, args ...string) *exec.Cmd {
-	command := exec.CommandContext(ctx, "git", append([]string{"-C", folder}, args...)...) //nolint:gosec // git is given hashes and names it has checked
-	withoutWindow(command)
-	return command
 }
