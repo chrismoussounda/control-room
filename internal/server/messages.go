@@ -13,9 +13,29 @@ type MessageReader interface {
 	LatestMessages(sessionID string) (session.Page, error)
 	MessagesAfter(sessionID string, at session.Position) (session.Page, error)
 	MessagesBefore(sessionID string, at session.Position) (session.Page, error)
+	Picture(sessionID, transcript, messageID string, index int) (session.Picture, error)
 }
 
 func messageRoutes(mux *http.ServeMux, deps Deps) {
+	mux.HandleFunc("GET /api/sessions/{id}/images/{message}/{index}", func(w http.ResponseWriter, r *http.Request) {
+		index, err := strconv.Atoi(r.PathValue("index"))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the index is not a number"})
+			return
+		}
+		picture, err := deps.Messages.Picture(r.PathValue("id"), r.URL.Query().Get("transcript"), r.PathValue("message"), index)
+		switch {
+		case errors.Is(err, session.ErrNoTranscript), errors.Is(err, session.ErrNoPicture):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		case err != nil:
+			slog.ErrorContext(r.Context(), "read a picture of a session", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read the picture"})
+		default:
+			w.Header().Set("Content-Type", picture.Type)
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			_, _ = w.Write(picture.Data) //nolint:gosec // one of the picture types, which nosniff keeps the browser to
+		}
+	})
 	mux.HandleFunc("GET /api/sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		page, err := readMessages(deps.Messages, r)
 		switch {
