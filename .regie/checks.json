@@ -1,0 +1,74 @@
+{
+  "lend": ["web/node_modules"],
+  "each": [
+    {
+      "name": "go vet",
+      "run": "go vet -p 2 ./...",
+      "memory": 350,
+      "paths": ["*.go", "go.mod", "go.sum"]
+    },
+    {
+      "name": "web types",
+      "run": "node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit --incremental false",
+      "folder": "web",
+      "memory": 450,
+      "paths": ["web"]
+    }
+  ],
+  "last": [
+    {
+      "name": "go light",
+      "run": "go mod tidy -diff && go vet -p 2 ./... && go vet -p 2 -tags webui ./... && go test -tags webui -count=1 ./internal/webui",
+      "memory": 350,
+      "paths": ["*.go", "go.mod", "go.sum", "internal"]
+    },
+    {
+      "name": "go on linux",
+      "run": "go build -p 2 ./...",
+      "env": { "GOOS": "linux", "CGO_ENABLED": "0" },
+      "memory": 350,
+      "paths": ["*.go", "go.mod", "go.sum", "internal"]
+    },
+    {
+      "name": "go race",
+      "run": "go test -race -count=1 -p 2 ./...",
+      "env": { "CGO_ENABLED": "1" },
+      "memory": 500,
+      "paths": ["*.go", "go.mod", "go.sum", "internal"]
+    },
+    {
+      "name": "go lint",
+      "run": "golangci-lint run --concurrency 2",
+      "memory": 450,
+      "paths": ["*.go", "go.mod", ".golangci.yml", ".golangci.yaml"]
+    },
+    {
+      "name": "web build",
+      "run": "pnpm typecheck && pnpm exec vite build",
+      "folder": "web",
+      "memory": 500,
+      "paths": ["web"]
+    },
+    {
+      "name": "web lint",
+      "run": "pnpm lint && pnpm format:check",
+      "folder": "web",
+      "memory": 450,
+      "paths": ["web"]
+    },
+    {
+      "name": "web tests 1",
+      "run": "pnpm exec vitest run --maxWorkers=1 --testTimeout=20000 --shard=1/2",
+      "folder": "web",
+      "memory": 400,
+      "paths": ["web"]
+    },
+    {
+      "name": "web tests 2",
+      "run": "pnpm exec vitest run --maxWorkers=1 --testTimeout=20000 --shard=2/2",
+      "folder": "web",
+      "memory": 400,
+      "paths": ["web"]
+    }
+  ]
+}
