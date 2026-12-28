@@ -80,7 +80,7 @@ func state(t *testing.T, b *bench, root string, check Check) Result {
 func TestAPassedCheckIsNotRunAgainForTheSameContent(t *testing.T) {
 	t.Parallel()
 	root, b := testProject(t), testBench(t)
-	good := Check{Name: "good", Run: `echo "in the web folder" && git rev-parse --show-prefix`, Folder: "web"}
+	good := Check{Name: "good", Run: `git -c "user.name=in the web folder" config user.name && git rev-parse --show-prefix`, Folder: "web"}
 	bad := Check{Name: "bad", Run: "echo broken&& exit 3"}
 	for range 2 {
 		if passed, err := b.Run(t.Context(), root, []Check{good, bad}); passed || err != nil {
@@ -95,7 +95,7 @@ func TestAPassedCheckIsNotRunAgainForTheSameContent(t *testing.T) {
 		t.Fatalf("runs: %v", b.runs)
 	}
 	log, err := os.ReadFile(state(t, b, root, good).Log)
-	if err != nil || !strings.Contains(string(log), `"in the web folder"`) || !strings.Contains(string(log), "web/") {
+	if err != nil || !strings.Contains(string(log), "in the web folder") || !strings.Contains(string(log), "web/") {
 		t.Fatalf("log: %q, %v", log, err)
 	}
 	if got := state(t, b, root, bad); got.State != Failed {
