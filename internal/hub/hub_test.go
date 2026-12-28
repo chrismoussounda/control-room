@@ -557,6 +557,44 @@ func TestTheJobsAreRelayed(t *testing.T) {
 	}
 }
 
+func TestAnAnswerToASessionIsRelayedAndWrittenInTheJournal(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	agentAPI := http.NewServeMux()
+	agentAPI.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, relayAnswerLimit+1))
+	})
+	agentAPI.HandleFunc("POST /api/approvals/{id}/answer", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") == "moved" {
+			writeError(w, http.StatusConflict, "the branch has changed since this was asked")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"action": "push", "project": "shop", "branch": "feat/two", "commit": "0123456789abcdef"})
+	})
+	f.connect(desk, agentAPI)
+	path := "/api/machines/" + desk.MachineID + "/approvals/"
+	if status, body := f.do(http.MethodGet, path+"a", ""); status != http.StatusOK || len(body) != relayAnswerLimit+1 {
+		t.Fatalf("long diff: %d, %d bytes", status, len(body))
+	}
+	for _, step := range []struct {
+		id, asked string
+		status    int
+	}{{"moved", `{"yes":true}`, http.StatusConflict}, {"a", `{"yes":true}`, http.StatusOK}, {"b", `{"yes":false}`, http.StatusOK}} {
+		if status, body := f.do(http.MethodPost, path+step.id+"/answer", step.asked); status != step.status {
+			t.Fatalf("%s: %d %s", step.id, status, body)
+		}
+	}
+	entries, err := f.hub.store.Journal(t.Context(), 2)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("%+v, %v", entries, err)
+	}
+	for i, kind := range []string{store.KindApprovalNo, store.KindApprovalYes} {
+		if entries[i].Kind != kind || entries[i].Detail != "push feat/two at 0123456789 in shop" {
+			t.Errorf("entry %d = %+v", i, entries[i])
+		}
+	}
+}
+
 func TestALongMessageIsRelayedWhole(t *testing.T) {
 	f := newFixture(t)
 	desk := f.enrol("desk")

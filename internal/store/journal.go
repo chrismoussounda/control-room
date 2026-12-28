@@ -14,6 +14,8 @@ const (
 	KindTerminalOpened  = "terminal_opened"
 	KindTerminalClosed  = "terminal_closed"
 	KindSessionTaken    = "session_taken"
+	KindApprovalYes     = "approval_yes"
+	KindApprovalNo      = "approval_no"
 
 	journalKept = 5000
 )
