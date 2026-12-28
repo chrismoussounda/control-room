@@ -109,7 +109,7 @@ func TestABrokenFileIsStartedAgain(t *testing.T) {
 	book, _ := testBook(t, 2000)
 	ask(t, book, "old", 0, first, first)
 	for _, content := range []string{"[{", "{}", `[{"askedAt":"soon"}]`} {
-		if err := os.WriteFile(book.path, []byte(content), 0o600); err != nil {
+		if err := os.WriteFile(book.file.Path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := book.Jobs(); err == nil {
