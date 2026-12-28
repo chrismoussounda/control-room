@@ -145,6 +145,13 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"profiles": {"default", "profile3"}})
 	})
+	mux.HandleFunc("GET /api/sessions/{id}/messages/{message}", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("message") != "12-0" || r.URL.Query().Get("transcript") != "t" {
+			writeError(w, http.StatusNotFound, "no such message")
+			return
+		}
+		_, _ = w.Write(make([]byte, relayAnswerLimit+1))
+	})
 	mux.HandleFunc("GET /api/sessions/{id}/images/{message}/{index}", func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("index") == "9" {
 			_, _ = w.Write(make([]byte, relayWholeLimit+1))
@@ -516,6 +523,19 @@ func TestRevokeGoesThroughWhenTheClientHasLeft(t *testing.T) {
 	}
 	if left, err := f.hub.store.Machines(context.Background()); err != nil || len(left) != 0 {
 		t.Fatalf("machines left = %+v, %v", left, err)
+	}
+}
+
+func TestALongMessageIsRelayedWhole(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	path := "/api/machines/" + desk.MachineID + "/sessions/s/messages/"
+	if status, body := f.do(http.MethodGet, path+"12-0?transcript=t", ""); status != http.StatusOK || len(body) != relayAnswerLimit+1 {
+		t.Fatalf("message = %d, %d bytes", status, len(body))
+	}
+	if status, _ := f.do(http.MethodGet, path+"13-0?transcript=t", ""); status != http.StatusNotFound {
+		t.Fatalf("missing message = %d", status)
 	}
 }
 

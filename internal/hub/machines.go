@@ -19,7 +19,7 @@ const (
 	relayTimeout      = 15 * time.Second
 	relayRequestLimit = 4 << 10
 	relayAnswerLimit  = 1 << 20
-	// Claude Code takes pictures of 5 MB at most, before they are encoded.
+	// Claude Code takes pictures of 5 MB at most, before they are encoded; a whole message stays under that.
 	relayWholeLimit   = 8 << 20
 	relayWholeTimeout = 2 * time.Minute
 	pictureTag        = `"kept"`
@@ -63,6 +63,10 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/messages", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/messages?"+r.URL.Query().Encode())
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/messages/{message}", func(w http.ResponseWriter, r *http.Request) {
+		h.relayWhole(w, r, "", "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/messages/"+
+			url.PathEscape(r.PathValue("message"))+"?"+r.URL.Query().Encode())
 	})
 	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/images/{message}/{index}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
