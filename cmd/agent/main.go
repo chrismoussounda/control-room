@@ -20,6 +20,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/busy"
 	"github.com/chrismoussounda/control-room/internal/limits"
+	"github.com/chrismoussounda/control-room/internal/load"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
@@ -167,7 +168,18 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Limits: func(profile string) (limits.Limits, error) {
 			return limits.Read(filepath.Join(lister.Home, "."+profile), time.Now())
 		},
-		Working:   lister.Working,
+		Working: lister.Working,
+		Load: func(ctx context.Context) (load.Machine, error) {
+			sessions, err := lister.List(ctx)
+			if err != nil {
+				return load.Machine{}, err
+			}
+			open := make(map[int]string, len(sessions))
+			for _, s := range sessions {
+				open[s.PID] = s.ID
+			}
+			return load.Read(lister.Home, open)
+		},
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
 		Launcher:  launcher,
 		Terminals: terminals,
