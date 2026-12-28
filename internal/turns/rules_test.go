@@ -42,7 +42,7 @@ func TestWhoCanStart(t *testing.T) {
 		"a job that just started counts":        {2000, []Job{started("build", 1000, time.Minute), waiting("me", 1000, 0)}, "needs 1000 MB, 500 MB can be given"},
 		"never less than nothing":               {100, []Job{waiting("me", 1000, 0)}, "needs 1000 MB, 0 MB can be given"},
 		"behind one that starts now":            {1500, []Job{waiting("first", 600, time.Second), waiting("me", 600, 0)}, "needs 600 MB, 400 MB can be given"},
-		"before one that does not fit":          {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 9*time.Minute), waiting("me", 1000, 0)}, ""},
+		"before one that does not fit":          {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 4*time.Minute), waiting("me", 1000, 0)}, ""},
 		"no longer once it has waited":          {1500, []Job{started("build", 10, time.Hour), waiting("big", 4000, 11*time.Minute), waiting("me", 1000, 0)}, "needs 1000 MB, 0 MB can be given"},
 		"but when nothing runs":                 {1500, []Job{waiting("big", 4000, time.Hour), waiting("me", 1000, 0)}, ""},
 		"what is held":                          {9000, []Job{started("walk", 0, time.Hour, "phone"), waiting("me", 100, 0, "port-3000", "phone")}, "phone is held by: walk"},

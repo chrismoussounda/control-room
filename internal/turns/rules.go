@@ -15,7 +15,7 @@ const (
 	// free memory still shows it.
 	warmup = 3 * time.Minute
 	// patience is how long smaller jobs may pass before one that does not fit yet.
-	patience = 10 * time.Minute
+	patience = 5 * time.Minute
 )
 
 // Process is told by its start time too, because Windows reuses pids.
