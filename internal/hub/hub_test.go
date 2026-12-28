@@ -564,6 +564,12 @@ func TestAnAnswerToASessionIsRelayedAndWrittenInTheJournal(t *testing.T) {
 	agentAPI.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(make([]byte, relayAnswerLimit+1))
 	})
+	agentAPI.HandleFunc("GET /api/approvals/{id}/checks", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string][]string{"checks": {}})
+	})
+	agentAPI.HandleFunc("GET /api/approvals/{id}/checks/{at}/log", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"text": r.PathValue("id") + " " + r.PathValue("at")})
+	})
 	agentAPI.HandleFunc("POST /api/approvals/{id}/answer", func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("id") == "moved" {
 			writeError(w, http.StatusConflict, "the branch has changed since this was asked")
@@ -575,6 +581,11 @@ func TestAnAnswerToASessionIsRelayedAndWrittenInTheJournal(t *testing.T) {
 	path := "/api/machines/" + desk.MachineID + "/approvals/"
 	if status, body := f.do(http.MethodGet, path+"a", ""); status != http.StatusOK || len(body) != relayAnswerLimit+1 {
 		t.Fatalf("long diff: %d, %d bytes", status, len(body))
+	}
+	for asked, want := range map[string]string{"a/checks": `{"checks":[]}`, "a/checks/2/log": `{"text":"a 2"}`} {
+		if status, body := f.do(http.MethodGet, path+asked, ""); status != http.StatusOK || body != want {
+			t.Fatalf("%s: %d %s", asked, status, body)
+		}
 	}
 	for _, step := range []struct {
 		id, asked string
