@@ -14,7 +14,7 @@ web/                  React app, served by the hub
 - One package per domain under `internal/`; `cmd/` only wires packages together.
 - Errors are wrapped with `%w` and compared with `errors.Is` / `errors.As`.
 - Every call that can block takes a `context.Context`.
-- Code that differs by system lives in `_windows.go` / `_unix.go` files behind one shared interface.
+- Code that differs by system lives in `_windows.go` / `_unix.go` files behind one shared interface; where Linux has its own, in `_windows.go` / `_linux.go` / `_other.go`.
 - Tests sit next to the code (`*_test.go`), table-driven where it fits.
 - Formatting and lint: `gofmt`, `goimports` and the linters in `.golangci.yml`.
 
