@@ -198,6 +198,47 @@ export const en: typeof fr = {
       agent: "The machine could not open the terminal.",
     },
   },
+  approvals: {
+    title: "To approve",
+    loading: "Reading the request",
+    actions: { push: "Push", pr: "PR", merge: "Merge" },
+    project: "Project",
+    branch: "Branch",
+    base: "Compared with",
+    checks: "Checks, as told by the session",
+    word: "A word for the session (optional)",
+    yes: "Yes",
+    no: "No",
+    confirm: {
+      push: "Confirm the push",
+      pr: "Confirm the PR",
+      merge: "Confirm the merge",
+    },
+    given: {
+      yes: "Yes sent to the session, for this commit only.",
+      no: "No sent to the session.",
+    },
+    body: "Text of the PR",
+    commits_one: "{{count}} commit",
+    commits_other: "{{count}} commits",
+    files_one: "{{count}} file changed",
+    files_other: "{{count}} files changed",
+    noLines: "Git shows no lines for this file.",
+    cut: "The diff is too long. Files shown: {{shown}} of {{total}}, and the last one may be incomplete.",
+    commitsCut: "Only the last {{count}} are shown.",
+    replaces_one:
+      "This push rewrites history: {{count}} commit will disappear from the remote branch.",
+    replaces_other:
+      "This push rewrites history: {{count}} commits will disappear from the remote branch.",
+    failure: {
+      gone: "The session no longer waits for this answer.",
+      changed:
+        "The branch has changed since the request. Nothing was accepted.",
+      answered: "This request already has an answer.",
+      offline: "The machine does not answer.",
+      agent: "The request could not be read, or the answer sent.",
+    },
+  },
   machines: {
     title: "Machines",
     online: "Online",
