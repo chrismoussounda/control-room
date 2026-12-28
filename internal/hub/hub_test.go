@@ -145,6 +145,13 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"profiles": {"default", "profile3"}})
 	})
+	mux.HandleFunc("GET /api/absence", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string][]string{"entries": {}})
+	})
+	mux.HandleFunc("PUT /api/busy", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_, _ = w.Write(body)
+	})
 	mux.HandleFunc("GET /api/sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id"), "after": r.URL.Query().Get("after")})
 	})
@@ -209,6 +216,12 @@ func TestRelayReachesTheMachineThatIsNamed(t *testing.T) {
 	}
 	if status, body := f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/terminals", `{"kind":"shell"}`); status != http.StatusCreated || body != `{"kind":"shell"}` {
 		t.Fatalf("start = %d %s", status, body)
+	}
+	if status, body := f.do(http.MethodPut, "/api/machines/"+desk.MachineID+"/busy", `{"busy":true}`); status != http.StatusOK || body != `{"busy":true}` {
+		t.Fatalf("busy = %d %s", status, body)
+	}
+	if status, body := f.do(http.MethodGet, "/api/machines/"+desk.MachineID+"/absence", ""); status != http.StatusOK || body != `{"entries":[]}` {
+		t.Fatalf("absence = %d %s", status, body)
 	}
 	if status, _ := f.do(http.MethodDelete, "/api/machines/"+desk.MachineID+"/terminals/t%201", ""); status != http.StatusNoContent {
 		t.Fatalf("close = %d", status)
