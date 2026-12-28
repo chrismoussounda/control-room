@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
-	"strings"
 )
 
 var ErrNoPicture = errors.New("no such picture in this session")
@@ -22,21 +20,14 @@ type Picture struct {
 // Picture gives one of the Images of a message, from the transcript it was read in.
 func (l Lister) Picture(sessionID, transcriptName, messageID string, index int) (Picture, error) {
 	return readTranscript(l, sessionID, func(t transcript) (Picture, error) {
-		from, _, _ := strings.Cut(messageID, "-")
-		offset, err := strconv.ParseInt(from, 10, 64)
-		if err != nil || !t.holds(Position{Transcript: transcriptName, Offset: offset}) {
+		message, err := t.message(transcriptName, messageID, inPage)
+		if errors.Is(err, ErrNoMessage) || (err == nil && (index < 0 || index >= len(message.pictures))) {
 			return Picture{}, ErrNoPicture
 		}
-		line, err := t.line(offset)
 		if err != nil {
 			return Picture{}, err
 		}
-		messages := lineMessagesWithPictures(line, offset)
-		at := slices.IndexFunc(messages, func(m Message) bool { return m.ID == messageID })
-		if at < 0 || index < 0 || index >= len(messages[at].pictures) {
-			return Picture{}, ErrNoPicture
-		}
-		return decodePicture(messages[at].pictures[index])
+		return decodePicture(message.pictures[index])
 	})
 }
 

@@ -33,7 +33,17 @@ const (
 	textLimit    = 16 << 10
 	toolLimit    = 4 << 10
 	inputLimit   = 8 << 10
+	wholeLimit   = 512 << 10
 	summaryLimit = 300
+)
+
+// limits are the most bytes given of a typed or said text, of one text of a tool, and of all
+// that a tool was given or changed.
+type limits struct{ text, tool, input int }
+
+var (
+	inPage = limits{text: textLimit, tool: toolLimit, input: inputLimit}
+	whole  = limits{text: wholeLimit, tool: wholeLimit, input: wholeLimit}
 )
 
 type Message struct {
@@ -42,7 +52,9 @@ type Message struct {
 	At   time.Time   `json:"at"`
 	Text string      `json:"text,omitempty"`
 	// Cut tells that Text or the tool's input was longer.
-	Cut    bool `json:"cut,omitempty"`
+	Cut bool `json:"cut,omitempty"`
+	// Whole marks a message asked for alone; if it is Cut all the same, there is no more to ask for.
+	Whole  bool `json:"whole,omitempty"`
 	Images int  `json:"images,omitempty"`
 	// ToolID ties a tool call to its result.
 	ToolID    string     `json:"toolId,omitempty"`
@@ -130,14 +142,14 @@ type contentBlock struct {
 
 // lineMessages reads the conversation out of one transcript line; most lines hold none.
 func lineMessages(raw []byte, offset int64) []Message {
-	messages := lineMessagesWithPictures(raw, offset)
+	messages := lineMessagesWithPictures(raw, offset, inPage)
 	for i := range messages {
 		messages[i].pictures = nil
 	}
 	return messages
 }
 
-func lineMessagesWithPictures(raw []byte, offset int64) []Message {
+func lineMessagesWithPictures(raw []byte, offset int64, most limits) []Message {
 	var line conversationLine
 	if json.Unmarshal(raw, &line) != nil || line.IsSidechain || line.IsCompactSummary {
 		return nil
@@ -153,11 +165,11 @@ func lineMessagesWithPictures(raw []byte, offset int64) []Message {
 			messages = []Message{{Kind: MessagePrompt, OpensTurn: true}}
 			break
 		}
-		messages = userMessages(line.Message.Content, line.Origin)
+		messages = userMessages(line.Message.Content, line.Origin, most)
 		for i := range messages {
 			switch messages[i].Kind {
 			case MessageResult:
-				messages[i].addPatch(line.ToolUseResult)
+				messages[i].addPatch(line.ToolUseResult, most)
 			case MessageUser:
 				messages[i].OpensTurn = startsWork || !isCommand(line.Message.Content)
 			case MessageTask, MessagePeer:
@@ -165,13 +177,13 @@ func lineMessagesWithPictures(raw []byte, offset int64) []Message {
 			}
 		}
 	case line.Type == "assistant":
-		messages = assistantMessages(line.Message.Content)
+		messages = assistantMessages(line.Message.Content, most)
 		for i := range messages {
 			messages[i].Response = line.Message.ID
 			messages[i].Tokens = line.Message.Usage.OutputTokens
 		}
 	case line.Type == "attachment" && line.Attachment.Type == "queued_command":
-		messages = userMessages(line.Attachment.Prompt, line.Attachment.Origin)
+		messages = userMessages(line.Attachment.Prompt, line.Attachment.Origin, most)
 	case line.Type == "system" && line.Subtype == "compact_boundary":
 		messages = []Message{{Kind: MessageCompaction}}
 	case line.Type == "system" && line.Subtype == "turn_duration":
@@ -184,7 +196,7 @@ func lineMessagesWithPictures(raw []byte, offset int64) []Message {
 	return messages
 }
 
-func userMessages(content json.RawMessage, from origin) []Message {
+func userMessages(content json.RawMessage, from origin, most limits) []Message {
 	var messages []Message
 	for _, block := range blocks(content) {
 		if block.Type != "tool_result" {
@@ -192,7 +204,7 @@ func userMessages(content json.RawMessage, from origin) []Message {
 		}
 		text, pictures := plainText(blocks(block.Content))
 		result := Message{Kind: MessageResult, ToolID: block.ToolUseID, Images: len(pictures), pictures: pictures, Error: block.IsError}
-		result.Text, result.Cut = shorten(terminalText(text), toolLimit)
+		result.Text, result.Cut = shorten(terminalText(text), most.tool)
 		messages = append(messages, result)
 	}
 	text, pictures := plainText(blocks(content))
@@ -205,7 +217,7 @@ func userMessages(content json.RawMessage, from origin) []Message {
 			text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(inside), "</agent-message>"))
 		}
 		received := Message{Kind: MessagePeer}
-		received.Text, received.Cut = shorten(text, toolLimit)
+		received.Text, received.Cut = shorten(text, most.tool)
 		return append(messages, received)
 	}
 	if strings.HasPrefix(text, "[Request interrupted by user") {
@@ -214,7 +226,7 @@ func userMessages(content json.RawMessage, from origin) []Message {
 	if strings.HasPrefix(text, "<bash-stdout>") {
 		printed := Message{Kind: MessageOutput}
 		all := strings.TrimSpace(tagged(text, "bash-stdout") + "\n" + tagged(text, "bash-stderr"))
-		printed.Text, printed.Cut = shorten(terminalText(all), toolLimit)
+		printed.Text, printed.Cut = shorten(terminalText(all), most.tool)
 		if printed.Text == "" {
 			return messages
 		}
@@ -230,7 +242,7 @@ func userMessages(content json.RawMessage, from origin) []Message {
 		return messages
 	}
 	typed := Message{Kind: MessageUser, Images: len(pictures), pictures: pictures}
-	typed.Text, typed.Cut = shorten(text, textLimit)
+	typed.Text, typed.Cut = shorten(text, most.text)
 	return append(messages, typed)
 }
 
@@ -239,7 +251,7 @@ func isCommand(content json.RawMessage) bool {
 	return strings.HasPrefix(text, "<command-") || strings.HasPrefix(text, "<bash-input>")
 }
 
-func assistantMessages(content json.RawMessage) []Message {
+func assistantMessages(content json.RawMessage, most limits) []Message {
 	var messages []Message
 	for _, block := range blocks(content) {
 		switch block.Type {
@@ -248,10 +260,10 @@ func assistantMessages(content json.RawMessage) []Message {
 				continue
 			}
 			said := Message{Kind: MessageAssistant}
-			said.Text, said.Cut = shorten(block.Text, textLimit)
+			said.Text, said.Cut = shorten(block.Text, most.text)
 			messages = append(messages, said)
 		case "tool_use":
-			messages = append(messages, toolCall(block))
+			messages = append(messages, toolCall(block, most))
 		case "thinking", "redacted_thinking":
 			messages = append(messages, Message{Kind: MessageThinking})
 		}
@@ -259,7 +271,7 @@ func assistantMessages(content json.RawMessage) []Message {
 	return messages
 }
 
-func toolCall(block contentBlock) Message {
+func toolCall(block contentBlock, most limits) Message {
 	call := Message{Kind: MessageTool, ToolID: block.ID, Tool: block.Name}
 	var asked struct {
 		Questions []struct {
@@ -294,7 +306,7 @@ func toolCall(block contentBlock) Message {
 		}
 		return call
 	}
-	call.Input, call.Cut = inputFields(block.Input)
+	call.Input, call.Cut = inputFields(block.Input, most)
 	return call
 }
 

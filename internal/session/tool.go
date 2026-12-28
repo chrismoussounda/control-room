@@ -41,10 +41,10 @@ func members(object json.RawMessage) []member {
 	return list
 }
 
-func inputFields(input json.RawMessage) (fields []Field, cut bool) {
-	left := inputLimit
+func inputFields(input json.RawMessage, most limits) (fields []Field, cut bool) {
+	left := most.input
 	for _, m := range members(input) {
-		value, shortened := shorten(readable(m.value), min(left, toolLimit))
+		value, shortened := shorten(readable(m.value), min(left, most.tool))
 		cut = cut || shortened
 		if value == "" && shortened {
 			continue
@@ -89,14 +89,14 @@ func readable(value json.RawMessage) string {
 func indented(text string) string { return strings.ReplaceAll(text, "\n", "\n  ") }
 
 // addPatch keeps the lines a file edit changed, as Claude Code worked them out.
-func (m *Message) addPatch(result json.RawMessage) {
+func (m *Message) addPatch(result json.RawMessage, most limits) {
 	var edited struct {
 		StructuredPatch []Hunk `json:"structuredPatch"`
 	}
 	if json.Unmarshal(result, &edited) != nil {
 		return
 	}
-	left := inputLimit
+	left := most.input
 	for _, hunk := range edited.StructuredPatch {
 		kept := Hunk{OldStart: hunk.OldStart, NewStart: hunk.NewStart}
 		for _, line := range hunk.Lines {
