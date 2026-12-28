@@ -3,6 +3,7 @@ export const queryKeys = {
   journal: ["journal"] as const,
   absence: (machine: string) => ["absence", machine] as const,
   busy: (machine: string) => ["busy", machine] as const,
+  jobs: (machine: string) => ["jobs", machine] as const,
   load: (machine: string) => ["load", machine] as const,
   machines: ["machines"] as const,
   push: ["push"] as const,

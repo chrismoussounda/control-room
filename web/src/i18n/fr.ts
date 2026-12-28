@@ -220,6 +220,15 @@ export const fr = {
     shown: "Machines affichées",
     all: "Toutes les machines",
     offlineName: "{{name}} (hors ligne)",
+    jobs: {
+      title: "Travaux lourds",
+      titleOf: "Travaux lourds de {{name}}",
+      running: "En cours : {{since}}",
+      waiting: "En attente : {{since}}",
+      putFirst: "Passer en premier",
+      putFirstOf: "Passer en premier : {{what}}",
+      failed: "L'ordre n'a pas pu être changé.",
+    },
     load: {
       memory: "Mémoire libre",
       disk: "Disque libre",

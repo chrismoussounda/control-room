@@ -167,6 +167,12 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("GET /api/load", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]int{"memory": 1})
 	})
+	mux.HandleFunc("GET /api/turns", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string][]string{"jobs": {}})
+	})
+	mux.HandleFunc("POST /api/turns/{id}/first", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"first": r.PathValue("id")})
+	})
 	mux.HandleFunc("GET /api/absence", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"entries": {}})
 	})
@@ -535,6 +541,19 @@ func TestTheLoadIsRelayed(t *testing.T) {
 	f.connect(desk, stubAgent())
 	if status, body := f.do(http.MethodGet, "/api/machines/"+desk.MachineID+"/load", ""); status != http.StatusOK || body != `{"memory":1}` {
 		t.Fatalf("%d %s", status, body)
+	}
+}
+
+func TestTheJobsAreRelayed(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	f.connect(desk, stubAgent())
+	path := "/api/machines/" + desk.MachineID + "/turns"
+	if status, body := f.do(http.MethodGet, path, ""); status != http.StatusOK || body != `{"jobs":[]}` {
+		t.Errorf("list: %d %s", status, body)
+	}
+	if status, body := f.do(http.MethodPost, path+"/a%2Fb/first", ""); status != http.StatusOK || body != `{"first":"a/b"}` {
+		t.Errorf("first: %d %s", status, body)
 	}
 }
 

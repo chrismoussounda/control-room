@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useMachineRows } from "@/hooks/use-machine-rows";
 import { cn } from "@/lib/utils";
+import { JobList } from "./job-list";
 import { MachineLoad } from "./machine-load";
 
 export function MachinesList() {
@@ -51,6 +52,7 @@ export function MachinesList() {
               {row.armed ? t("machines.confirmRevoke") : t("machines.revoke")}
             </button>
             {row.online && <MachineLoad id={row.id} name={row.name} />}
+            {row.online && <JobList id={row.id} name={row.name} />}
           </li>
         ))}
       </ul>

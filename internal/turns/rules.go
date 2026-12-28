@@ -43,6 +43,8 @@ type Job struct {
 	Brief bool `json:"brief,omitempty"`
 	// GoesOn is for a brief job whose command was left in the background.
 	GoesOn bool `json:"goesOn,omitempty"`
+	// First is for a job the user put before the others: room is kept for it at once.
+	First bool `json:"first,omitempty"`
 }
 
 // waitsFor tells why a job of the list cannot start yet, or nothing when it can. The list is in the order
@@ -68,7 +70,7 @@ func waitsFor(id string, jobs []Job, free uint64, now time.Time) string {
 		}
 		memory := int64(job.Memory) //nolint:gosec // as above
 		blocked := taken.block(job)
-		patient := now.Sub(job.AskedAt) <= patience
+		patient := !job.First && now.Sub(job.AskedAt) <= patience
 		fits := memory == 0 || memory <= room
 		if job.ID == id {
 			switch {

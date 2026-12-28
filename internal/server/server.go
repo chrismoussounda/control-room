@@ -33,6 +33,7 @@ type Deps struct {
 	Launcher  TerminalLauncher
 	Terminals *terminal.Manager
 	Busy      BusyKeeper
+	Turns     TurnBook
 }
 
 // New is the API for a browser on the same machine.
@@ -68,6 +69,7 @@ func API(deps Deps) http.Handler {
 	terminalRoutes(mux, deps)
 	busyRoutes(mux, deps)
 	loadRoutes(mux, deps)
+	turnRoutes(mux, deps)
 	return mux
 }
 
