@@ -44,7 +44,7 @@ The name of a session opens its conversation, which follows what is said while t
 
 The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal, or its conversation if it runs in none. The page can be installed as an app from the browser's menu.
 
-Under each connected machine, the same page gives its free memory and disk, with a warning when less than 10 GB of disk is left, and the sessions whose programs use the most memory, Claude Code itself not counted. The figures are measured on Windows only; other machines show none.
+Under each connected machine, the same page gives its free memory and disk, with a warning when less than 10 GB of disk is left, and the sessions whose programs use the most memory, Claude Code itself not counted. The figures are measured on Windows and Linux, where a memory limit set on the user or the service counts as the memory of the machine; other machines show none.
 
 On the same page, **I'm busy** tells every connected machine that you cannot answer. The sessions there go on without you: a question is sent back to the session, which checks the choices, picks one and writes down why; pushes, pull requests, merges, deletions and the like are held until **I'm back**; a session that stops on a question goes on once. This is a net under the rules you give your sessions and no wall: a script that does it goes through. Each absence starts a new list of what was done meanwhile, under the button. Claude Code asks the agent through hooks, in the `settings.json` of every profile folder; they do nothing while you are not busy.
 
@@ -78,9 +78,9 @@ Builds and test suites of several sessions can run together as long as the machi
 bin/agent run -memory 700 -what "web tests" -- pnpm test
 ```
 
-It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for five minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. A job that ends or is killed gives its place back; on Windows, killing `agent run` ends its command too.
+It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for five minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. A job that ends or is killed gives its place back; on Windows and Linux, killing `agent run` ends its command too.
 
-`-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait; the Machines page shows them too, and there one that waits can be put first. The memory is measured on Windows only: elsewhere jobs wait for what they name with `-needs` alone.
+`-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait; the Machines page shows them too, and there one that waits can be put first. The memory is measured on Windows and Linux: elsewhere jobs wait for what they name with `-needs` alone.
 
 To make the heavy commands of a project wait without `agent run` in front, list them in `.regie/heavy.json` at its root, with the memory each needs in MB; the first `match` that fits counts. It is a regular expression for one program with its arguments, those in quotes left out; start it with `^`, or it also fits a command that only names the program, as `grep vitest` does:
 
@@ -138,9 +138,9 @@ bin/agent check status
 
 A result is kept for the content that was checked and the text of the check: a rebase that changes no file keeps it, and a check stopped before its end is told as cut, never as passed. The results and the logs are beside the agent's config, in `agent.json.checks`.
 
-## Start with Windows
+## Start with the machine
 
-`agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.
+`agent autostart on` and `hub autostart on` start the program without a window each time you sign in to Windows, with the flags given after `on` (those of `connect` and of `serve`); `autostart off` takes it back. What it says goes to a log file beside the config or the database, by default `agent.json.log` and `hub.db.log` in `%AppData%\regie`. On Linux they add a systemd unit of the user, `regie-agent.service` or `regie-hub.service`, and the files are in `~/.config/regie`; `loginctl enable-linger` makes it start with the machine, before anyone signs in, and `systemctl --user start regie-agent` starts it at once. Claude Code is looked for in the `PATH` you had when you turned it on. One agent runs per config: a second `agent connect` says so and stops, and `agent enrol` moves the running one to the new hub. It runs the binary from the folder it is in, so put that where it can stay.
 
 ## Reach it from other devices
 

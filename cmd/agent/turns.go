@@ -59,6 +59,16 @@ func runInTurn(ctx context.Context, args []string) error {
 		*what = strings.Join(flags.Args(), " ")
 	}
 
+	letGo, err := endWithThisProcess()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// A job that was stopped may leave programs behind: they end with this process.
+		if ctx.Err() == nil {
+			letGo()
+		}
+	}()
 	job := newJob(*what, *needs)
 	job.Memory = *memory << 20
 	if outer, nested := os.LookupEnv(heldVariable); nested {
@@ -75,11 +85,6 @@ func runInTurn(ctx context.Context, args []string) error {
 		return err
 	}
 	defer done()
-	letGo, err := endWithThisProcess()
-	if err != nil {
-		return err
-	}
-	defer letGo()
 	return command.Run()
 }
 
