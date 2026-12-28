@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,6 +90,24 @@ func TestADeviceHearsOnceOfASessionThatBeginsToWait(t *testing.T) {
 	if got := n.next(t); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
+}
+
+func TestADeviceHearsOnceOfARequestAndNotOfOneAnsweredAtOnce(t *testing.T) {
+	f := newFixture(t)
+	n := withNotifier(f, 50*time.Millisecond)
+	_, says := linkedMachine(f)
+	const asking = `{"id":"b","pid":2,"name":"shop","status":"busy","statusSince":"2026-12-26T09:01:00Z","asks":[{"id":"r1","action":"push","title":"feat: two","project":"shop","askedAt":"2026-12-26T09:02:00Z"}]}`
+	says(atWork)
+	says(asking)
+	want := push.Message{Title: "shop · desk", Body: "push: feat: two", Tag: "r1", Path: "/machines/m1/approvals/r1"}
+	if got := n.next(t); got != want {
+		t.Fatalf("notified of %+v", got)
+	}
+	says(asking)
+	n.none(t)
+	says(strings.ReplaceAll(asking, "r1", "r2"))
+	says(atWork)
+	n.none(t)
 }
 
 func TestAQuestionIsNoNewsAfterAQuietWhile(t *testing.T) {
