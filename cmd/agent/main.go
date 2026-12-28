@@ -42,7 +42,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|ask|check> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|ask|check|best-profile> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -77,6 +77,8 @@ func main() {
 		err = askCommand(ctx, flag.Args()[1:], os.Stdout)
 	case "check":
 		err = checkCommand(ctx, flag.Args()[1:], os.Stdout)
+	case "best-profile":
+		err = bestProfile(ctx, os.Stdout)
 	default:
 		stop()
 		flag.Usage()
@@ -142,6 +144,28 @@ func statusLine(input io.Reader, output io.Writer) error {
 	return err
 }
 
+func bestProfile(ctx context.Context, output io.Writer) error {
+	lister, err := newLister()
+	if err != nil {
+		return err
+	}
+	best, err := server.BestProfile(ctx, server.Deps{Profiles: lister.Profiles, Limits: limitsUnder(lister.Home), Working: lister.Working})
+	if err != nil {
+		return err
+	}
+	if best == "" {
+		return errors.New("no profile has known limits and room left")
+	}
+	_, err = fmt.Fprintln(output, best)
+	return err
+}
+
+func limitsUnder(home string) func(profile string) (limits.Limits, error) {
+	return func(profile string) (limits.Limits, error) {
+		return limits.Read(filepath.Join(home, "."+profile), time.Now())
+	}
+}
+
 func busyHook(args []string, input io.Reader, output io.Writer) error {
 	flags := flag.NewFlagSet("busy-hook", flag.ContinueOnError)
 	config := configFlag(flags)
@@ -196,10 +220,8 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Messages: lister,
 		Feed:     feed,
 		Profiles: lister.Profiles,
-		Limits: func(profile string) (limits.Limits, error) {
-			return limits.Read(filepath.Join(lister.Home, "."+profile), time.Now())
-		},
-		Working: lister.Working,
+		Limits:   limitsUnder(lister.Home),
+		Working:  lister.Working,
 		Load: func(ctx context.Context) (load.Machine, error) {
 			sessions, err := lister.List(ctx)
 			if err != nil {

@@ -40,6 +40,8 @@ Under the form, each Claude profile shows what is left of its five-hour and week
 { "statusLine": { "type": "command", "command": "C:/path/to/bin/agent.exe status-line" } }
 ```
 
+`agent best-profile` prints the name of the profile the form would start on, for a script that opens a session by itself; it ends with an error when no profile has known limits and room left.
+
 The name of a session opens its conversation, which follows what is said while the page is open; long texts are shortened, with **Show all** to read the rest, up to 512 KB. Pictures typed or read there show as thumbnails that open full screen. Each tool call shows what it did in a few lines and opens on the rest: a command with its output, an edit as a diff, a checklist. While the session works, a line at the end tells what it is doing, for how long and with how many output tokens; Claude Code writes its transcript block by block, so an answer appears one block at a time. A session opened by hand can only be read there until **Take over** moves it: the agent ends the original Claude process, leaves the programs it had started alone, and goes on with the same session in a terminal of its own. A session at work or waiting for an answer asks for a second press, since what it is doing, or its question, is cut.
 
 The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal, or its conversation if it runs in none. The page can be installed as an app from the browser's menu.
