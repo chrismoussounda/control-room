@@ -64,7 +64,7 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	}
 	request := approvals.Request{
 		ID: rand.Text(), Action: action, Place: place, Title: *title, Checks: *checks,
-		Process: processOf(os.Getpid()), AskedAt: time.Now().UTC(),
+		Process: processOf(os.Getpid()), Session: surroundingSession(), AskedAt: time.Now().UTC(),
 	}
 	if request.Title == "" {
 		request.Title = commits[0].Subject
@@ -97,6 +97,18 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	}
 	_, err = fmt.Fprintf(output, "the user said yes in Régie: %s %s at %s, and nothing else\n", action, place.Branch, place.Commit)
 	return err
+}
+
+// asksOf reads nothing when it fails: the sessions are listed all the same.
+func asksOf(book *approvals.Book) map[int][]session.Ask {
+	asks := map[int][]session.Ask{}
+	requests, _ := book.Waiting()
+	for _, request := range requests {
+		asks[request.Session.PID] = append(asks[request.Session.PID], session.Ask{
+			ID: request.ID, Action: string(request.Action), Title: request.Title, Project: request.Project(), AskedAt: request.AskedAt,
+		})
+	}
+	return asks
 }
 
 func openApprovals(config string) *approvals.Book {

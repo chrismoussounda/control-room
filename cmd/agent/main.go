@@ -184,6 +184,8 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 	}
 	terminals := terminal.NewManager()
 	lister.TerminalOf = terminals.Holding
+	requests := openApprovals(config)
+	lister.Asks = func() map[int][]session.Ask { return asksOf(requests) }
 	feed := session.NewFeed()
 	go feed.Run(ctx, lister, sessionRefresh)
 	launcher := terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()}
@@ -212,7 +214,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Terminals: terminals,
 		Busy:      busy.Beside(config),
 		Turns:     openBook(config),
-		Approvals: openApprovals(config),
+		Approvals: requests,
 	}, terminals.CloseAll, nil
 }
 

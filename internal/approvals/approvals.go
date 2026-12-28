@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"time"
 
@@ -34,6 +35,8 @@ type Request struct {
 	Checks string `json:"checks,omitempty"`
 	// Process is the one that waits for the answer; the request ends with it.
 	Process turns.Process `json:"process"`
+	// Session is the Claude session it was asked from, if any.
+	Session turns.Process `json:"session"`
 	AskedAt time.Time     `json:"askedAt"`
 	Answer  *Answer       `json:"answer,omitempty"`
 }
@@ -65,6 +68,8 @@ func (b *Book) Waiting() ([]Request, error) {
 	requests, err := b.all()
 	return slices.DeleteFunc(requests, func(request Request) bool { return request.Answer != nil }), err
 }
+
+func (r Request) Project() string { return path.Base(r.Folder) }
 
 func (b *Book) Find(id string) (Request, error) {
 	requests, err := b.all()

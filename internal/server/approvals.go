@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"path"
 	"strings"
 	"time"
 
@@ -95,7 +94,7 @@ func approvalRoutes(mux *http.ServeMux, deps Deps) {
 
 func viewOf(request approvals.Request) approvalView {
 	return approvalView{
-		ID: request.ID, Action: request.Action, Project: path.Base(request.Folder), Branch: request.Branch,
+		ID: request.ID, Action: request.Action, Project: request.Project(), Branch: request.Branch,
 		Commit: request.Commit, Base: request.Base, Title: request.Title, AskedAt: request.AskedAt,
 	}
 }
