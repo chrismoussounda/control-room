@@ -1,0 +1,106 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"time"
+
+	"github.com/chrismoussounda/control-room/internal/approvals"
+	"github.com/chrismoussounda/control-room/internal/session"
+)
+
+const (
+	saidNo     = 3
+	askedStale = 4
+)
+
+var errSaidNo = errors.New("the user said no")
+
+func askCommand(ctx context.Context, args []string, output io.Writer) error {
+	usage := errors.New("usage: agent ask <push|pr|merge> [-base name] [-title text] [-body-file file] [-checks text]")
+	if len(args) == 0 {
+		return usage
+	}
+	action := approvals.Action(args[0])
+	switch action {
+	case approvals.Push, approvals.PullRequest, approvals.Merge:
+	default:
+		return usage
+	}
+	flags := flag.NewFlagSet("ask "+args[0], flag.ContinueOnError)
+	config := configFlag(flags)
+	base := flags.String("base", "", "what the work is compared with; found by itself when empty")
+	title := flags.String("title", "", "title of the pull request, or what this is about; the last commit's when empty")
+	bodyFile := flags.String("body-file", "", "file that holds the text of the pull request")
+	checks := flags.String("checks", "", "the checks that were run and their results")
+	if help, err := parse(flags, args[1:]); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	if flags.NArg() > 0 {
+		return fmt.Errorf("%q is not expected; %w", flags.Arg(0), usage)
+	}
+	place, err := approvals.Look(ctx, ".", action, *base)
+	if err != nil {
+		return err
+	}
+	commits, err := place.Commits(ctx)
+	if err != nil {
+		return err
+	}
+	counts, err := place.Counts(ctx)
+	if err != nil {
+		return err
+	}
+	if len(commits) == 0 {
+		return fmt.Errorf("%s has nothing more than %s", place.Branch, place.Base)
+	}
+	request := approvals.Request{
+		ID: rand.Text(), Action: action, Place: place, Title: *title, Checks: *checks,
+		Process: processOf(os.Getpid()), AskedAt: time.Now().UTC(),
+	}
+	if request.Title == "" {
+		request.Title = commits[0].Subject
+	}
+	if *bodyFile != "" {
+		body, err := os.ReadFile(*bodyFile)
+		if err != nil {
+			return err
+		}
+		request.Body = string(body)
+	}
+
+	book := openApprovals(*config)
+	if err := book.Ask(ctx, request); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "asked the user in Régie: %s %s at %.10s, %d commits; waiting for the answer\n", action, place.Branch, place.Commit, counts.Commits)
+	if counts.Replaces > 0 {
+		fmt.Fprintf(os.Stderr, "the user is told that this push takes %d commits away from origin\n", counts.Replaces)
+	}
+	answer, err := book.Wait(ctx, request.ID)
+	if err != nil {
+		return err
+	}
+	if answer.Word != "" {
+		fmt.Fprintf(output, "the user's words: %s\n", answer.Word) //nolint:errcheck // the exit code tells the answer
+	}
+	if !answer.Yes {
+		return errSaidNo
+	}
+	_, err = fmt.Fprintf(output, "the user said yes in Régie: %s %s at %s, and nothing else\n", action, place.Branch, place.Commit)
+	return err
+}
+
+func openApprovals(config string) *approvals.Book {
+	book := approvals.Beside(config)
+	book.Alive, book.Head = session.Alive, approvals.Head
+	return book
+}

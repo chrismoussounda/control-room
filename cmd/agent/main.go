@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
+	"github.com/chrismoussounda/control-room/internal/approvals"
 	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/busy"
@@ -41,7 +42,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|ask> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -72,6 +73,8 @@ func main() {
 		err = turnHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "turn":
 		err = turnCommand(ctx, flag.Args()[1:], os.Stdout)
+	case "ask":
+		err = askCommand(ctx, flag.Args()[1:], os.Stdout)
 	default:
 		stop()
 		flag.Usage()
@@ -82,14 +85,22 @@ func main() {
 	if errors.As(err, &ended) {
 		os.Exit(ended.ExitCode())
 	}
-	if errors.Is(err, turns.ErrWaitedTooLong) {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(waitedTooLong)
-	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
+}
+
+func exitCode(err error) int {
+	switch {
+	case errors.Is(err, errSaidNo):
+		return saidNo
+	case errors.Is(err, approvals.ErrMoved):
+		return askedStale
+	case errors.Is(err, turns.ErrWaitedTooLong):
+		return waitedTooLong
+	}
+	return 1
 }
 
 func newLister() (session.Lister, error) {
