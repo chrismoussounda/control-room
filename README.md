@@ -44,6 +44,8 @@ The name of a session opens its conversation, which follows what is said while t
 
 The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal, or its conversation if it runs in none. The page can be installed as an app from the browser's menu.
 
+Under each connected machine, the same page gives its free memory and disk, with a warning when less than 10 GB of disk is left, and the sessions whose programs use the most memory, Claude Code itself not counted. The figures are measured on Windows only; other machines show none.
+
 On the same page, **I'm busy** tells every connected machine that you cannot answer. The sessions there go on without you: a question is sent back to the session, which checks the choices, picks one and writes down why; pushes, pull requests, merges, deletions and the like are held until **I'm back**; a session that stops on a question goes on once. This is a net under the rules you give your sessions and no wall: a script that does it goes through. Each absence starts a new list of what was done meanwhile, under the button. Claude Code asks the agent through hooks, in the `settings.json` of every profile folder; they do nothing while you are not busy.
 
 ```json
