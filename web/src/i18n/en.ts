@@ -205,6 +205,28 @@ export const en: typeof fr = {
     all: "All machines",
     offlineName: "{{name}} (offline)",
   },
+  busy: {
+    title: "Your presence",
+    start: "I'm busy",
+    stop: "I'm back",
+    hint: "While you are busy, the sessions go on without waiting for your answers; pushes, PRs, merges and deletions wait for your return.",
+    on: "Busy: {{since}}. Pushes, PRs, merges and deletions wait for your return.",
+    partly: "Busy on {{machines}} only.",
+    unreached: "Offline, keeps its state: {{machines}}.",
+    offline: "No machine is connected.",
+    failed: "Not every machine took the change.",
+    unchecked: "The state of a machine could not be read.",
+  },
+  absence: {
+    title: "While you were away",
+    failed: "The journal of a machine could not be read.",
+    kinds: {
+      question: "Question settled without you",
+      held: "Command held back",
+      relaunch: "Session sent on",
+      outcome: "Answer after that",
+    },
+  },
   notifications: {
     title: "This device",
     start: "Turn notifications on",

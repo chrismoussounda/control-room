@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { SectionHeading } from "@/components/layout/section-heading";
+import { AbsenceList } from "./absence-list";
+import { BusyPanel } from "./busy-panel";
 import { EnrolPanel } from "./enrol-panel";
 import { JournalList } from "./journal-list";
 import { MachinesList } from "./machines-list";
@@ -17,6 +19,11 @@ export function MachinesScreen() {
       >
         {t("terminals.back")}
       </Link>
+      <section aria-labelledby="busy-title">
+        <SectionHeading id="busy-title" title={t("busy.title")} />
+        <BusyPanel />
+        <AbsenceList />
+      </section>
       <section aria-labelledby="machines-title">
         <SectionHeading id="machines-title" title={t("machines.title")} />
         <MachinesList />

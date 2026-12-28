@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/agent"
 	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
+	"github.com/chrismoussounda/control-room/internal/busy"
 	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/server"
@@ -36,7 +38,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -59,6 +61,8 @@ func main() {
 		err = autostartCommand(flag.Args()[1:])
 	case "status-line":
 		err = statusLine(os.Stdin, os.Stdout)
+	case "busy-hook":
+		err = busyHook(flag.Args()[1:], os.Stdin, os.Stdout)
 	default:
 		stop()
 		flag.Usage()
@@ -108,6 +112,35 @@ func statusLine(input io.Reader, output io.Writer) error {
 	return err
 }
 
+func busyHook(args []string, input io.Reader, output io.Writer) error {
+	flags := flag.NewFlagSet("busy-hook", flag.ContinueOnError)
+	config := configFlag(flags)
+	if help, err := parse(flags, args); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
+	keeper := busy.Beside(*config)
+	state, err := keeper.Read()
+	if err != nil || !state.Busy {
+		return err
+	}
+	event, err := busy.ReadEvent(input)
+	if err != nil {
+		return err
+	}
+	answer, err := keeper.Handle(event, time.Now())
+	if answer == nil {
+		return err
+	}
+	if err != nil {
+		// Claude Code drops the answer of a hook that fails.
+		fmt.Fprintln(os.Stderr, err)
+	}
+	return json.NewEncoder(output).Encode(answer)
+}
+
 func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
 	if err := flags.Parse(args); err != nil {
 		return errors.Is(err, flag.ErrHelp), err
@@ -116,7 +149,7 @@ func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
 }
 
 // The returned stop closes every terminal the API started.
-func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
+func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(), err error) {
 	lister, err := newLister()
 	if err != nil {
 		return server.Deps{}, nil, err
@@ -138,19 +171,21 @@ func newDeps(ctx context.Context) (deps server.Deps, stop func(), err error) {
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
 		Launcher:  launcher,
 		Terminals: terminals,
+		Busy:      busy.Beside(config),
 	}, terminals.CloseAll, nil
 }
 
 func serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := flags.String("addr", "127.0.0.1:7421", "loopback address to listen on")
+	config := configFlag(flags)
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
 		}
 		return err
 	}
-	deps, stop, err := newDeps(ctx)
+	deps, stop, err := newDeps(ctx, *config)
 	if err != nil {
 		return err
 	}
@@ -165,7 +200,7 @@ func configFlag(flags *flag.FlagSet) *string {
 	if err != nil {
 		path = "agent.json"
 	}
-	return flags.String("config", path, "file that keeps this machine's hub and token")
+	return flags.String("config", path, "file that keeps this machine's hub and token; the busy state is kept beside it")
 }
 
 func enrol(ctx context.Context, args []string) error {
@@ -238,7 +273,7 @@ func connect(ctx context.Context, args []string) error {
 	} else {
 		defer release()
 	}
-	deps, stop, err := newDeps(ctx)
+	deps, stop, err := newDeps(ctx, *config)
 	if err != nil {
 		return err
 	}

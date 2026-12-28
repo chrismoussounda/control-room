@@ -1,6 +1,8 @@
 export const queryKeys = {
   auth: ["auth"] as const,
   journal: ["journal"] as const,
+  absence: (machine: string) => ["absence", machine] as const,
+  busy: (machine: string) => ["busy", machine] as const,
   machines: ["machines"] as const,
   push: ["push"] as const,
   messages: (machine: string, session: string) =>

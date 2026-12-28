@@ -23,6 +23,7 @@ func TestOnlyAgentAndLoginRoutesAreOpenToAStranger(t *testing.T) {
 		{http.MethodDelete, "/api/machines/" + desk.MachineID, http.StatusUnauthorized},
 		{http.MethodGet, "/api/machines/" + desk.MachineID + "/profiles", http.StatusUnauthorized},
 		{http.MethodPost, "/api/machines/" + desk.MachineID + "/terminals", http.StatusUnauthorized},
+		{http.MethodPut, "/api/machines/" + desk.MachineID + "/busy", http.StatusUnauthorized},
 		{http.MethodPost, "/api/auth/codes", http.StatusUnauthorized},
 		{http.MethodGet, "/api/unknown", http.StatusUnauthorized},
 	}
