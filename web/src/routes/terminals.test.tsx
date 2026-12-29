@@ -91,6 +91,7 @@ it("shows the room of each profile and starts on the best one until a field is t
           claude: { fiveHour: window(90), sevenDay: window(40) },
           "claude-profile3": { fiveHour: window(10) },
         },
+        working: { claude: 2 },
         best,
       }),
     ),
@@ -106,7 +107,7 @@ it("shows the room of each profile and starts on the best one until a field is t
   });
   const [first, second] = within(rooms).getAllByRole("listitem");
   expect(first).toHaveTextContent(
-    /claude5h: 10% left.*week: 60% left$/,
+    /claude5h: 10% left.*week: 60% left, resets .*2 sessions at work counted$/,
   );
   expect(second).toHaveTextContent(/5h: 90% left.*advised$/);
 

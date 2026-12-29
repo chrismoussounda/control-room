@@ -16,6 +16,7 @@ it("tells what is left to each profile whose limits are known", () => {
       "claude-profile3": { fiveHour: { used: 0, resetsAt: later } },
     },
     best: "claude-profile3",
+    working: { claude: 2 },
   });
 
   expect(profileRooms(answer, now)).toEqual([
@@ -25,6 +26,8 @@ it("tells what is left to each profile whose limits are known", () => {
       fiveHour: 77,
       week: 0,
       fiveHourReset: new Date(later),
+      weekReset: new Date(later),
+      working: 2,
     },
     {
       profile: "claude-profile3",
@@ -32,6 +35,8 @@ it("tells what is left to each profile whose limits are known", () => {
       fiveHour: 100,
       week: undefined,
       fiveHourReset: undefined,
+      weekReset: undefined,
+      working: 0,
     },
   ]);
 });
