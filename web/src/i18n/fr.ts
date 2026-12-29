@@ -85,9 +85,9 @@ export const fr = {
     confirmTakeOver: "Confirmer",
     takingOver: "Reprise en cours…",
     cutsWork:
-      "Cette session travaille : prendre la main coupe ce qui est en cours.",
+      "Cette session travaille : prendre la main coupe ce qui est en cours, puis Claude continue.",
     cutsQuestion:
-      "Cette session attend une réponse : prendre la main annule sa question, que Claude devra reposer.",
+      "Cette session attend une réponse : prendre la main annule sa question, puis Claude la repose.",
     reply: {
       title: "Répondre",
       message: "Message à Claude",

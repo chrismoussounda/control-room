@@ -91,11 +91,13 @@ func TestSpecRejectsBadRequests(t *testing.T) {
 }
 
 func TestSpecGoesOnWithASession(t *testing.T) {
-	spec, err := testLauncher(t.TempDir()).Spec(Request{Kind: KindClaude, Profile: "claude", Resume: "abc"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(spec.Args, []string{"--resume", "abc"}) {
-		t.Errorf("args %q", spec.Args)
+	for prompt, want := range map[string][]string{"": {"--resume", "abc"}, "go on": {"--resume", "abc", "go on"}} {
+		spec, err := testLauncher(t.TempDir()).Spec(Request{Kind: KindClaude, Profile: "claude", Resume: "abc", Prompt: prompt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(spec.Args, want) {
+			t.Errorf("args %q, want %q", spec.Args, want)
+		}
 	}
 }

@@ -27,6 +27,8 @@ type Request struct {
 	Rows    int    `json:"rows"`
 	// Resume is the id of the session Claude goes on with; only the agent itself sets it.
 	Resume string `json:"-"`
+	// Prompt is what the resumed session is told at once; only the agent itself sets it.
+	Prompt string `json:"-"`
 }
 
 type Launcher struct {
@@ -66,6 +68,9 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 		spec.Command = "claude"
 		if req.Resume != "" {
 			spec.Args = []string{"--resume", req.Resume}
+			if req.Prompt != "" {
+				spec.Args = append(spec.Args, req.Prompt)
+			}
 		}
 		spec.Env = withoutProfile(outsideSession(l.Environ()))
 		// With the variable set, Claude Code reads its global settings inside the folder, which the

@@ -85,9 +85,10 @@ export const en: typeof fr = {
     takeOver: "Take over",
     confirmTakeOver: "Confirm",
     takingOver: "Taking over…",
-    cutsWork: "This session is at work: taking over cuts what it is doing.",
+    cutsWork:
+      "This session is at work: taking over cuts what it is doing, then Claude goes on.",
     cutsQuestion:
-      "This session waits for your answer: taking over drops its question, which Claude will have to ask again.",
+      "This session waits for your answer: taking over drops its question, then Claude asks it again.",
     reply: {
       title: "Reply",
       message: "Message to Claude",
