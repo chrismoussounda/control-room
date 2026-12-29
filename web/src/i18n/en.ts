@@ -78,6 +78,7 @@ export const en: typeof fr = {
     empty: "Nothing has been said in this session yet.",
     failed: "The conversation could not be refreshed.",
     ended: "Session closed",
+    offline: "Machine offline",
     older: "Earlier messages",
     olderFailed: "The earlier messages could not be loaded. Try again.",
     newest: "Latest messages",

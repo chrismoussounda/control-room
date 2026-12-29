@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { hubAnswers, sessionsFrame } from "@/test/hub";
+import { desk, hubAnswers, machinesFrame, sessionsFrame } from "@/test/hub";
 import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
@@ -102,6 +102,24 @@ it("opens the conversation of a session from the list", async () => {
   expect(talk.querySelector("img")).toBeNull();
   expect(screen.getByRole("heading", { name: "bank" })).toBeInTheDocument();
   expect(screen.getByText("Working")).toBeInTheDocument();
+});
+
+it("tells a machine that is offline from a session that is closed", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  renderApp("/machines/m1/sessions/a");
+  expect(await screen.findByText("Working")).toBeInTheDocument();
+  const hubSays = (online: boolean) =>
+    channel.clients.forEach((client) => {
+      client.send(machinesFrame([{ ...desk, online }]));
+      client.send(sessionsFrame("m1", []));
+    });
+
+  hubSays(false);
+  expect(await screen.findByText("Machine offline")).toBeInTheDocument();
+  expect(screen.queryByText("Session closed")).not.toBeInTheDocument();
+
+  hubSays(true);
+  expect(await screen.findByText("Session closed")).toBeInTheDocument();
 });
 
 it("adds what is said while the page is open", async () => {

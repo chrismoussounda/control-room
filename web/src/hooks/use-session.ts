@@ -1,12 +1,18 @@
 import { findSession } from "@/lib/session-order";
 import { useChannelStore } from "@/stores/channel";
+import { useMachines } from "./use-machines";
 
 export function useSession(machineId: string, id: string) {
   const session = useChannelStore((state) =>
     findSession(state.sessions[machineId], id),
   );
-  const ended = useChannelStore(
+  const machines = useMachines();
+  const missing = useChannelStore(
     (state) => state.sessions[machineId] !== undefined && !session,
   );
-  return { session, ended };
+  // The hub also empties the list of a machine that it lost: its sessions may still be open.
+  const offline =
+    !session &&
+    machines.data?.find(({ id }) => id === machineId)?.online === false;
+  return { session, offline, ended: missing && !offline };
 }

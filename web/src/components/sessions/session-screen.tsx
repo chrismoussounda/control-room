@@ -26,7 +26,7 @@ export function SessionScreen({
 }) {
   const { t } = useTranslation();
   const statusLabel = useStatusLabel();
-  const { session, ended } = useSession(machineId, id);
+  const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const { atBottom, toBottom, barRef } = useStickToBottom(
@@ -61,7 +61,9 @@ export function SessionScreen({
             ? t("conversation.takingOver")
             : session
               ? statusLabel(session.status)
-              : ended && t("conversation.ended")}
+              : offline
+                ? t("conversation.offline")
+                : ended && t("conversation.ended")}
         </p>
         {terminalId && (
           <Link

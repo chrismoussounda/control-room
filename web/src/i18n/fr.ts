@@ -76,6 +76,7 @@ export const fr = {
     empty: "Rien n'a encore été dit dans cette session.",
     failed: "La conversation n'a pas pu être actualisée.",
     ended: "Session fermée",
+    offline: "Machine hors ligne",
     older: "Messages précédents",
     olderFailed:
       "Les messages précédents n'ont pas pu être chargés. Réessayez.",
