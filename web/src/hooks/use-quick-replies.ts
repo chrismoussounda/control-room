@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import type { TerminalKey } from "@/lib/terminal-keys";
 
 const answerLimit = 3_000;
 
 // Until the hub shows what an answer changed, a second tap could answer the next question unread.
-export function useQuickReplies(press: (key: TerminalKey) => void) {
+export function useQuickReplies<Reply>(press: (reply: Reply) => void) {
   const [held, setHeld] = useState(false);
 
   useEffect(() => {
@@ -14,7 +13,7 @@ export function useQuickReplies(press: (key: TerminalKey) => void) {
   }, [held]);
 
   return {
-    choose(choice: TerminalKey) {
+    choose(choice: Reply) {
       setHeld(true);
       press(choice);
     },

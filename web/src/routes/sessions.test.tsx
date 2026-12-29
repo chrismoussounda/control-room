@@ -1,10 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, expect, it, vi } from "vitest";
-import { hubAnswers } from "@/test/hub";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { hubAnswers, sessionsFrame } from "@/test/hub";
+import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
-import { server } from "@/test/server";
+import { channel, server } from "@/test/server";
 
 // xterm draws on a canvas and measures fonts, which jsdom cannot do.
 vi.mock("@/hooks/use-terminal-stream", () => ({
@@ -14,6 +15,8 @@ vi.mock("@/hooks/use-terminal-stream", () => ({
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 const session = {
   profile: "claude-profile3",
@@ -274,18 +277,265 @@ function takeoverAnswers(answers: number[]) {
   return asked;
 }
 
-it("takes over an idle session at once and shows its terminal", async () => {
+it("stays in the conversation of the session it took over", async () => {
   sessionAnswers(() => latest, { status: "idle" });
+  let sessionsAre: (sessions: unknown[]) => void = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      sessionsAre = (sessions) => client.send(sessionsFrame("m1", sessions));
+    }),
+  );
   const asked = takeoverAnswers([]);
   const user = userEvent.setup();
   renderApp("/machines/m1/sessions/a");
 
   await user.click(await screen.findByRole("button", { name: "Take over" }));
+  expect(await screen.findByRole("link", { name: "Terminal" })).toHaveAttribute(
+    "href",
+    "/machines/m1/terminals/t9",
+  );
+  sessionsAre([]);
+  expect(await screen.findByRole("status")).toHaveTextContent("Taking over…");
+  expect(await screen.findByText(/Fix the/)).toBeInTheDocument();
+
+  sessionsAre([{ ...session, status: "idle", terminalId: "t9" }]);
+  expect(
+    await screen.findByRole("textbox", { name: "Message to Claude" }),
+  ).toBeInTheDocument();
+  sessionsAre([]);
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent("Session closed"),
+  );
+  expect(asked).toEqual([{ confirmed: false }]);
+});
+
+function replyAnswers(answers: number[]) {
+  const asked: unknown[] = [];
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/reply", async ({ request }) => {
+      asked.push(await request.json());
+      return new HttpResponse(null, { status: answers.shift() ?? 204 });
+    }),
+  );
+  return asked;
+}
+
+it("sends a message from the conversation, and keeps one that was refused", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const asked = replyAnswers([409]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  await user.type(box, "Go on{Shift>}{Enter}{/Shift}please{Enter}");
+  expect(await screen.findByText(/has just moved on/)).toBeInTheDocument();
+  expect(box).toHaveValue("Go on\nplease");
+
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(box).toHaveValue(""));
+  expect(screen.queryByText(/has just moved on/)).toBeNull();
+  expect(screen.getByText(/Claude reads it as soon/)).toBeInTheDocument();
+  expect(asked).toEqual([{ text: "Go on\nplease" }, { text: "Go on\nplease" }]);
+});
+
+it("makes Enter a new line on a phone", async () => {
+  onAPhone();
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const asked = replyAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  await user.type(box, "one{Enter}two");
+  expect(box).toHaveValue("one\ntwo");
+  expect(asked).toEqual([]);
+});
+
+const question = {
+  ...latest,
+  messages: [
+    {
+      id: "50-0",
+      kind: "tool",
+      at,
+      toolId: "1",
+      tool: "AskUserQuestion",
+      questions: [{ question: "Which one?", options: ["Red", "Blue"] }],
+    },
+  ],
+};
+
+it("answers the question it shows, and only that one", async () => {
+  sessionAnswers(() => question, {
+    status: "waiting",
+    waitingFor: "input needed",
+    terminalId: "t1",
+  });
+  const asked = replyAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const replies = await screen.findByRole("toolbar", { name: "Quick replies" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await user.click(within(replies).getByRole("button", { name: "Choice 2" }));
+  await waitFor(() =>
+    expect(asked).toEqual([{ choice: "2", since: "2026-12-26T10:00:00.000Z" }]),
+  );
+});
+
+it.each([
+  ["a permission that opened after the question", "permission prompt", 1],
+  ["several questions of one call", "input needed", 2],
+])("leaves %s to the terminal", async (_, waitingFor, questions) => {
+  const [call] = question.messages;
+  const messages = [
+    { ...call, questions: Array(questions).fill(call.questions[0]) },
+  ];
+  sessionAnswers(() => ({ ...question, messages }), {
+    status: "waiting",
+    waitingFor,
+    terminalId: "t1",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  expect((await screen.findAllByText("Which one?")).length).toBe(questions);
+  expect(
+    screen.getByRole("link", { name: "See the choices in the terminal" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("toolbar")).toBeNull();
+});
+
+it("holds the choices back until the conversation is read again after a new wait", async () => {
+  const waits = {
+    status: "waiting",
+    waitingFor: "input needed",
+    terminalId: "t1",
+  };
+  let fails = false;
+  sessionAnswers(() => question, waits);
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/messages", () =>
+      fails ? new HttpResponse(null, { status: 503 }) : undefined,
+    ),
+  );
+  let sessionsAre: (sessions: unknown[]) => void = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      sessionsAre = (sessions) => client.send(sessionsFrame("m1", sessions));
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+  await screen.findByRole("toolbar", { name: "Quick replies" });
+
+  fails = true;
+  sessionsAre([{ ...session, ...waits, statusSince: "2026-12-26T10:05:00Z" }]);
+
+  await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  expect(screen.getByText("Which one?")).toBeInTheDocument();
+});
+
+it("does not offer to send again a message that is typed in the terminal", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  replyAnswers([202]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  await user.type(box, "Go on{Enter}");
 
   expect(
-    await screen.findByRole("heading", { name: taken.title }),
+    await screen.findByText(/Typed in the terminal but not sent/),
   ).toBeInTheDocument();
-  expect(asked).toEqual([{ confirmed: false }]);
+  expect(box).toHaveValue("");
+  expect(screen.queryByText(/Claude reads it as soon/)).toBeNull();
+});
+
+it("keeps what is typed while a message is on its way, and across a visit elsewhere", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  let answer = () => {};
+  const asked: unknown[] = [];
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/reply", async ({ request }) => {
+      asked.push(await request.json());
+      await new Promise<void>((resolve) => (answer = resolve));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const name = { name: "Message to Claude" };
+  const box = await screen.findByRole("textbox", name);
+  await user.type(box, "run the tests{Enter}then commit");
+  expect(box).toHaveValue("then commit");
+  await waitFor(() => expect(asked).toEqual([{ text: "run the tests" }]));
+  answer();
+
+  await user.click(screen.getByRole("link", { name: "Back" }));
+  await user.click(await screen.findByRole("link", { name: "bank" }));
+  expect(await screen.findByRole("textbox", name)).toHaveValue("then commit");
+});
+
+it("does not send on the Enter that accepts a word in Safari", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const asked = replyAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  await user.type(box, "にほん");
+  fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
+
+  expect(box).toHaveValue("にほん");
+  expect(asked).toEqual([]);
+});
+
+it("tells when Claude stopped before it took over", async () => {
+  sessionAnswers(() => latest, { status: "idle" });
+  takeoverAnswers([]);
+  server.use(
+    http.get("*/api/machines/m1/terminals", () =>
+      HttpResponse.json({ terminals: [{ ...taken, exited: true }] }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(await screen.findByRole("button", { name: "Take over" }));
+
+  expect(await screen.findByText(/Claude stopped before/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Take over" })).toBeEnabled();
+});
+
+it("leads to the terminal for a permission, whose choices it cannot show", async () => {
+  const [, call] = latest.messages;
+  sessionAnswers(() => ({ ...latest, messages: [call] }), {
+    status: "waiting",
+    terminalId: "t1",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findByRole("link", {
+      name: "See the choices in the terminal",
+    }),
+  ).toHaveAttribute("href", "/machines/m1/terminals/t1");
+  expect(screen.queryByRole("toolbar")).toBeNull();
+});
+
+it("offers no answer to a question it cannot show", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "waiting",
+    terminalId: "t1",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findByText(/read it in its terminal/),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("toolbar")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 it("asks twice before it cuts a session at work", async () => {
@@ -300,7 +550,7 @@ it("asks twice before it cuts a session at work", async () => {
   await user.click(screen.getByRole("button", { name: "Confirm" }));
 
   expect(
-    await screen.findByRole("heading", { name: taken.title }),
+    await screen.findByRole("link", { name: "Terminal" }),
   ).toBeInTheDocument();
   expect(asked).toEqual([{ confirmed: true }]);
 });
@@ -705,6 +955,8 @@ it("opens at its end a conversation that was already read", async () => {
   await user.click(link);
 
   await screen.findByText("Fix the **total**");
-  expect(window.scrollTo).toHaveBeenCalledWith(0, 3000);
+  await waitFor(() =>
+    expect(vi.mocked(window.scrollTo).mock.lastCall).toEqual([0, 3000]),
+  );
   vi.restoreAllMocks();
 });

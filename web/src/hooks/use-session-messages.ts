@@ -8,12 +8,16 @@ import {
   type Conversation,
 } from "@/lib/conversation";
 import { queryKeys } from "@/lib/query-keys";
+import { findSession } from "@/lib/session-order";
+import { useChannelStore } from "@/stores/channel";
 
 const refreshEvery = 2_000;
 
 export type Held = {
   conversation?: Conversation;
   state: "fresh" | "unwritten" | "failed";
+  // The status the session had, by its start, when the conversation was last read.
+  readDuring?: number;
 };
 
 export function useSessionMessages(machine: string, session: string) {
@@ -27,6 +31,10 @@ export function useSessionMessages(machine: string, session: string) {
     queryKey,
     queryFn: async (): Promise<Held> => {
       const from = held();
+      const readDuring = findSession(
+        useChannelStore.getState().sessions[machine],
+        session,
+      )?.statusSince.getTime();
       try {
         const page = await sessionsApi.messages({
           machine,
@@ -34,13 +42,21 @@ export function useSessionMessages(machine: string, session: string) {
           at: from && { transcript: from.transcript, after: from.to },
         });
         // An older page may have come in meanwhile.
-        return { conversation: withNewer(held(), page), state: "fresh" };
+        return {
+          conversation: withNewer(held(), page),
+          state: "fresh",
+          readDuring,
+        };
       } catch (error) {
         const status = error instanceof ApiError ? error.status : undefined;
         if (status === 401) throw error;
         const conversation = held();
         const unwritten = status === 404 && !conversation;
-        return { conversation, state: unwritten ? "unwritten" : "failed" };
+        return {
+          conversation,
+          state: unwritten ? "unwritten" : "failed",
+          readDuring: queryClient.getQueryData<Held>(queryKey)?.readDuring,
+        };
       }
     },
     refetchInterval: refreshEvery,
@@ -56,6 +72,7 @@ export function useSessionMessages(machine: string, session: string) {
     onSuccess: (page) =>
       queryClient.setQueryData<Held>(queryKey, (current) => ({
         state: current?.state ?? "fresh",
+        readDuring: current?.readDuring,
         conversation: withOlder(current?.conversation, page),
       })),
   });
@@ -76,6 +93,7 @@ export function useSessionMessages(machine: string, session: string) {
     conversation,
     entries,
     from,
+    readDuring: newest.data?.readDuring,
     isPending: newest.isPending,
     unwritten: newest.data?.state === "unwritten",
     failed: newest.data?.state === "failed",

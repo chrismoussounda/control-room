@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useConfirmClose } from "@/hooks/use-confirm-close";
 import { useTerminalStream } from "@/hooks/use-terminal-stream";
+import { useTerminalSession } from "@/hooks/use-terminal-session";
 import { useTerminal } from "@/hooks/use-terminals";
 import { useWaitingTerminal } from "@/hooks/use-waiting-terminal";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function TerminalScreen({
     useTerminalStream(machineId, id);
   const waiting = useWaitingTerminal(machineId, id);
   const closing = useConfirmClose(machineId, id);
+  const session = useTerminalSession(machineId, id);
 
   return (
     <section className="flex flex-1 flex-col">
@@ -40,6 +42,15 @@ export function TerminalScreen({
               ? t("terminals.exited", { code: exitCode ?? 0 })
               : t(`terminals.state.${state}`)}
         </p>
+        {session && (
+          <Link
+            to="/machines/$machineId/sessions/$id"
+            params={{ machineId, id: session }}
+            className={cn(control, "py-3 font-semibold")}
+          >
+            {t("conversation.title")}
+          </Link>
+        )}
         {terminal && (
           <button
             type="button"

@@ -9,8 +9,9 @@ import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
-import { requestIsUnseen, workUnderWay } from "@/lib/turn";
+import { choicesAreShown, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
+import { ReplyBar } from "./reply-bar";
 import { WorkLine } from "./work-line";
 
 const control =
@@ -28,16 +29,17 @@ export function SessionScreen({
   const { session, ended } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
   const work = workUnderWay(session, messages.conversation, messages.entries);
-  const { atBottom, toBottom } = useStickToBottom(
+  const { atBottom, toBottom, barRef } = useStickToBottom(
     messages.entries[0]?.message.id,
     messages.conversation?.to,
     messages.entries,
-    Boolean(work) || session?.status,
+    `${Boolean(work) || session?.status} ${session?.terminalId}`,
   );
-  const takeOver = useTakeOver(machineId, id, session?.status);
+  const takeOver = useTakeOver(machineId, id, session);
   const waiting = session?.status === "waiting";
   const unseenRequest =
     waiting && requestIsUnseen(messages.conversation, messages.entries);
+  const terminalId = session?.terminalId ?? takeOver.startingIn;
 
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
@@ -55,20 +57,22 @@ export function SessionScreen({
             waiting ? "font-semibold text-primary" : "text-muted-foreground",
           )}
         >
-          {session
-            ? statusLabel(session.status)
-            : ended && t("conversation.ended")}
+          {takeOver.startingIn
+            ? t("conversation.takingOver")
+            : session
+              ? statusLabel(session.status)
+              : ended && t("conversation.ended")}
         </p>
-        {session?.terminalId && (
+        {terminalId && (
           <Link
             to="/machines/$machineId/terminals/$id"
-            params={{ machineId, id: session.terminalId }}
+            params={{ machineId, id: terminalId }}
             className={cn(control, "font-semibold")}
           >
             {t(waiting ? "sessions.answer" : "conversation.terminal")}
           </Link>
         )}
-        {session && !session.terminalId && !messages.unwritten && (
+        {session && !terminalId && !messages.unwritten && (
           <button
             type="button"
             className={cn(
@@ -157,16 +161,38 @@ export function SessionScreen({
           )}
         </div>
       )}
-      {!atBottom && (
-        <Button
-          variant="outline"
-          className="sticky bottom-4 h-11 self-center px-4 text-base dark:bg-background"
-          onClick={toBottom}
-        >
-          <ArrowDown aria-hidden />
-          {t("conversation.newest")}
-        </Button>
-      )}
+      <div
+        ref={barRef}
+        className={cn(
+          "sticky bottom-0 z-10",
+          session?.terminalId &&
+            "-mx-4 mt-auto border-t border-rule bg-background px-4 md:mx-0 md:px-0",
+        )}
+      >
+        {!atBottom && (
+          <Button
+            variant="outline"
+            className="absolute bottom-full left-1/2 mb-4 h-11 -translate-x-1/2 px-4 text-base dark:bg-background"
+            onClick={toBottom}
+          >
+            <ArrowDown aria-hidden />
+            {t("conversation.newest")}
+          </Button>
+        )}
+        {session?.terminalId && (
+          <ReplyBar
+            machineId={machineId}
+            session={session}
+            terminalId={session.terminalId}
+            choicesShown={choicesAreShown(
+              session,
+              messages.conversation,
+              messages.entries,
+              messages.readDuring,
+            )}
+          />
+        )}
+      </div>
     </section>
   );
 }

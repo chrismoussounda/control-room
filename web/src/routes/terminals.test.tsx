@@ -517,6 +517,10 @@ it("offers quick replies while the terminal's session waits for an answer", asyn
   renderApp("/machines/m1/terminals/ab12");
 
   const replies = await screen.findByRole("toolbar", { name: "Quick replies" });
+  expect(screen.getByRole("link", { name: "Conversation" })).toHaveAttribute(
+    "href",
+    "/machines/m1/sessions/a",
+  );
   await user.click(within(replies).getByRole("button", { name: "Choice 2" }));
   for (const button of within(replies).getAllByRole("button"))
     expect(button).toBeDisabled();

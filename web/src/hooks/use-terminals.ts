@@ -31,7 +31,7 @@ export function useTerminals() {
   });
 }
 
-export function useTerminal(machine: string, id: string) {
+export function useTerminal(machine: string, id: string | undefined) {
   const { machines } = useMachineScope();
   const online = machines.some(
     (candidate) => candidate.id === machine && candidate.online,
@@ -39,11 +39,14 @@ export function useTerminal(machine: string, id: string) {
   const terminals = useQuery({
     queryKey: queryKeys.terminals(machine),
     queryFn: () => terminalsApi.list(machine),
-    enabled: online,
+    enabled: online && id !== undefined,
     refetchInterval: refreshEvery,
   });
   const terminal = terminals.data?.find((candidate) => candidate.id === id);
-  return { terminal, missing: terminals.isSuccess && !terminal };
+  return {
+    terminal,
+    missing: id !== undefined && terminals.isSuccess && !terminal,
+  };
 }
 
 export function useProfiles(

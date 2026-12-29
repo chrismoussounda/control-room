@@ -86,7 +86,28 @@ export const en: typeof fr = {
     cutsWork: "This session is at work: taking over cuts what it is doing.",
     cutsQuestion:
       "This session waits for your answer: taking over drops its question, which Claude will have to ask again.",
+    reply: {
+      title: "Reply",
+      message: "Message to Claude",
+      send: "Send",
+      sending: "Sending…",
+      inTerminal: "See the choices in the terminal",
+      queued: "Sent. Claude reads it as soon as it can.",
+      failure: {
+        changed:
+          "Not sent: the session has just moved on. Read it again first.",
+        typed:
+          "Typed in the terminal but not sent, because Claude asked something meanwhile. Finish it there.",
+        stuck:
+          "The terminal of this session does not respond. Look at it before you send again.",
+        closed: "This session is no longer open.",
+        long: "This message is too long.",
+        offline: "This machine is offline.",
+        agent: "The message could not be sent.",
+      },
+    },
     takeOverFailure: {
+      stopped: "Claude stopped before it could take over the session.",
       closed: "This session is no longer open.",
       unresumable:
         "This session was left as it is: Claude could not resume it from here.",

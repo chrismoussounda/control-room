@@ -1,17 +1,20 @@
 import { CornerDownLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useQuickReplies } from "@/hooks/use-quick-replies";
-import type { TerminalKey } from "@/lib/terminal-keys";
 import { touchBar, touchKey } from "./touch-bar";
 
 const choices = ["1", "2", "3"] as const;
 
+type QuickReply = (typeof choices)[number] | "enter";
+
 export function QuickReplies({
   press,
   disabled,
+  className = touchBar,
 }: {
-  press: (key: TerminalKey) => void;
+  press: (reply: QuickReply) => void;
   disabled: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const { choose, held } = useQuickReplies(press);
@@ -20,7 +23,7 @@ export function QuickReplies({
     <div
       role="toolbar"
       aria-label={t("terminals.replies.title")}
-      className={`${touchBar} grid-cols-4`}
+      className={`${className} grid-cols-4`}
       onMouseDown={(event) => event.preventDefault()}
     >
       {choices.map((choice) => (
