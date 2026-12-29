@@ -7,6 +7,7 @@ const plain = {
   "1": "1",
   "2": "2",
   "3": "3",
+  "4": "4",
 } as const;
 
 const arrows = { up: "A", down: "B", right: "C", left: "D" } as const;

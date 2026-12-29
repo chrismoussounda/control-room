@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuickReplies } from "@/hooks/use-quick-replies";
 import { touchBar, touchKey } from "./touch-bar";
 
-const choices = ["1", "2", "3"] as const;
+const choices = ["1", "2", "3", "4"] as const;
 
 type QuickReply = (typeof choices)[number] | "enter";
 
@@ -23,7 +23,7 @@ export function QuickReplies({
     <div
       role="toolbar"
       aria-label={t("terminals.replies.title")}
-      className={`${className} grid-cols-4`}
+      className={`${className} grid-cols-5`}
       onMouseDown={(event) => event.preventDefault()}
     >
       {choices.map((choice) => (

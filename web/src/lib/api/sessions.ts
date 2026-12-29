@@ -17,7 +17,7 @@ export type ConversationSource = {
   transcript: string;
 };
 
-export type QuickChoice = "1" | "2" | "3" | "enter";
+export type QuickChoice = "1" | "2" | "3" | "4" | "enter";
 
 const reply = (machine: string, session: string, body: unknown) =>
   call(
