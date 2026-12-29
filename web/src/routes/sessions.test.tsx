@@ -356,6 +356,14 @@ it("interrupts a session at work, once", async () => {
   expect(interrupt).toBeDisabled();
 });
 
+it("has no message box while the session starts", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1", status: "" });
+  renderApp("/machines/m1/sessions/a");
+
+  await screen.findByRole("link", { name: "Terminal" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
 it("makes Enter a new line on a phone", async () => {
   onAPhone();
   sessionAnswers(() => latest, { terminalId: "t1" });

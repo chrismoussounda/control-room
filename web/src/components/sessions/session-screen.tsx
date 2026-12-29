@@ -179,7 +179,7 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && (
+        {session?.terminalId && session.status && (
           <ReplyBar
             machineId={machineId}
             session={session}
