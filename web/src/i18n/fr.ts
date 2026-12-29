@@ -3,6 +3,8 @@ export const fr = {
     name: "Régie",
     connected: "Connecté",
     disconnected: "Hub injoignable",
+    newVersion: "Une nouvelle version est prête.",
+    reload: "Recharger",
     language: {
       fr: "Passer en français",
       en: "Passer en anglais",
@@ -86,7 +88,28 @@ export const fr = {
       "Cette session travaille : prendre la main coupe ce qui est en cours.",
     cutsQuestion:
       "Cette session attend une réponse : prendre la main annule sa question, que Claude devra reposer.",
+    reply: {
+      title: "Répondre",
+      message: "Message à Claude",
+      send: "Envoyer",
+      sending: "Envoi…",
+      interrupt: "Interrompre",
+      inTerminal: "Voir les choix dans le terminal",
+      queued: "Envoyé. Claude le lira dès que possible.",
+      failure: {
+        changed: "Pas envoyé : la session vient d'avancer. Relisez-la d'abord.",
+        typed:
+          "Écrit dans le terminal mais pas envoyé, car Claude a posé une question entre-temps. Terminez là-bas.",
+        stuck:
+          "Le terminal de cette session ne répond pas. Regardez-le avant de renvoyer.",
+        closed: "Cette session n'est plus ouverte.",
+        long: "Ce message est trop long.",
+        offline: "Cette machine est hors ligne.",
+        agent: "Le message n'a pas pu être envoyé.",
+      },
+    },
     takeOverFailure: {
+      stopped: "Claude s'est arrêté avant d'avoir repris la session.",
       closed: "Cette session n'est plus ouverte.",
       unresumable:
         "Cette session reste telle quelle : Claude ne pourrait pas la reprendre d'ici.",

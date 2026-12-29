@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -196,6 +197,9 @@ func lineMessagesWithPictures(raw []byte, offset int64, most limits) []Message {
 	return messages
 }
 
+// Claude Code wraps a long paste for its model; its own screen shows the text alone.
+var pasteTag = regexp.MustCompile(`\n?</pasted_content id="[0-9a-f]+">|<pasted_content id="[0-9a-f]+">\n?`)
+
 func userMessages(content json.RawMessage, from origin, most limits) []Message {
 	var messages []Message
 	for _, block := range blocks(content) {
@@ -241,6 +245,7 @@ func userMessages(content json.RawMessage, from origin, most limits) []Message {
 	if strings.HasPrefix(text, "<local-command-") || (text == "" && len(pictures) == 0) {
 		return messages
 	}
+	text = strings.TrimSpace(pasteTag.ReplaceAllString(text, ""))
 	typed := Message{Kind: MessageUser, Images: len(pictures), pictures: pictures}
 	typed.Text, typed.Cut = shorten(text, most.text)
 	return append(messages, typed)

@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import type { TerminalKey } from "@/lib/terminal-keys";
 
 const answerLimit = 3_000;
+const settleTime = 700;
 
 // Until the hub shows what an answer changed, a second tap could answer the next question unread.
-export function useQuickReplies(press: (key: TerminalKey) => void) {
+export function useQuickReplies<Reply>(press: (reply: Reply) => void) {
   const [held, setHeld] = useState(false);
+
+  // The buttons take the place of what was there: a tap already on its way was not meant for them.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), settleTime);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!held) return;
@@ -14,10 +21,10 @@ export function useQuickReplies(press: (key: TerminalKey) => void) {
   }, [held]);
 
   return {
-    choose(choice: TerminalKey) {
+    choose(choice: Reply) {
       setHeld(true);
       press(choice);
     },
-    held,
+    held: held || !settled,
   };
 }

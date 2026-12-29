@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Session } from "./session-schema";
-import { groupSessions, waitingCount } from "./session-order";
+import { findSession, groupSessions, waitingCount } from "./session-order";
 
 function session(id: string, status: string, since: string): Session {
   return {
@@ -56,4 +56,14 @@ it("counts the sessions that wait for the user", () => {
     ]),
   ).toBe(2);
   expect(waitingCount(undefined)).toBe(0);
+});
+
+it("finds the session as the agent does when it is open twice", () => {
+  const byHand = session("a", "idle", "2026-12-25T11:00:00Z");
+  const older = session("a", "idle", "2026-12-25T09:00:00Z");
+  const inTerminal = { ...older, terminalId: "t1" };
+
+  expect(findSession([byHand, inTerminal], "a")).toBe(inTerminal);
+  expect(findSession([older, byHand], "a")).toBe(byHand);
+  expect(findSession([byHand], "b")).toBeUndefined();
 });

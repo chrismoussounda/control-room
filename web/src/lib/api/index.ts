@@ -1,4 +1,5 @@
 export { approvalsApi } from "./approvals";
+export { appApi } from "./app";
 export { authApi } from "./auth";
 export { browserApi } from "./browser";
 export { busyApi } from "./busy";
@@ -8,5 +9,9 @@ export { jobsApi } from "./jobs";
 export { journalApi } from "./journal";
 export { machinesApi } from "./machines";
 export { pushApi } from "./push";
-export { sessionsApi, type ConversationSource } from "./sessions";
+export {
+  sessionsApi,
+  type ConversationSource,
+  type QuickChoice,
+} from "./sessions";
 export { terminalsApi } from "./terminals";

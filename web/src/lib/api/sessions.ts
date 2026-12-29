@@ -17,6 +17,14 @@ export type ConversationSource = {
   transcript: string;
 };
 
+export type QuickChoice = "1" | "2" | "3" | "4" | "enter";
+
+const reply = (machine: string, session: string, body: unknown) =>
+  call(
+    `${machinePath(machine)}/sessions/${encodeURIComponent(session)}/reply`,
+    post(body),
+  );
+
 export const sessionsApi = {
   pictureUrl(from: ConversationSource, message: string, index: number): string {
     return `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/images/${encodeURIComponent(message)}/${index}?${new URLSearchParams({ transcript: from.transcript })}`;
@@ -44,6 +52,33 @@ export const sessionsApi = {
       `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/messages/${encodeURIComponent(id)}?${new URLSearchParams({ transcript: from.transcript })}`,
     );
     return messageSchema.parse(await response.json());
+  },
+
+  // The agent answers 202 when a question opened before it could press Enter on the typed text.
+  async say(input: { machine: string; session: string; text: string }) {
+    const response = await reply(input.machine, input.session, {
+      text: input.text,
+    });
+    return { entered: response.status !== 202 };
+  },
+
+  async choose(input: {
+    machine: string;
+    session: string;
+    choice: QuickChoice;
+    since: Date;
+  }) {
+    await reply(input.machine, input.session, {
+      choice: input.choice,
+      since: input.since,
+    });
+  },
+
+  async interrupt(input: { machine: string; session: string; since: Date }) {
+    await reply(input.machine, input.session, {
+      choice: "interrupt",
+      since: input.since,
+    });
   },
 
   async takeOver(input: {

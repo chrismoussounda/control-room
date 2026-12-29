@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { ApiError, sessionsApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { groupOf } from "@/lib/session-order";
+import type { Session } from "@/lib/session-schema";
+import type { Terminal } from "@/lib/terminal-schema";
+import { useTerminal } from "./use-terminals";
 import { useTwoPress } from "./use-two-press";
 
 const atWork = (error: Error | null) =>
@@ -21,9 +24,8 @@ function failureOf(
 export function useTakeOver(
   machine: string,
   session: string,
-  status: string | undefined,
+  current: Session | undefined,
 ) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const confirm = useTwoPress<true>();
   const armed = confirm.armed === true;
@@ -31,12 +33,12 @@ export function useTakeOver(
     mutationFn: (confirmed: boolean) =>
       sessionsApi.takeOver({ machine, session, confirmed }),
     onSuccess: (terminal) => {
+      queryClient.setQueryData<Terminal[]>(
+        queryKeys.terminals(machine),
+        (known) => known && [...known, terminal],
+      );
       void queryClient.invalidateQueries({
         queryKey: queryKeys.terminals(machine),
-      });
-      void navigate({
-        to: "/machines/$machineId/terminals/$id",
-        params: { machineId: machine, id: terminal.id },
       });
     },
     onError: (error) => {
@@ -45,8 +47,18 @@ export function useTakeOver(
     },
   });
 
+  const started = useTerminal(machine, take.data?.id);
+  const stopped = started.missing || started.terminal?.exited === true;
+
+  const { reset } = take;
+  const arrived = take.isSuccess && current?.terminalId !== undefined;
+  useEffect(() => {
+    if (arrived) reset();
+  }, [arrived, reset]);
+
   function press() {
-    if (!armed && groupOf(status ?? "") === "idle") return take.mutate(false);
+    if (!armed && groupOf(current?.status ?? "") === "idle")
+      return take.mutate(false);
     confirm.press(true, () => take.mutate(true));
   }
 
@@ -54,6 +66,8 @@ export function useTakeOver(
     armed,
     press,
     isPending: take.isPending,
-    failure: failureOf(take.error),
+    // Claude can stop at a question of its own before it lists the session: only its terminal shows it.
+    startingIn: arrived || stopped ? undefined : take.data?.id,
+    failure: stopped && !arrived ? ("stopped" as const) : failureOf(take.error),
   };
 }

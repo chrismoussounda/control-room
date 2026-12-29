@@ -21,6 +21,9 @@ const (
 	StatusWaiting Status = "waiting"
 )
 
+// WaitingForInput is what Claude Code says of a question, as opposed to a permission.
+const WaitingForInput = "input needed"
+
 type Session struct {
 	Profile       string    `json:"profile"`
 	PID           int       `json:"pid"`

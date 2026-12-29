@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func link(t *testing.T, target, at string) {
@@ -53,7 +54,7 @@ func TestOriginalIsResumedWhereItsTranscriptIs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := Original{ID: "abc", Profile: "claude-1", PID: 7, ProcStart: "9", Status: StatusBusy, ResumeDir: tt.want}
+			want := Original{ID: "abc", Profile: "claude-1", PID: 7, ProcStart: "9", Status: StatusBusy, StatusSince: time.UnixMilli(1).UTC(), ResumeDir: tt.want}
 			if got != want {
 				t.Errorf("got %+v, want %+v", got, want)
 			}

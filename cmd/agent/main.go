@@ -25,6 +25,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/load"
 	"github.com/chrismoussounda/control-room/internal/relay"
+	"github.com/chrismoussounda/control-room/internal/reply"
 	"github.com/chrismoussounda/control-room/internal/server"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/takeover"
@@ -238,6 +239,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 			return load.Read(lister.Home, open)
 		},
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
+		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type},
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),

@@ -60,6 +60,23 @@ export function workUnderWay(
   return { since: turn.startedAt, tokens: turn.tokens, shell: false, call };
 }
 
+// Only a question lists its choices in the conversation; those of a permission show in the terminal alone.
+export function choicesAreShown(
+  session: Session | undefined,
+  conversation: Conversation | undefined,
+  entries: ConversationEntry[],
+  readDuring: number | undefined,
+): boolean {
+  if (session?.status !== "waiting" || session.waitingFor !== "input needed")
+    return false;
+  // A conversation read before this wait can still show the question before.
+  if (readDuring !== session.statusSince.getTime()) return false;
+  const turn = conversation && turnUnderWay(conversation);
+  const call = turn && pendingCall(entries, turn.startedAt);
+  // Several questions of one call are one wait: a choice could answer another than the one meant.
+  return call?.questions?.length === 1;
+}
+
 // Claude Code often writes a question to its transcript only once it is answered.
 export function requestIsUnseen(
   conversation: Conversation | undefined,

@@ -1,5 +1,6 @@
 export const queryKeys = {
   auth: ["auth"] as const,
+  outdated: ["outdated"] as const,
   journal: ["journal"] as const,
   approvals: (machine: string) => ["approvals", machine] as const,
   approval: (machine: string, id: string) => ["approval", machine, id] as const,

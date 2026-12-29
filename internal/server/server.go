@@ -25,6 +25,7 @@ type Deps struct {
 	Sessions  SessionLister
 	Messages  MessageReader
 	Takeover  SessionTaker
+	Reply     SessionReplier
 	Feed      *session.Feed
 	Profiles  func() ([]string, error)
 	Limits    func(profile string) (limits.Limits, error)
@@ -69,6 +70,7 @@ func API(deps Deps) http.Handler {
 	})
 	messageRoutes(mux, deps)
 	takeoverRoutes(mux, deps)
+	replyRoutes(mux, deps)
 	profileRoutes(mux, deps)
 	terminalRoutes(mux, deps)
 	busyRoutes(mux, deps)

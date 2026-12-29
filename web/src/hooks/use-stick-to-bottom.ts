@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -19,6 +20,7 @@ export function useStickToBottom(
   foot: unknown,
 ) {
   const [atBottom, setAtBottom] = useState(true);
+  const router = useRouter();
   const following = useRef(true);
   const before = useRef<{
     first?: string;
@@ -27,6 +29,7 @@ export function useStickToBottom(
     height: number;
   }>({ height: 0 });
 
+  const barRef = useRef<HTMLDivElement>(null);
   const toBottom = useCallback(() => window.scrollTo(0, pageHeight()), []);
 
   const look = useCallback(() => {
@@ -62,5 +65,23 @@ export function useStickToBottom(
     else if (older) window.scrollBy(0, height - was.height);
   }, [first, last, content, foot, look, toBottom]);
 
-  return { atBottom, toBottom };
+  // The router puts each page it opens at its top, after a conversation read before went to its end.
+  useEffect(
+    () =>
+      router.subscribe("onRendered", () => {
+        if (following.current) toBottom();
+      }),
+    [router, toBottom],
+  );
+
+  // The bar at the foot grows with what is typed in it, over the end of the page.
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (following.current) toBottom();
+    });
+    observer.observe(barRef.current!);
+    return () => observer.disconnect();
+  }, [toBottom]);
+
+  return { atBottom, toBottom, barRef };
 }

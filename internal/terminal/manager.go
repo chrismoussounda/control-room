@@ -73,6 +73,14 @@ func (m *Manager) Get(id string) (*Terminal, error) {
 	return t, nil
 }
 
+func (m *Manager) Type(id string, input []byte) error {
+	t, err := m.Get(id)
+	if err != nil {
+		return err
+	}
+	return t.Write(input)
+}
+
 func (m *Manager) List() []Info {
 	m.mu.Lock()
 	infos := make([]Info, 0, len(m.terminals))

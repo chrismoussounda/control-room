@@ -1,3 +1,4 @@
+import { useDraftStore } from "@/stores/drafts";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
@@ -6,6 +7,13 @@ import { useMachineStore } from "@/stores/machine";
 import { server } from "./server";
 
 configure({ asyncUtilTimeout: 3000 });
+
+// jsdom lays nothing out, so nothing ever changes size.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: "error" });
@@ -16,6 +24,8 @@ afterEach(() => {
   cleanup();
   useMachineStore.setState({ selected: null });
   localStorage.clear();
+  sessionStorage.clear();
+  useDraftStore.setState({ drafts: {} });
   server.resetHandlers();
 });
 
