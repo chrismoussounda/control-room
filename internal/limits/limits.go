@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -16,6 +17,12 @@ const (
 	fileName   = "regie-limits.json"
 	inputLimit = 1 << 20
 )
+
+// waysIn are the variables that let Claude Code work without an account: https://code.claude.com/docs/en/authentication
+var waysIn = []string{
+	"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN",
+	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+}
 
 // Window is one usage limit: Used is a percentage, back to zero at ResetsAt.
 type Window struct {
@@ -206,6 +213,29 @@ func Read(profileDir string, now time.Time) (Limits, error) {
 		}
 	}
 	return held, nil
+}
+
+// SignedIn also holds for a profile without an account that has another way in, such as an API key.
+func SignedIn(profileDir string) (bool, error) {
+	account, err := accountOf(profileDir)
+	if err != nil || account != "" {
+		return account != "", err
+	}
+	content, err := os.ReadFile(filepath.Join(profileDir, "settings.json")) //nolint:gosec // a fixed name under a profile's own folder
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the settings: %w", err)
+	}
+	var settings struct {
+		KeyHelper string            `json:"apiKeyHelper"`
+		Env       map[string]string `json:"env"`
+	}
+	if err := json.Unmarshal(content, &settings); err != nil {
+		return false, fmt.Errorf("read the settings: %w", err)
+	}
+	return settings.KeyHelper != "" || slices.ContainsFunc(waysIn, func(name string) bool { return settings.Env[name] != "" }), nil
 }
 
 // accountOf names the account a profile is signed in to and its plan, or nothing when it is signed out.
