@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ApprovalList } from "@/components/approvals/approval-list";
+import { BrowserPanel } from "@/components/browser/browser-panel";
 import { SessionsView } from "@/components/sessions/sessions-view";
 import { TerminalsPanel } from "@/components/terminals/terminals-panel";
 
@@ -11,6 +12,7 @@ function HomePage() {
       <ApprovalList />
       <SessionsView />
       <TerminalsPanel />
+      <BrowserPanel />
     </div>
   );
 }

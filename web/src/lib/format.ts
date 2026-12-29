@@ -70,6 +70,14 @@ export function folderName(path: string): string {
   return parts.at(-1) ?? path;
 }
 
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+
 export function dateTime(date: Date, language: string): string {
   return date.toLocaleString(language, {
     dateStyle: "short",
