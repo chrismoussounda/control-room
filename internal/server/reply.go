@@ -53,7 +53,8 @@ func replyStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, session.ErrNotOpen), errors.Is(err, terminal.ErrNotFound), errors.Is(err, terminal.ErrExited):
 		return http.StatusNotFound
-	case errors.Is(err, reply.ErrWaiting), errors.Is(err, reply.ErrAnswered), errors.Is(err, reply.ErrNoTerminal):
+	case errors.Is(err, reply.ErrWaiting), errors.Is(err, reply.ErrAnswered), errors.Is(err, reply.ErrNoTerminal),
+		errors.Is(err, reply.ErrStarting):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

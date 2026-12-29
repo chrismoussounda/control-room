@@ -49,6 +49,7 @@ func TestSend(t *testing.T) {
 		{"a text while a question is open", []session.Original{waiting}, Request{Text: "go"}, nil, ErrWaiting},
 		{"a question that opens under the text", []session.Original{idle, idle, waiting}, Request{Text: "go"}, []string{"\x1b[200~go\x1b[201~"}, ErrTyped},
 		{"a question that opens before the text", []session.Original{idle, waiting}, Request{Text: "go"}, nil, ErrWaiting},
+		{"a text while the session starts", []session.Original{{TerminalID: "t1"}}, Request{Text: "go"}, nil, ErrStarting},
 		{"a text that ends with a backslash", []session.Original{idle}, Request{Text: `C:\`}, []string{"\x1b[200~C:\\ \x1b[201~", "\r"}, nil},
 		{"a session opened by hand", []session.Original{byHand}, Request{Text: "go"}, nil, ErrNoTerminal},
 		{"a choice", []session.Original{waiting}, Request{Choice: "2", Since: since}, []string{"2"}, nil},
@@ -105,6 +106,22 @@ func TestAStuckTerminalHoldsUpOnlyItsOwnSession(t *testing.T) {
 	case late := <-typed:
 		t.Errorf("typed %q after the failure was reported", late)
 	case <-time.After(2 * pasteSettles):
+	}
+}
+
+func TestASecondKeyForTheSameQuestionIsRefused(t *testing.T) {
+	waiting := session.Original{Status: session.StatusWaiting, WaitingFor: session.WaitingForInput, StatusSince: since, TerminalID: "t1"}
+	var typed []string
+	s := service(&typed, waiting)
+	req := Request{Choice: "1", Since: since}
+	if err := s.Send(t.Context(), "abc", req); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(t.Context(), "abc", req); !errors.Is(err, ErrAnswered) {
+		t.Errorf("second key = %v", err)
+	}
+	if !slices.Equal(typed, []string{"1"}) {
+		t.Errorf("typed %q", typed)
 	}
 }
 

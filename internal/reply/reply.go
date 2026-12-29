@@ -20,6 +20,8 @@ var (
 	ErrNoTerminal = errors.New("this session does not run in a terminal of the agent")
 	// ErrWaiting tells that a question is open: a text would answer it.
 	ErrWaiting = errors.New("the session waits for the answer to a question")
+	// ErrStarting tells that Claude Code does not take a message yet.
+	ErrStarting = errors.New("the session is still starting")
 	// ErrAnswered tells that the question the choice was meant for is no longer the one shown.
 	ErrAnswered = errors.New("this question is no longer open")
 	// ErrTyped tells that the text is in the terminal but was not entered: sent again, it would be there twice.
@@ -51,6 +53,9 @@ const (
 	clearGap   = 20 * time.Millisecond
 )
 
+// Claude Code takes a moment to tell that a key has moved it on.
+const keySettles = 2 * time.Second
+
 type Service struct {
 	Find func(ctx context.Context, sessionID string) (session.Original, error)
 	Type func(terminalID string, input []byte) error
@@ -67,6 +72,8 @@ type desk struct {
 	// owed is how many keys clear what was typed since the session was last at rest: an interrupt puts
 	// back the messages that waited, too.
 	owed int
+	// The last key was pressed at pressedAt, on what the session had shown since pressedFor.
+	pressedAt, pressedFor time.Time
 }
 
 // Request is either a text or a choice.
@@ -98,7 +105,7 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 	go func() {
 		defer func() { <-d.turn }()
 		if req.Choice != "" {
-			sent <- s.choose(ctx, sessionID, choice, req.Since)
+			sent <- s.choose(ctx, d, sessionID, choice, req.Since)
 			return
 		}
 		sent <- s.say(ctx, d, sessionID, text)
@@ -111,7 +118,7 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 	}
 }
 
-func (s *Service) choose(ctx context.Context, sessionID, choice string, since time.Time) error {
+func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string, since time.Time) error {
 	held, err := s.held(ctx, sessionID)
 	if err != nil {
 		return err
@@ -119,7 +126,15 @@ func (s *Service) choose(ctx context.Context, sessionID, choice string, since ti
 	if held.Status != session.StatusWaiting || held.WaitingFor != session.WaitingForInput || !held.StatusSince.Equal(since) {
 		return ErrAnswered
 	}
-	return s.Type(held.TerminalID, []byte(choice))
+	// A second key, from another page, would reach what comes after this one.
+	if held.StatusSince.Equal(d.pressedFor) && time.Since(d.pressedAt) < keySettles {
+		return ErrAnswered
+	}
+	if err := s.Type(held.TerminalID, []byte(choice)); err != nil {
+		return err
+	}
+	d.pressedAt, d.pressedFor = time.Now(), held.StatusSince
+	return nil
 }
 
 func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) error {
@@ -173,6 +188,9 @@ func (s *Service) quiet(ctx context.Context, sessionID string) (session.Original
 	held, err := s.held(ctx, sessionID)
 	if err == nil && held.Status == session.StatusWaiting {
 		err = ErrWaiting
+	}
+	if err == nil && held.Status == "" {
+		err = ErrStarting
 	}
 	return held, err
 }
