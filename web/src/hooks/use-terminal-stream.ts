@@ -12,6 +12,7 @@ import {
 } from "@/lib/terminal-keys";
 import { muteQueries } from "@/lib/terminal-queries";
 import { terminalTheme } from "@/lib/terminal-theme";
+import { watchTouchScroll } from "@/lib/touch-scroll";
 import { useChannelStore } from "@/stores/channel";
 
 export type StreamState =
@@ -71,6 +72,29 @@ export function useTerminalStream(machine: string, id: string) {
     });
     compositionRef.current = composition;
     fit.fit();
+
+    const touch = watchTouchScroll(
+      container,
+      () => terminal.element!.clientHeight / terminal.rows,
+      (rows, at) => {
+        const scrollsItself =
+          terminal.modes.mouseTrackingMode !== "none" ||
+          terminal.buffer.active.type === "alternate";
+        if (!scrollsItself) return terminal.scrollLines(rows);
+        // xterm.js hands a wheel on to the program, in the form that it asked for.
+        for (let row = 0; row < Math.abs(rows); row += 1)
+          terminal.element!.dispatchEvent(
+            new WheelEvent("wheel", {
+              deltaY: Math.sign(rows),
+              deltaMode: WheelEvent.DOM_DELTA_LINE,
+              clientX: at.x,
+              clientY: at.y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+      },
+    );
 
     const encoder = new TextEncoder();
     let line: TerminalLine | undefined;
@@ -157,6 +181,7 @@ export function useTerminalStream(machine: string, id: string) {
     return () => {
       observer.disconnect();
       window.removeEventListener("focus", claim);
+      touch.dispose();
       typed.dispose();
       muted.dispose();
       resized.dispose();
