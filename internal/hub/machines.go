@@ -18,7 +18,7 @@ import (
 
 const (
 	relayTimeout      = 15 * time.Second
-	relayRequestLimit = 4 << 10
+	relayRequestLimit = 64 << 10
 	relayAnswerLimit  = 1 << 20
 	// Claude Code takes pictures of 5 MB at most, before they are encoded; a whole message stays under that.
 	relayWholeLimit   = 8 << 20
@@ -113,6 +113,9 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 		if status == http.StatusCreated {
 			h.record(r, store.KindSessionTaken, r.PathValue("machine"), h.opened(r.PathValue("machine"), asked, answer))
 		}
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/reply", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/reply")
 	})
 	mux.HandleFunc("GET /api/machines/{machine}/browser", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/browser")

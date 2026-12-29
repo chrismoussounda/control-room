@@ -569,6 +569,25 @@ func TestTheSharedBrowserIsRelayed(t *testing.T) {
 	}
 }
 
+func TestALongReplyIsRelayed(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	text := strings.Repeat("x", 32<<10)
+	agentAPI := http.NewServeMux()
+	agentAPI.HandleFunc("POST /api/sessions/{id}/reply", func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.PathValue("id") != "abc" || string(body) != text {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	f.connect(desk, agentAPI)
+	if status, body := f.do(http.MethodPost, "/api/machines/"+desk.MachineID+"/sessions/abc/reply", text); status != http.StatusNoContent {
+		t.Errorf("reply = %d %s", status, body)
+	}
+}
+
 func TestTheJobsAreRelayed(t *testing.T) {
 	f := newFixture(t)
 	desk := f.enrol("desk")
