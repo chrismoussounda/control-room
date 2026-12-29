@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -19,6 +20,7 @@ export function useStickToBottom(
   foot: unknown,
 ) {
   const [atBottom, setAtBottom] = useState(true);
+  const router = useRouter();
   const following = useRef(true);
   const before = useRef<{
     first?: string;
@@ -61,6 +63,15 @@ export function useStickToBottom(
     else if (following.current) toBottom();
     else if (older) window.scrollBy(0, height - was.height);
   }, [first, last, content, foot, look, toBottom]);
+
+  // The router puts each page it opens at its top, after a conversation read before went to its end.
+  useEffect(
+    () =>
+      router.subscribe("onRendered", () => {
+        if (following.current) toBottom();
+      }),
+    [router, toBottom],
+  );
 
   return { atBottom, toBottom };
 }
