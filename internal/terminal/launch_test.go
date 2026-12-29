@@ -35,7 +35,7 @@ func TestSpecForAShell(t *testing.T) {
 }
 
 func TestSpecForAShellDropsTheVariablesOfASurroundingSession(t *testing.T) {
-	spec, err := testLauncher(t.TempDir(), "PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=abc", "CLAUDE_CODE_MESSAGING_TOKEN=t", "CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_PID=7",
+	spec, err := testLauncher(t.TempDir(), "PATH=/bin", "NO_COLOR=1", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=abc", "CLAUDE_CODE_MESSAGING_TOKEN=t", "CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_PID=7",
 		"CLAUDE_CONFIG_DIR=/mine", "CLAUDE_CODE_GIT_BASH_PATH=/bash").
 		Spec(Request{Kind: KindShell})
 	if err != nil {
@@ -48,13 +48,13 @@ func TestSpecForAShellDropsTheVariablesOfASurroundingSession(t *testing.T) {
 
 func TestSpecForClaudeSetsTheProfileFolder(t *testing.T) {
 	home := t.TempDir()
-	spec, err := testLauncher(home, "PATH=/bin", "CLAUDE_CONFIG_DIR=/elsewhere", "CLAUDE_CODE_USE_X=1").
+	spec, err := testLauncher(home, "PATH=/bin", "NO_COLOR=1", "CLAUDE_CONFIG_DIR=/elsewhere", "CLAUDE_CODE_USE_X=1").
 		Spec(Request{Kind: KindClaude, Profile: "claude-profile2", Cwd: home})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	want := []string{"PATH=/bin", "CLAUDE_CODE_USE_X=1", "CLAUDE_CONFIG_DIR=" + filepath.Join(home, ".claude-profile2")}
+	want := []string{"PATH=/bin", "NO_COLOR=1", "CLAUDE_CODE_USE_X=1", "CLAUDE_CONFIG_DIR=" + filepath.Join(home, ".claude-profile2")}
 	if spec.Command != "claude" || !slices.Equal(spec.Env, want) {
 		t.Errorf("command %q env %q, want claude with %q", spec.Command, spec.Env, want)
 	}
@@ -91,11 +91,13 @@ func TestSpecRejectsBadRequests(t *testing.T) {
 }
 
 func TestSpecGoesOnWithASession(t *testing.T) {
-	spec, err := testLauncher(t.TempDir()).Spec(Request{Kind: KindClaude, Profile: "claude", Resume: "abc"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(spec.Args, []string{"--resume", "abc"}) {
-		t.Errorf("args %q", spec.Args)
+	for prompt, want := range map[string][]string{"": {"--resume", "abc"}, "go on": {"--resume", "abc", "go on"}} {
+		spec, err := testLauncher(t.TempDir()).Spec(Request{Kind: KindClaude, Profile: "claude", Resume: "abc", Prompt: prompt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(spec.Args, want) {
+			t.Errorf("args %q, want %q", spec.Args, want)
+		}
 	}
 }

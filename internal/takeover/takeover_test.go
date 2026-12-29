@@ -65,7 +65,8 @@ func TestTakeEndsTheOriginalAndResumesIt(t *testing.T) {
 	for _, tt := range []struct {
 		status    session.Status
 		confirmed bool
-	}{{session.StatusIdle, false}, {session.StatusWaiting, true}, {session.StatusBusy, true}} {
+		prompt    string
+	}{{session.StatusIdle, false, ""}, {session.StatusWaiting, true, askAgain}, {session.StatusBusy, true, goOn}, {session.StatusShell, true, goOn}} {
 		f := newFixture(t, original(tt.status), nil)
 		info, moved, err := f.Take(t.Context(), "abc", Request{Confirmed: tt.confirmed, Cols: 90, Rows: 20})
 		if err != nil || !moved {
@@ -74,7 +75,7 @@ func TestTakeEndsTheOriginalAndResumesIt(t *testing.T) {
 		if info.StartedAt.Before(f.endedAt) {
 			t.Errorf("%s: the terminal counts from before the original ended", tt.status)
 		}
-		want := terminal.Request{Kind: terminal.KindClaude, Profile: "claude-1", Cwd: "/work", Resume: "abc", Cols: 90, Rows: 20}
+		want := terminal.Request{Kind: terminal.KindClaude, Profile: "claude-1", Cwd: "/work", Resume: "abc", Prompt: tt.prompt, Cols: 90, Rows: 20}
 		if f.asked != want || !slices.Equal(f.ended, []int{7}) {
 			t.Errorf("%s: asked %+v, ended %v", tt.status, f.asked, f.ended)
 		}
