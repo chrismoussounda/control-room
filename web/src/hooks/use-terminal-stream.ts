@@ -15,6 +15,9 @@ import { terminalTheme } from "@/lib/terminal-theme";
 import { watchTouchScroll } from "@/lib/touch-scroll";
 import { useChannelStore } from "@/stores/channel";
 
+// What Claude Code scrolls for one report of the wheel; it speeds up when they come faster.
+const rowsPerReport = 3;
+
 export type StreamState =
   "connecting" | "open" | "reconnecting" | "exited" | "gone";
 
@@ -75,7 +78,9 @@ export function useTerminalStream(machine: string, id: string) {
 
     const touch = watchTouchScroll(
       container,
-      () => terminal.element!.clientHeight / terminal.rows,
+      () =>
+        (terminal.element!.clientHeight / terminal.rows) *
+        (terminal.modes.mouseTrackingMode === "none" ? 1 : rowsPerReport),
       (rows, at) => {
         const scrollsItself =
           terminal.modes.mouseTrackingMode !== "none" ||
