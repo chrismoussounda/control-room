@@ -154,8 +154,12 @@ export const fr = {
     sentence: { open: "Ouvrir", on: "sur", in: "dans" },
     shell: "Un shell",
     claude: "Claude ({{profile}})",
+    claudeSignedOut: "Claude ({{profile}}), non connecté",
+    signedOut:
+      "Ce profil n'est pas connecté : vous pourrez le connecter depuis son terminal.",
     room: {
       title: "Place restante par profil",
+      titleOn: "Place restante par profil sur {{machine}}",
       fiveHour: "5 h : {{left}} % libres",
       reset: "remise à zéro à {{time}}",
       week: "semaine : {{left}} % libres",
@@ -269,7 +273,6 @@ export const fr = {
       "Sur l'autre appareil, ouvrez cette adresse et choisissez « Ajouter cet appareil avec un code ».",
     validUntil: "valable jusqu'à {{time}}",
     codeFailed: "Le hub n'a pas donné de code.",
-    one: "Machine",
     shown: "Machines affichées",
     all: "Toutes les machines",
     offlineName: "{{name}} (hors ligne)",

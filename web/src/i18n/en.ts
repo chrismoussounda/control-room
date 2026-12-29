@@ -154,8 +154,12 @@ export const en: typeof fr = {
     sentence: { open: "Open", on: "on", in: "in" },
     shell: "A shell",
     claude: "Claude ({{profile}})",
+    claudeSignedOut: "Claude ({{profile}}), not signed in",
+    signedOut:
+      "This profile is not signed in: you can sign in from its terminal.",
     room: {
       title: "Room left per profile",
+      titleOn: "Room left per profile on {{machine}}",
       fiveHour: "5h: {{left}}% left",
       reset: "resets at {{time}}",
       week: "week: {{left}}% left",
@@ -270,7 +274,6 @@ export const en: typeof fr = {
       "On the other device, open this address and choose “Add this device with a code”.",
     validUntil: "valid until {{time}}",
     codeFailed: "The hub gave no code.",
-    one: "Machine",
     shown: "Machines shown",
     all: "All machines",
     offlineName: "{{name}} (offline)",

@@ -1,9 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api";
-import { sessionFolders } from "@/lib/session-folders";
+import {
+  requestFor,
+  shellTarget,
+  targetKey,
+  targetOf,
+} from "@/lib/launch-target";
 import { profileRooms } from "@/lib/profile-room";
-import { requestFor, shellTarget } from "@/lib/terminal-stream";
+import { sessionFolders } from "@/lib/session-folders";
 import { useChannelStore } from "@/stores/channel";
 import { useMachineScope } from "./use-machines";
 import { useNow } from "./use-now";
@@ -22,26 +27,25 @@ function failureOf(error: Error | null): Failure | undefined {
 
 export function useTerminalLauncher() {
   const navigate = useNavigate();
-  const { machines, selected, several } = useMachineScope();
+  const { shown, several } = useMachineScope();
   const create = useCreateTerminal();
   const [chosen, setChosen] = useState<string>();
-  const [target, setTarget] = useState<string>();
+  const [wantsShell, setWantsShell] = useState(false);
   const [touched, setTouched] = useState(false);
   const [held, setHeld] = useState<Record<string, string>>({});
   const [cwd, setCwd] = useState("");
+  const now = useNow(clockEvery);
+  const profiles = useProfiles(shown);
 
   const machine =
-    selected ??
-    machines.find((candidate) => candidate.id === chosen) ??
-    machines.find((candidate) => candidate.online) ??
-    machines[0];
+    shown.find((candidate) => candidate.id === chosen) ??
+    shown.find((candidate) => candidate.online) ??
+    shown[0];
   const canOpen = machine?.online ?? false;
-  const now = useNow(clockEvery);
-  const known = useProfiles(canOpen ? machine.id : undefined).data;
-  const profiles = known?.profiles ?? [];
-  const offered = [shellTarget, ...profiles];
+  const known = machine && profiles[machine.id];
+  const offered = [shellTarget, ...(known?.profiles ?? [])];
   const current =
-    [target, machine && held[machine.id], known?.best].find(
+    [machine && held[machine.id], wantsShell ? shellTarget : known?.best].find(
       (name) => name && offered.includes(name),
     ) ?? shellTarget;
   // A form that is being filled in must not move to another profile when the best one changes.
@@ -49,13 +53,6 @@ export function useTerminalLauncher() {
     setHeld({ ...held, [machine.id]: current });
   const sessions = useChannelStore((state) => state.sessions);
   const folders = sessionFolders(machine && sessions[machine.id]);
-
-  // A form that is being filled in must not move to another machine when this one drops.
-  const stay = () => {
-    if (!machine?.online) return;
-    setChosen(machine.id);
-    setTouched(true);
-  };
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -73,21 +70,40 @@ export function useTerminalLauncher() {
   }
 
   return {
-    machines,
-    asksMachine: several && !selected,
-    machine: machine?.id,
-    setMachine: setChosen,
+    several,
+    machine: machine?.name,
     canOpen,
-    profiles,
-    rooms: known ? profileRooms(known, now) : [],
-    target: current,
-    setTarget: (next: string) => {
-      stay();
-      setTarget(next);
+    groups: shown.map(({ id, name, online }) => {
+      const answer = profiles[id];
+      return {
+        id,
+        name,
+        online,
+        shell: targetKey({ machine: id, target: shellTarget }),
+        profiles: (answer?.profiles ?? []).map((profile) => ({
+          key: targetKey({ machine: id, target: profile }),
+          name: profile,
+          signedOut: answer?.signedOut.includes(profile) ?? false,
+        })),
+        rooms: online && answer ? profileRooms(answer, now) : [],
+      };
+    }),
+    signedOut: known?.signedOut.includes(current) ?? false,
+    target: machine && targetKey({ machine: machine.id, target: current }),
+    setTarget: (key: string) => {
+      const next = targetOf(key);
+      setChosen(next.machine);
+      setWantsShell(next.target === shellTarget);
+      setHeld({ ...held, [next.machine]: next.target });
+      setTouched(true);
     },
     cwd,
     setCwd: (next: string) => {
-      stay();
+      // A form that is being filled in must not move to another machine when this one drops.
+      if (machine?.online) {
+        setChosen(machine.id);
+        setTouched(true);
+      }
       setCwd(next);
     },
     folders,

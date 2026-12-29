@@ -16,12 +16,3 @@ export function inputFrames(
     frames.push(input.subarray(start, start + inputFrameSize));
   return frames;
 }
-
-export const shellTarget = "shell";
-
-export function requestFor(target: string, cwd: string) {
-  const folder = cwd.trim();
-  return target === shellTarget
-    ? ({ kind: "shell", cwd: folder } as const)
-    : ({ kind: "claude", profile: target, cwd: folder } as const);
-}
