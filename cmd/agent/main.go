@@ -221,7 +221,10 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Feed:     feed,
 		Profiles: lister.Profiles,
 		Limits:   limitsUnder(lister.Home),
-		Working:  lister.Working,
+		SignedIn: func(profile string) (bool, error) {
+			return limits.SignedIn(filepath.Join(lister.Home, "."+profile))
+		},
+		Working: lister.Working,
 		Load: func(ctx context.Context) (load.Machine, error) {
 			sessions, err := lister.List(ctx)
 			if err != nil {

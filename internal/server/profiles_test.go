@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -44,6 +45,12 @@ func TestProfilesComeWithTheirLimitsAndTheBestOne(t *testing.T) {
 					}
 					return known[profile], nil
 				},
+				SignedIn: func(profile string) (bool, error) {
+					if profile == "broken" {
+						return false, errors.New("disk gone")
+					}
+					return profile != "claude-profile3", nil
+				},
 				Terminals: terminal.NewManager(),
 			}))
 			defer srv.Close()
@@ -56,6 +63,9 @@ func TestProfilesComeWithTheirLimitsAndTheBestOne(t *testing.T) {
 			}
 			if got.Best != tt.want || len(got.Profiles) != 4 {
 				t.Errorf("body %s, want %s as the best of 4", body, tt.want)
+			}
+			if !slices.Equal(got.SignedOut, []string{"claude-profile3"}) {
+				t.Errorf("signed out %v, want claude-profile3 alone", got.SignedOut)
 			}
 			if len(got.Limits) != 2 || got.Limits["claude"].FiveHour.Used != 20 {
 				t.Errorf("limits %+v, want those of the two known profiles", got.Limits)
