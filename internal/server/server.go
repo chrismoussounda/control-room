@@ -37,6 +37,7 @@ type Deps struct {
 	Turns     TurnBook
 	Approvals ApprovalBook
 	Checks    CheckResults
+	Browser   SharedBrowser
 }
 
 // New is the API for a browser on the same machine.
@@ -74,6 +75,7 @@ func API(deps Deps) http.Handler {
 	loadRoutes(mux, deps)
 	turnRoutes(mux, deps)
 	approvalRoutes(mux, deps)
+	browserRoutes(mux, deps)
 	return mux
 }
 
