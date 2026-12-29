@@ -86,11 +86,11 @@ func (l Launcher) Spec(req Request) (Spec, error) {
 
 // sessionVariable leaves the user's own CLAUDE_CODE_ settings, as the path of Git Bash, which have the same
 // prefix.
-var sessionVariable = regexp.MustCompile(`^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_((CHILD|SESSION|MESSAGING|STARTER)_\w+|ENTRYPOINT|EXECPATH|SSE_PORT|FORCE_SESSION_PERSISTENCE))$`)
+var sessionVariable = regexp.MustCompile(`^(CLAUDECODE|NO_COLOR|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_((CHILD|SESSION|MESSAGING|STARTER)_\w+|ENTRYPOINT|EXECPATH|SSE_PORT|FORCE_SESSION_PERSISTENCE))$`)
 
 // An agent started from inside a Claude session inherits variables that would make a session it opens, or
 // one started from its shells, a child of that session, which among other things stops it from writing a
-// transcript.
+// transcript. NO_COLOR, which Claude Code sets for its commands, would take the colours away.
 func outsideSession(environ []string) []string {
 	if !slices.ContainsFunc(environ, func(entry string) bool { return variable(entry) == "CLAUDECODE" }) {
 		return environ
