@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -63,6 +64,9 @@ func TestProfilesComeWithTheirLimitsAndTheBestOne(t *testing.T) {
 			}
 			if got.Best != tt.want || len(got.Profiles) != 4 {
 				t.Errorf("body %s, want %s as the best of 4", body, tt.want)
+			}
+			if !maps.Equal(got.Working, tt.working) {
+				t.Errorf("working %v, want %v", got.Working, tt.working)
 			}
 			if !slices.Equal(got.SignedOut, []string{"claude-profile3"}) {
 				t.Errorf("signed out %v, want claude-profile3 alone", got.SignedOut)

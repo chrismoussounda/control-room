@@ -14,6 +14,8 @@ type profilesAnswer struct {
 	Profiles []string                 `json:"profiles"`
 	Limits   map[string]limits.Limits `json:"limits"`
 	Best     string                   `json:"best,omitempty"`
+	// Working counts the sessions at work, which weigh on the choice of the best one.
+	Working map[string]int `json:"working,omitempty"`
 	// SignedOut can still be opened: that is how one signs in.
 	SignedOut []string `json:"signedOut,omitempty"`
 }
@@ -63,6 +65,7 @@ func weighProfiles(ctx context.Context, deps Deps, profiles []string) profilesAn
 	if err != nil {
 		slog.ErrorContext(ctx, "count the sessions at work", "error", err)
 	}
+	answer.Working = working
 	candidates := make([]limits.Candidate, 0, len(profiles))
 	for _, profile := range profiles {
 		known, err := deps.Limits(profile)
