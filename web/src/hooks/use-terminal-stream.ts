@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TerminalLine } from "@/lib/channel";
+import { onTouchScreen } from "@/lib/layout";
 import { watchComposition } from "@/lib/terminal-composition";
 import {
   isReport,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/terminal-keys";
 import { muteQueries } from "@/lib/terminal-queries";
 import { terminalTheme } from "@/lib/terminal-theme";
+import { blurWithKeyboard } from "@/lib/touch-keyboard";
 import { watchTouchScroll } from "@/lib/touch-scroll";
 import { useChannelStore } from "@/stores/channel";
 
@@ -181,11 +183,16 @@ export function useTerminalStream(machine: string, id: string) {
     );
     const observer = new ResizeObserver(() => fit.fit());
     observer.observe(container);
-    terminal.focus();
+    // On a touch screen the keyboard would hide what one came to read: a tap in the terminal opens it.
+    const keyboard = onTouchScreen()
+      ? blurWithKeyboard(terminal.textarea!)
+      : undefined;
+    if (!keyboard) terminal.focus();
 
     return () => {
       observer.disconnect();
       window.removeEventListener("focus", claim);
+      keyboard?.dispose();
       touch.dispose();
       typed.dispose();
       muted.dispose();

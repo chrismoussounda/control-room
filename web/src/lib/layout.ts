@@ -5,3 +5,6 @@ export function phoneLayoutQuery(): MediaQueryList | undefined {
   // jsdom has no matchMedia.
   return window.matchMedia?.(phoneQuery);
 }
+
+export const onTouchScreen = () =>
+  window.matchMedia?.("(pointer: coarse)").matches ?? false;
