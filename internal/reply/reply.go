@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/chrismoussounda/control-room/internal/session"
 )
@@ -37,6 +38,19 @@ const enter = "\r"
 
 var choices = map[string]string{"1": "1", "2": "2", "3": "3", "enter": enter}
 
+const (
+	// Ctrl+U takes one line, then the line break before it.
+	clearKey    = "\x15"
+	keysPerLine = 2
+	leastClear  = 100
+	// Cleared well within the time a reply may take.
+	mostClear    = 4000
+	narrowScreen = 20
+	// Claude Code drops a burst of a hundred, taking it for a paste.
+	clearBurst = 20
+	clearGap   = 20 * time.Millisecond
+)
+
 type Service struct {
 	Find func(ctx context.Context, sessionID string) (session.Original, error)
 	Type func(terminalID string, input []byte) error
@@ -44,7 +58,15 @@ type Service struct {
 	// Patience is how long a reply may take; zero means the default.
 	Patience time.Duration
 
-	turns sync.Map
+	desks sync.Map
+}
+
+// desk is held by one reply at a time.
+type desk struct {
+	turn chan struct{}
+	// owed is how many keys clear what was typed since the session was last at rest: an interrupt puts
+	// back the messages that waited, too.
+	owed int
 }
 
 // Request is either a text or a choice.
@@ -64,22 +86,22 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 	// A client that hangs up must not leave its text typed and not sent.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(s.Patience, defaultPatience))
 	defer cancel()
-	held, _ := s.turns.LoadOrStore(sessionID, make(chan struct{}, 1))
-	turn := held.(chan struct{})
+	held, _ := s.desks.LoadOrStore(sessionID, &desk{turn: make(chan struct{}, 1)})
+	d := held.(*desk)
 	select {
-	case turn <- struct{}{}:
+	case d.turn <- struct{}{}:
 	case <-ctx.Done():
 		return ErrStuck
 	}
 	sent := make(chan error, 1)
 	// A write blocks for as long as the program reads nothing: only this session then waits for it.
 	go func() {
-		defer func() { <-turn }()
+		defer func() { <-d.turn }()
 		if req.Choice != "" {
 			sent <- s.choose(ctx, sessionID, choice, req.Since)
 			return
 		}
-		sent <- s.say(ctx, sessionID, text)
+		sent <- s.say(ctx, d, sessionID, text)
 	}()
 	select {
 	case err := <-sent:
@@ -100,11 +122,22 @@ func (s *Service) choose(ctx context.Context, sessionID, choice string, since ti
 	return s.Type(held.TerminalID, []byte(choice))
 }
 
-func (s *Service) say(ctx context.Context, sessionID, text string) error {
+func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) error {
 	held, err := s.quiet(ctx, sessionID)
 	if err != nil {
 		return err
 	}
+	if err := s.clear(ctx, held.TerminalID, d.owed); err != nil {
+		return err
+	}
+	// A question that opened during a long clear would take the text for its answer.
+	if _, err := s.quiet(ctx, sessionID); err != nil {
+		return err
+	}
+	if held.Status == session.StatusIdle {
+		d.owed = 0
+	}
+	d.owed += (strings.Count(text, "\n") + utf8.RuneCountInString(text)/narrowScreen + 1) * keysPerLine
 	if err := s.Type(held.TerminalID, []byte("\x1b[200~"+text+"\x1b[201~")); err != nil {
 		return err
 	}
@@ -118,6 +151,20 @@ func (s *Service) say(ctx context.Context, sessionID, text string) error {
 	}
 	if err := s.Type(held.TerminalID, []byte(enter)); err != nil {
 		return errors.Join(ErrTyped, err)
+	}
+	return nil
+}
+
+// clear empties the field, where an early interrupt puts the message before back.
+func (s *Service) clear(ctx context.Context, terminalID string, owed int) error {
+	for left := min(max(leastClear, owed), mostClear); left > 0; left -= clearBurst {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := s.Type(terminalID, []byte(strings.Repeat(clearKey, clearBurst))); err != nil {
+			return err
+		}
+		time.Sleep(clearGap)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +24,9 @@ func service(typed *[]string, states ...session.Original) *Service {
 			return state, nil
 		},
 		Type: func(_ string, input []byte) error {
-			*typed = append(*typed, string(input))
+			if strings.Trim(string(input), clearKey) != "" {
+				*typed = append(*typed, string(input))
+			}
 			return nil
 		},
 	}
@@ -44,7 +47,8 @@ func TestSend(t *testing.T) {
 		{"a text", []session.Original{idle}, Request{Text: "go\r\non\n"}, []string{"\x1b[200~go\non\x1b[201~", "\r"}, nil},
 		{"a text that tries to press keys", []session.Original{idle}, Request{Text: "a\x1b[201~\x03b"}, []string{"\x1b[200~a[201~b\x1b[201~", "\r"}, nil},
 		{"a text while a question is open", []session.Original{waiting}, Request{Text: "go"}, nil, ErrWaiting},
-		{"a question that opens under the text", []session.Original{idle, waiting}, Request{Text: "go"}, []string{"\x1b[200~go\x1b[201~"}, ErrTyped},
+		{"a question that opens under the text", []session.Original{idle, idle, waiting}, Request{Text: "go"}, []string{"\x1b[200~go\x1b[201~"}, ErrTyped},
+		{"a question that opens before the text", []session.Original{idle, waiting}, Request{Text: "go"}, nil, ErrWaiting},
 		{"a text that ends with a backslash", []session.Original{idle}, Request{Text: `C:\`}, []string{"\x1b[200~C:\\ \x1b[201~", "\r"}, nil},
 		{"a session opened by hand", []session.Original{byHand}, Request{Text: "go"}, nil, ErrNoTerminal},
 		{"a choice", []session.Original{waiting}, Request{Choice: "2", Since: since}, []string{"2"}, nil},
@@ -79,7 +83,9 @@ func TestAStuckTerminalHoldsUpOnlyItsOwnSession(t *testing.T) {
 			if id == "stuck" {
 				<-release
 			}
-			typed <- id + string(input)
+			if strings.Trim(string(input), clearKey) != "" {
+				typed <- id + string(input)
+			}
 			return nil
 		},
 	}
@@ -95,12 +101,49 @@ func TestAStuckTerminalHoldsUpOnlyItsOwnSession(t *testing.T) {
 	<-typed
 
 	close(release)
-	if got := <-typed; got != "stuck\x1b[200~go\x1b[201~" {
-		t.Fatalf("typed %q", got)
-	}
 	select {
 	case late := <-typed:
 		t.Errorf("typed %q after the failure was reported", late)
 	case <-time.After(2 * pasteSettles):
+	}
+}
+
+func TestTheFieldIsClearedOfTheMessagesBefore(t *testing.T) {
+	keys := 0
+	status := session.StatusIdle
+	s := &Service{
+		Find: func(context.Context, string) (session.Original, error) {
+			return session.Original{Status: status, TerminalID: "t1"}, nil
+		},
+		Type: func(_ string, input []byte) error {
+			burst := strings.Count(string(input), clearKey)
+			if burst > clearBurst {
+				t.Errorf("%d keys at once", burst)
+			}
+			keys += burst
+			return nil
+		},
+	}
+	long := strings.Repeat("a\n", 200) + "b"
+	for _, tt := range []struct {
+		status session.Status
+		text   string
+		least  int
+		most   int
+	}{
+		{session.StatusIdle, long, leastClear, leastClear},
+		{session.StatusBusy, "also this", 400, 500},
+		{session.StatusIdle, "go", 400, 500},
+		{session.StatusIdle, strings.Repeat("a\n", 5000) + "b", leastClear, leastClear},
+		{session.StatusIdle, "go", mostClear, mostClear},
+		{session.StatusIdle, "go", leastClear, leastClear},
+	} {
+		keys, status = 0, tt.status
+		if err := s.Send(t.Context(), "abc", Request{Text: tt.text}); err != nil {
+			t.Fatal(err)
+		}
+		if keys < tt.least || keys > tt.most {
+			t.Errorf("%d keys before %.10q, want %d to %d", keys, tt.text, tt.least, tt.most)
+		}
 	}
 }
