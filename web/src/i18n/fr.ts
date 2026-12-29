@@ -3,6 +3,8 @@ export const fr = {
     name: "Régie",
     connected: "Connecté",
     disconnected: "Hub injoignable",
+    newVersion: "Une nouvelle version est prête.",
+    reload: "Recharger",
     language: {
       fr: "Passer en français",
       en: "Passer en anglais",

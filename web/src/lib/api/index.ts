@@ -1,4 +1,5 @@
 export { approvalsApi } from "./approvals";
+export { appApi } from "./app";
 export { authApi } from "./auth";
 export { browserApi } from "./browser";
 export { busyApi } from "./busy";

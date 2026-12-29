@@ -5,6 +5,8 @@ export const en: typeof fr = {
     name: "Régie",
     connected: "Connected",
     disconnected: "Hub unreachable",
+    newVersion: "A new version is ready.",
+    reload: "Reload",
     language: {
       fr: "Switch to French",
       en: "Switch to English",
