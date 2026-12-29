@@ -521,7 +521,10 @@ it("offers quick replies while the terminal's session waits for an answer", asyn
     "href",
     "/machines/m1/sessions/a",
   );
-  await user.click(within(replies).getByRole("button", { name: "Choice 2" }));
+  const choice = within(replies).getByRole("button", { name: "Choice 2" });
+  expect(choice).toBeDisabled();
+  await waitFor(() => expect(choice).toBeEnabled());
+  await user.click(choice);
   for (const button of within(replies).getAllByRole("button"))
     expect(button).toBeDisabled();
   expect(keys.press.mock.calls.flat()).toEqual(["2"]);

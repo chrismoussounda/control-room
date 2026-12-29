@@ -378,7 +378,10 @@ it("answers the question it shows, and only that one", async () => {
 
   const replies = await screen.findByRole("toolbar", { name: "Quick replies" });
   expect(screen.queryByRole("textbox")).toBeNull();
-  await user.click(within(replies).getByRole("button", { name: "Choice 2" }));
+  const choice = within(replies).getByRole("button", { name: "Choice 2" });
+  expect(choice).toBeDisabled();
+  await waitFor(() => expect(choice).toBeEnabled());
+  await user.click(choice);
   await waitFor(() =>
     expect(asked).toEqual([{ choice: "2", since: "2026-12-26T10:00:00.000Z" }]),
   );
