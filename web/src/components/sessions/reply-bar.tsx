@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { SendHorizontal } from "lucide-react";
+import { SendHorizontal, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { QuickReplies } from "@/components/terminals/quick-replies";
 import { Button } from "@/components/ui/button";
+import { useInterrupt } from "@/hooks/use-interrupt";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
 import type { Session } from "@/lib/session-schema";
@@ -21,13 +22,15 @@ export function ReplyBar({
   const { t } = useTranslation();
   const phone = usePhoneLayout();
   const reply = useReply(machineId, session);
+  const interrupt = useInterrupt(machineId, session);
+  const failure = reply.failure ?? interrupt.failure;
   const waiting = session.status === "waiting";
 
   return (
     <>
-      {reply.failure && (
+      {failure && (
         <p role="alert" className="pt-2 text-sm text-destructive">
-          {t(`conversation.reply.failure.${reply.failure}`)}
+          {t(`conversation.reply.failure.${failure}`)}
         </p>
       )}
       {waiting && choicesShown && (
@@ -73,6 +76,18 @@ export function ReplyBar({
               reply.send();
             }}
           />
+          {interrupt.offered && (
+            <Button
+              type="button"
+              variant="outline"
+              className="size-11"
+              aria-label={t("conversation.reply.interrupt")}
+              disabled={interrupt.held}
+              onClick={interrupt.press}
+            >
+              <Square aria-hidden />
+            </Button>
+          )}
           <Button
             type="submit"
             className="size-11"

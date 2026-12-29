@@ -74,6 +74,13 @@ export const sessionsApi = {
     });
   },
 
+  async interrupt(input: { machine: string; session: string; since: Date }) {
+    await reply(input.machine, input.session, {
+      choice: "interrupt",
+      since: input.since,
+    });
+  },
+
   async takeOver(input: {
     machine: string;
     session: string;

@@ -339,6 +339,23 @@ it("sends a message from the conversation, and keeps one that was refused", asyn
   expect(asked).toEqual([{ text: "Go on\nplease" }, { text: "Go on\nplease" }]);
 });
 
+it("interrupts a session at work, once", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const asked = replyAnswers([]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const interrupt = await screen.findByRole("button", { name: "Interrupt" });
+  await user.click(interrupt);
+
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { choice: "interrupt", since: "2026-12-26T10:00:00.000Z" },
+    ]),
+  );
+  expect(interrupt).toBeDisabled();
+});
+
 it("makes Enter a new line on a phone", async () => {
   onAPhone();
   sessionAnswers(() => latest, { terminalId: "t1" });

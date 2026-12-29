@@ -8,7 +8,7 @@ import { useDraftStore } from "@/stores/drafts";
 export type ReplyFailure =
   "typed" | "changed" | "closed" | "long" | "offline" | "stuck" | "agent";
 
-function failureOf(error: Error | null): ReplyFailure | undefined {
+export function failureOf(error: Error | null): ReplyFailure | undefined {
   if (!error) return undefined;
   const status = error instanceof ApiError ? error.status : undefined;
   if (status === 409) return "changed";
