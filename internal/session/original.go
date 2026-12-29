@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf16"
 )
 
@@ -23,12 +24,14 @@ var (
 
 // Original is an open session, as needed to end it and to go on with it elsewhere.
 type Original struct {
-	ID         string
-	Profile    string
-	PID        int
-	ProcStart  string
-	Status     Status
-	TerminalID string
+	ID          string
+	Profile     string
+	PID         int
+	ProcStart   string
+	Status      Status
+	WaitingFor  string
+	StatusSince time.Time
+	TerminalID  string
 	// ResumeDir is where Claude Code finds the session again.
 	ResumeDir string
 }
@@ -54,11 +57,13 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 		return Original{}, ErrNotOpen
 	}
 	original := Original{
-		ID:         sessionID,
-		PID:        found.PID,
-		ProcStart:  found.ProcStart,
-		Status:     found.Status,
-		TerminalID: found.terminalID,
+		ID:          sessionID,
+		PID:         found.PID,
+		ProcStart:   found.ProcStart,
+		Status:      found.Status,
+		WaitingFor:  found.WaitingFor,
+		StatusSince: time.UnixMilli(found.StatusUpdatedAt).UTC(),
+		TerminalID:  found.terminalID,
 	}
 	if original.TerminalID != "" {
 		return original, nil
