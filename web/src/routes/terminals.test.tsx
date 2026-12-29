@@ -91,6 +91,7 @@ it("shows the room of each profile and starts on the best one until a field is t
           claude: { fiveHour: window(90), sevenDay: window(40) },
           "claude-profile3": { fiveHour: window(10) },
         },
+        working: { claude: 2 },
         best,
       }),
     ),
@@ -100,17 +101,19 @@ it("shows the room of each profile and starts on the best one until a field is t
 
   const form = await screen.findByRole("form", { name: "New terminal" });
   const what = within(form).getByRole("combobox", { name: "What to open" });
-  await waitFor(() => expect(what).toHaveValue("claude-profile3"));
+  await waitFor(() => expect(what).toHaveValue("m1/claude-profile3"));
   const rooms = within(form).getByRole("list", {
     name: "Room left per profile",
   });
   const [first, second] = within(rooms).getAllByRole("listitem");
-  expect(first).toHaveTextContent(/claude5h: 10% left.*week: 60% left$/);
+  expect(first).toHaveTextContent(
+    /claude5h: 10% left.*week: 60% left, resets .*2 sessions at work counted$/,
+  );
   expect(second).toHaveTextContent(/5h: 90% left.*advised$/);
 
   best = "claude";
   await queryClient.refetchQueries();
-  await waitFor(() => expect(what).toHaveValue("claude"));
+  await waitFor(() => expect(what).toHaveValue("m1/claude"));
 
   await user.type(
     within(form).getByRole("combobox", { name: "Folder" }),
@@ -119,80 +122,118 @@ it("shows the room of each profile and starts on the best one until a field is t
   best = "claude-profile3";
   await queryClient.refetchQueries();
   await waitFor(() => expect(second).toHaveTextContent("advised"));
-  expect(what).toHaveValue("claude");
+  expect(what).toHaveValue("m1/claude");
 });
 
-it("takes the best profile of the other machine when the machine changes", async () => {
+it("keeps the profiles of two machines apart, each with its best one", async () => {
   hubAnswers({ machines: [desk, laptop] });
   const best = { m1: "claude", m2: "claude-profile3" };
+  const asked: unknown[] = [];
   server.use(
     http.get("*/api/machines/:machine/profiles", ({ params }) =>
       HttpResponse.json({
         profiles: ["claude", "claude-profile3"],
-        limits: {},
+        limits: {
+          claude: {
+            fiveHour: { used: 10, resetsAt: "2030-01-01T10:00:00Z" },
+          },
+        },
         best: best[params.machine as keyof typeof best],
+        signedOut: params.machine === "m2" ? ["claude"] : undefined,
       }),
     ),
+    http.post("*/api/machines/:machine/terminals", async (call) => {
+      asked.push([call.params.machine, await call.request.json()]);
+      return HttpResponse.json(shell, { status: 201 });
+    }),
   );
   const user = userEvent.setup();
   const { queryClient } = renderApp("/");
 
   const form = await screen.findByRole("form", { name: "New terminal" });
   const what = within(form).getByRole("combobox", { name: "What to open" });
-  await waitFor(() => expect(what).toHaveValue("claude"));
+  await waitFor(() => expect(what).toHaveValue("m1/claude"));
+  const onDesk = within(what).getByRole("group", { name: "desk" });
+  const onLaptop = within(what).getByRole("group", { name: "laptop" });
+  expect(
+    within(onDesk).getByRole("option", { name: "Claude (claude)" }),
+  ).toBeInTheDocument();
+  const signedOut = await within(onLaptop).findByRole("option", {
+    name: "Claude (claude), not signed in",
+  });
+  expect(
+    within(form).getByRole("list", { name: "Room left per profile on laptop" }),
+  ).toBeInTheDocument();
+
+  const filter = screen.getByRole("combobox", { name: "Machines shown" });
   await user.type(
     within(form).getByRole("combobox", { name: "Folder" }),
     "work",
   );
-  const machine = within(form).getByRole("combobox", { name: "Machine" });
-  await user.selectOptions(machine, "laptop");
-  await waitFor(() => expect(what).toHaveValue("claude-profile3"));
+  await user.selectOptions(filter, "laptop");
+  await waitFor(() => expect(what).toHaveValue("m2/claude-profile3"));
+  expect(within(what).queryByRole("group", { name: "desk" })).toBeNull();
+  expect(
+    within(form).queryByRole("list", { name: "Room left per profile on desk" }),
+  ).toBeNull();
   best.m2 = "claude";
   await queryClient.refetchQueries();
-  expect(what).toHaveValue("claude-profile3");
+  expect(what).toHaveValue("m2/claude-profile3");
 
-  await user.selectOptions(what, "A shell");
-  await user.selectOptions(machine, "desk");
-  expect(what).toHaveValue("shell");
+  await user.selectOptions(filter, "All machines");
+  await user.selectOptions(
+    what,
+    within(what).getByRole("option", { name: signedOut.textContent! }),
+  );
+  expect(form).toHaveTextContent("This profile is not signed in");
+  await user.click(within(form).getByRole("button", { name: "Open" }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      ["m2", { kind: "claude", profile: "claude", cwd: "work" }],
+    ]),
+  );
 });
 
-it("asks for the machine only when there are several and none is picked", async () => {
-  const machines = [{ ...desk, online: false }, laptop];
-  hubAnswers({ machines, profiles: { m2: ["claude"] } });
-  const asked: string[] = [];
+it("keeps a shell that was picked when the machine changes", async () => {
+  hubAnswers({ machines: [desk, laptop] });
   server.use(
-    http.post("*/api/machines/:machine/terminals", ({ params }) => {
-      asked.push(String(params.machine));
-      hubAnswers({ machines, terminals: { m2: [shell] } });
-      return HttpResponse.json(shell, { status: 201 });
-    }),
+    http.get("*/api/machines/:machine/profiles", () =>
+      HttpResponse.json({ profiles: ["claude"], best: "claude" }),
+    ),
   );
   const user = userEvent.setup();
   renderApp("/");
 
   const form = await screen.findByRole("form", { name: "New terminal" });
-  const machine = within(form).getByRole("combobox", { name: "Machine" });
-  expect(machine).toHaveValue("m2");
-  expect(
-    within(machine).getByRole("option", { name: "desk (offline)" }),
-  ).toBeDisabled();
-  expect(
-    await within(form).findByRole("option", { name: "Claude (claude)" }),
-  ).toBeInTheDocument();
-
+  const what = within(form).getByRole("combobox", { name: "What to open" });
+  await waitFor(() => expect(what).toHaveValue("m1/claude"));
+  await user.selectOptions(what, "m1/shell");
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Machines shown" }),
     "laptop",
   );
-  expect(
-    within(form).queryByRole("combobox", { name: "Machine" }),
-  ).not.toBeInTheDocument();
-  await user.click(within(form).getByRole("button", { name: "Open" }));
 
   expect(
-    await screen.findByRole("heading", { name: "shell · bank" }),
+    await within(what).findByRole("option", { name: "Claude (claude)" }),
   ).toBeInTheDocument();
-  expect(asked).toEqual(["m2"]);
+  expect(what).toHaveValue("m2/shell");
+});
+
+it("names the machine only when there are several, and offers those online", async () => {
+  const machines = [{ ...desk, online: false }, laptop];
+  hubAnswers({ machines, profiles: { m2: ["claude"] } });
+  renderApp("/");
+
+  const form = await screen.findByRole("form", { name: "New terminal" });
+  const what = within(form).getByRole("combobox", { name: "What to open" });
+  expect(what).toHaveValue("m2/shell");
+  expect(form).toHaveTextContent(/on\s*laptop\s*in/);
+  expect(
+    within(what).getByRole("group", { name: "desk (offline)" }),
+  ).toBeDisabled();
+  expect(
+    await within(what).findByRole("option", { name: "Claude (claude)" }),
+  ).toBeEnabled();
 });
 
 it("cannot open a terminal on a machine that is offline", async () => {
@@ -204,9 +245,7 @@ it("cannot open a terminal on a machine that is offline", async () => {
   expect(within(form).getByRole("alert")).toHaveTextContent(
     "This machine is offline.",
   );
-  expect(
-    within(form).queryByRole("combobox", { name: "Machine" }),
-  ).not.toBeInTheDocument();
+  expect(within(form).queryByRole("group")).not.toBeInTheDocument();
 });
 
 it("says so when the folder does not exist", async () => {
@@ -359,9 +398,9 @@ it("stays on the machine of the form when that machine drops", async () => {
   await waitFor(() =>
     expect(within(form).getByRole("button", { name: "Open" })).toBeDisabled(),
   );
-  expect(within(form).getByRole("combobox", { name: "Machine" })).toHaveValue(
-    "m1",
-  );
+  expect(
+    within(form).getByRole("combobox", { name: "What to open" }),
+  ).toHaveValue("m1/shell");
 });
 
 it("moves to the first machine that comes up when none was online", async () => {
@@ -384,9 +423,9 @@ it("moves to the first machine that comes up when none was online", async () => 
   push(machinesFrame([off, laptop]));
 
   await waitFor(() =>
-    expect(within(form).getByRole("combobox", { name: "Machine" })).toHaveValue(
-      "m2",
-    ),
+    expect(
+      within(form).getByRole("combobox", { name: "What to open" }),
+    ).toHaveValue("m2/shell"),
   );
   expect(within(form).getByRole("button", { name: "Open" })).toBeEnabled();
 });

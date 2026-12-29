@@ -81,6 +81,14 @@ export function clockTime(date: Date, language: string): string {
   return date.toLocaleTimeString(language, { timeStyle: "short" });
 }
 
+export function dayAndTime(date: Date, language: string): string {
+  return date.toLocaleString(language, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function enrolCommand(hub: string, code: string): string {
   return `agent enrol -hub ${hub} -code ${code}`;
 }

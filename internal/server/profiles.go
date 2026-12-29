@@ -14,6 +14,10 @@ type profilesAnswer struct {
 	Profiles []string                 `json:"profiles"`
 	Limits   map[string]limits.Limits `json:"limits"`
 	Best     string                   `json:"best,omitempty"`
+	// Working counts the sessions at work, which weigh on the choice of the best one.
+	Working map[string]int `json:"working,omitempty"`
+	// SignedOut can still be opened: that is how one signs in.
+	SignedOut []string `json:"signedOut,omitempty"`
 }
 
 func profileRoutes(mux *http.ServeMux, deps Deps) {
@@ -24,8 +28,25 @@ func profileRoutes(mux *http.ServeMux, deps Deps) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list the profiles"})
 			return
 		}
-		writeJSON(w, http.StatusOK, weighProfiles(r.Context(), deps, profiles))
+		answer := weighProfiles(r.Context(), deps, profiles)
+		answer.SignedOut = signedOut(r.Context(), deps, profiles)
+		writeJSON(w, http.StatusOK, answer)
 	})
+}
+
+func signedOut(ctx context.Context, deps Deps, profiles []string) []string {
+	var out []string
+	for _, profile := range profiles {
+		signedIn, err := deps.SignedIn(profile)
+		if err != nil {
+			slog.ErrorContext(ctx, "read the account", "profile", profile, "error", err)
+			continue
+		}
+		if !signedIn {
+			out = append(out, profile)
+		}
+	}
+	return out
 }
 
 // BestProfile names the profile with the most room, or nothing when none can be told from the others.
@@ -44,6 +65,7 @@ func weighProfiles(ctx context.Context, deps Deps, profiles []string) profilesAn
 	if err != nil {
 		slog.ErrorContext(ctx, "count the sessions at work", "error", err)
 	}
+	answer.Working = working
 	candidates := make([]limits.Candidate, 0, len(profiles))
 	for _, profile := range profiles {
 		known, err := deps.Limits(profile)

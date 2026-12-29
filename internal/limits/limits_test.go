@@ -115,7 +115,13 @@ func TestLimitsBelongToTheAccount(t *testing.T) {
 	if err := Keep(dir, Limits{SevenDay: window(95, 6*24*time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
+	if in, err := SignedIn(dir); err != nil || !in {
+		t.Errorf("signed in: %v, %v", in, err)
+	}
 	signIn(t, dir, "")
+	if in, err := SignedIn(dir); err != nil || in {
+		t.Errorf("signed in: %v, %v once signed out", in, err)
+	}
 	if got, err := Read(dir, now); err != nil || got != (Limits{}) {
 		t.Errorf("got %+v, %v once signed out", got, err)
 	}
@@ -128,6 +134,22 @@ func TestLimitsBelongToTheAccount(t *testing.T) {
 	}
 	if got, err := Read(dir, now); err != nil || got.SevenDay == nil || got.SevenDay.Used != 5 {
 		t.Errorf("got %+v, %v after the first figures of the new account", got, err)
+	}
+}
+
+func TestAProfileWithoutAnAccountCanHaveAnotherWayIn(t *testing.T) {
+	for settings, want := range map[string]bool{
+		`{"model":"opus","env":{"DEBUG":"1"}}`:    false,
+		`{"apiKeyHelper":"get-key"}`:              true,
+		`{"env":{"ANTHROPIC_API_KEY":"made-up"}}`: true,
+	} {
+		dir := profileOf(t, "")
+		if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(settings), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if in, err := SignedIn(dir); err != nil || in != want {
+			t.Errorf("%s: signed in %v, %v, want %v", settings, in, err, want)
+		}
 	}
 }
 

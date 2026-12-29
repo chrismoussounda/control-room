@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inputFrames, reconnectDelay, requestFor } from "./terminal-stream";
+import { inputFrames, reconnectDelay } from "./terminal-stream";
 
 describe("reconnectDelay", () => {
   it("doubles from one second and stops at thirty", () => {
@@ -23,19 +23,5 @@ describe("inputFrames", () => {
 
   it("sends a key press as one frame", () => {
     expect(inputFrames(new Uint8Array([13]))).toHaveLength(1);
-  });
-});
-
-describe("requestFor", () => {
-  it("asks for a shell or for a Claude session of a profile", () => {
-    expect(requestFor("shell", "  C:\\work ")).toEqual({
-      kind: "shell",
-      cwd: "C:\\work",
-    });
-    expect(requestFor("claude-profile3", "")).toEqual({
-      kind: "claude",
-      profile: "claude-profile3",
-      cwd: "",
-    });
   });
 });

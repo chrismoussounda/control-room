@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { terminalsApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import type { Profiles } from "@/lib/terminal-schema";
 import { useMachineScope } from "./use-machines";
 
 const refreshEvery = 5_000;
@@ -45,12 +46,20 @@ export function useTerminal(machine: string, id: string) {
   return { terminal, missing: terminals.isSuccess && !terminal };
 }
 
-export function useProfiles(machine: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.profiles(machine ?? ""),
-    queryFn: () => terminalsApi.profiles(machine ?? ""),
-    enabled: machine !== undefined,
-    refetchInterval: profilesRefreshEvery,
+export function useProfiles(
+  machines: { id: string; online: boolean }[],
+): Partial<Record<string, Profiles>> {
+  return useQueries({
+    queries: machines.map(({ id, online }) => ({
+      queryKey: queryKeys.profiles(id),
+      queryFn: () => terminalsApi.profiles(id),
+      enabled: online,
+      refetchInterval: profilesRefreshEvery,
+    })),
+    combine: (results) =>
+      Object.fromEntries(
+        results.map((result, index) => [machines[index].id, result.data]),
+      ),
   });
 }
 

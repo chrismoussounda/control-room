@@ -28,6 +28,7 @@ type Deps struct {
 	Feed      *session.Feed
 	Profiles  func() ([]string, error)
 	Limits    func(profile string) (limits.Limits, error)
+	SignedIn  func(profile string) (bool, error)
 	Working   func(ctx context.Context) (map[string]int, error)
 	Load      func(ctx context.Context) (load.Machine, error)
 	Launcher  TerminalLauncher

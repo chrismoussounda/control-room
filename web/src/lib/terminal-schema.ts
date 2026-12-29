@@ -16,7 +16,7 @@ const limitSchema = z.object({ used: z.number(), resetsAt: z.coerce.date() });
 
 export const profilesResponseSchema = z.object({
   profiles: z.array(z.string()),
-  // An older agent sends the names alone.
+  // An older agent sends the names alone, or without working and signedOut.
   limits: z
     .record(
       z.string(),
@@ -27,6 +27,8 @@ export const profilesResponseSchema = z.object({
     )
     .default({}),
   best: z.string().optional(),
+  working: z.record(z.string(), z.number()).default({}),
+  signedOut: z.array(z.string()).default([]),
 });
 
 export const controlMessageSchema = z.discriminatedUnion("type", [
