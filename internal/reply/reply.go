@@ -22,6 +22,8 @@ var (
 	ErrWaiting = errors.New("the session waits for the answer to a question")
 	// ErrStarting tells that Claude Code does not take a message yet.
 	ErrStarting = errors.New("the session is still starting")
+	// ErrNotAtWork tells that the work to interrupt is over.
+	ErrNotAtWork = errors.New("this work is over")
 	// ErrAnswered tells that the question the choice was meant for is no longer the one shown.
 	ErrAnswered = errors.New("this question is no longer open")
 	// ErrTyped tells that the text is in the terminal but was not entered: sent again, it would be there twice.
@@ -38,7 +40,12 @@ const defaultPatience = 10 * time.Second
 
 const enter = "\r"
 
-var choices = map[string]string{"1": "1", "2": "2", "3": "3", "enter": enter}
+const (
+	escape    = "\x1b"
+	interrupt = "interrupt"
+)
+
+var choices = map[string]string{"1": "1", "2": "2", "3": "3", "4": "4", "enter": enter, interrupt: escape}
 
 const (
 	// Ctrl+U takes one line, then the line break before it.
@@ -80,7 +87,7 @@ type desk struct {
 type Request struct {
 	Text   string `json:"text"`
 	Choice string `json:"choice"`
-	// Since is when the session began to wait on the question that the choice answers.
+	// Since is when the session began to wait on the question that the choice answers, or the work that it interrupts.
 	Since time.Time `json:"since"`
 }
 
@@ -123,7 +130,12 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	if err != nil {
 		return err
 	}
-	if held.Status != session.StatusWaiting || held.WaitingFor != session.WaitingForInput || !held.StatusSince.Equal(since) {
+	if choice == escape {
+		// On a session at rest, Escape twice opens the rewind menu.
+		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
+			return ErrNotAtWork
+		}
+	} else if held.Status != session.StatusWaiting || held.WaitingFor != session.WaitingForInput || !held.StatusSince.Equal(since) {
 		return ErrAnswered
 	}
 	// A second key, from another page, would reach what comes after this one.

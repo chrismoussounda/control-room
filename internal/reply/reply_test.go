@@ -34,6 +34,7 @@ func service(typed *[]string, states ...session.Original) *Service {
 
 func TestSend(t *testing.T) {
 	idle := session.Original{Status: session.StatusIdle, TerminalID: "t1"}
+	busy := session.Original{Status: session.StatusBusy, StatusSince: since, TerminalID: "t1"}
 	waiting := session.Original{Status: session.StatusWaiting, WaitingFor: session.WaitingForInput, StatusSince: since, TerminalID: "t1"}
 	permission := session.Original{Status: session.StatusWaiting, WaitingFor: "permission prompt", StatusSince: since, TerminalID: "t1"}
 	byHand := session.Original{Status: session.StatusIdle}
@@ -50,6 +51,11 @@ func TestSend(t *testing.T) {
 		{"a question that opens under the text", []session.Original{idle, idle, waiting}, Request{Text: "go"}, []string{"\x1b[200~go\x1b[201~"}, ErrTyped},
 		{"a question that opens before the text", []session.Original{idle, waiting}, Request{Text: "go"}, nil, ErrWaiting},
 		{"a text while the session starts", []session.Original{{TerminalID: "t1"}}, Request{Text: "go"}, nil, ErrStarting},
+		{"an interrupt", []session.Original{busy}, Request{Choice: interrupt, Since: since}, []string{"\x1b"}, nil},
+		{"an interrupt of earlier work", []session.Original{busy}, Request{Choice: interrupt, Since: since.Add(-time.Second)}, nil, ErrNotAtWork},
+		{"an interrupt at rest", []session.Original{idle}, Request{Choice: interrupt, Since: since}, nil, ErrNotAtWork},
+		{"an interrupt under a question", []session.Original{waiting}, Request{Choice: interrupt, Since: since}, nil, ErrNotAtWork},
+		{"the fourth choice", []session.Original{waiting}, Request{Choice: "4", Since: since}, []string{"4"}, nil},
 		{"a text that ends with a backslash", []session.Original{idle}, Request{Text: `C:\`}, []string{"\x1b[200~C:\\ \x1b[201~", "\r"}, nil},
 		{"a session opened by hand", []session.Original{byHand}, Request{Text: "go"}, nil, ErrNoTerminal},
 		{"a choice", []session.Original{waiting}, Request{Choice: "2", Since: since}, []string{"2"}, nil},
