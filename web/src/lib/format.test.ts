@@ -3,6 +3,7 @@ import {
   duration,
   enrolCommand,
   folderName,
+  hostOf,
   since,
   size,
   thousands,
@@ -79,4 +80,10 @@ it.each([
   [3_840_000, { unit: "hours", hours: 1, minutes: 4 }],
 ])("splits a duration of %i ms", (ms, expected) => {
   expect(duration(ms)).toEqual(expected);
+});
+
+it("names the site of an address, if it has one", () => {
+  expect(hostOf("http://localhost:3000/orders")).toBe("localhost:3000");
+  expect(hostOf("about:blank")).toBe("");
+  expect(hostOf("")).toBe("");
 });

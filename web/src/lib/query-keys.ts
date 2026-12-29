@@ -8,6 +8,7 @@ export const queryKeys = {
   checkLog: (machine: string, id: string, at: number) =>
     ["approval", machine, id, "checks", at] as const,
   absence: (machine: string) => ["absence", machine] as const,
+  browser: (machine: string) => ["browser", machine] as const,
   busy: (machine: string) => ["busy", machine] as const,
   jobs: (machine: string) => ["jobs", machine] as const,
   load: (machine: string) => ["load", machine] as const,

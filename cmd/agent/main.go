@@ -20,6 +20,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/approvals"
 	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
+	"github.com/chrismoussounda/control-room/internal/browser"
 	"github.com/chrismoussounda/control-room/internal/busy"
 	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/load"
@@ -243,6 +244,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Turns:     openBook(config),
 		Approvals: requests,
 		Checks:    openResults(config),
+		Browser:   browser.New(),
 	}, terminals.CloseAll, nil
 }
 

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MachinesIndexRouteImport } from './routes/machines.index'
 import { Route as MachinesMachineIdApprovalsIdRouteImport } from './routes/machines.$machineId.approvals.$id'
+import { Route as MachinesMachineIdBrowserIdRouteImport } from './routes/machines.$machineId.browser.$id'
 import { Route as MachinesMachineIdSessionsIdRouteImport } from './routes/machines.$machineId.sessions.$id'
 import { Route as MachinesMachineIdTerminalsIdRouteImport } from './routes/machines.$machineId.terminals.$id'
 
@@ -37,6 +38,12 @@ const MachinesMachineIdApprovalsIdRoute =
     path: '/machines/$machineId/approvals/$id',
     getParentRoute: () => rootRouteImport,
   } as any)
+const MachinesMachineIdBrowserIdRoute =
+  MachinesMachineIdBrowserIdRouteImport.update({
+    id: '/machines/$machineId/browser/$id',
+    path: '/machines/$machineId/browser/$id',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MachinesMachineIdSessionsIdRoute =
   MachinesMachineIdSessionsIdRouteImport.update({
     id: '/machines/$machineId/sessions/$id',
@@ -55,6 +62,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/machines/': typeof MachinesIndexRoute
   '/machines/$machineId/approvals/$id': typeof MachinesMachineIdApprovalsIdRoute
+  '/machines/$machineId/browser/$id': typeof MachinesMachineIdBrowserIdRoute
   '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
@@ -63,6 +71,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/machines': typeof MachinesIndexRoute
   '/machines/$machineId/approvals/$id': typeof MachinesMachineIdApprovalsIdRoute
+  '/machines/$machineId/browser/$id': typeof MachinesMachineIdBrowserIdRoute
   '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
@@ -72,6 +81,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/machines/': typeof MachinesIndexRoute
   '/machines/$machineId/approvals/$id': typeof MachinesMachineIdApprovalsIdRoute
+  '/machines/$machineId/browser/$id': typeof MachinesMachineIdBrowserIdRoute
   '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
   '/machines/$machineId/terminals/$id': typeof MachinesMachineIdTerminalsIdRoute
 }
@@ -82,6 +92,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/machines/'
     | '/machines/$machineId/approvals/$id'
+    | '/machines/$machineId/browser/$id'
     | '/machines/$machineId/sessions/$id'
     | '/machines/$machineId/terminals/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -90,6 +101,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/machines'
     | '/machines/$machineId/approvals/$id'
+    | '/machines/$machineId/browser/$id'
     | '/machines/$machineId/sessions/$id'
     | '/machines/$machineId/terminals/$id'
   id:
@@ -98,6 +110,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/machines/'
     | '/machines/$machineId/approvals/$id'
+    | '/machines/$machineId/browser/$id'
     | '/machines/$machineId/sessions/$id'
     | '/machines/$machineId/terminals/$id'
   fileRoutesById: FileRoutesById
@@ -107,6 +120,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MachinesIndexRoute: typeof MachinesIndexRoute
   MachinesMachineIdApprovalsIdRoute: typeof MachinesMachineIdApprovalsIdRoute
+  MachinesMachineIdBrowserIdRoute: typeof MachinesMachineIdBrowserIdRoute
   MachinesMachineIdSessionsIdRoute: typeof MachinesMachineIdSessionsIdRoute
   MachinesMachineIdTerminalsIdRoute: typeof MachinesMachineIdTerminalsIdRoute
 }
@@ -141,6 +155,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MachinesMachineIdApprovalsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/machines/$machineId/browser/$id': {
+      id: '/machines/$machineId/browser/$id'
+      path: '/machines/$machineId/browser/$id'
+      fullPath: '/machines/$machineId/browser/$id'
+      preLoaderRoute: typeof MachinesMachineIdBrowserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/machines/$machineId/sessions/$id': {
       id: '/machines/$machineId/sessions/$id'
       path: '/machines/$machineId/sessions/$id'
@@ -163,6 +184,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MachinesIndexRoute: MachinesIndexRoute,
   MachinesMachineIdApprovalsIdRoute: MachinesMachineIdApprovalsIdRoute,
+  MachinesMachineIdBrowserIdRoute: MachinesMachineIdBrowserIdRoute,
   MachinesMachineIdSessionsIdRoute: MachinesMachineIdSessionsIdRoute,
   MachinesMachineIdTerminalsIdRoute: MachinesMachineIdTerminalsIdRoute,
 }

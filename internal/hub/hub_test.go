@@ -544,6 +544,31 @@ func TestTheLoadIsRelayed(t *testing.T) {
 	}
 }
 
+func TestTheSharedBrowserIsRelayed(t *testing.T) {
+	f := newFixture(t)
+	desk := f.enrol("desk")
+	agent := http.NewServeMux()
+	agent.HandleFunc("GET /api/browser", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("spaces"))
+	})
+	agent.HandleFunc("GET /api/browser/{space}/picture", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.PathValue("space") + " after " + r.URL.Query().Get("after")))
+	})
+	agent.HandleFunc("POST /api/browser/{space}/actions", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(w, r.Body)
+	})
+	f.connect(desk, agent)
+	for _, tt := range []struct{ method, path, body, want string }{
+		{http.MethodGet, "", "", "spaces"},
+		{http.MethodGet, "/s1/picture?after=4", "", "s1 after 4"},
+		{http.MethodPost, "/s1/actions", `{"do":"take"}`, `{"do":"take"}`},
+	} {
+		if status, body := f.do(tt.method, "/api/machines/"+desk.MachineID+"/browser"+tt.path, tt.body); status != http.StatusOK || body != tt.want {
+			t.Errorf("%s%s = %d %s", tt.method, tt.path, status, body)
+		}
+	}
+}
+
 func TestTheJobsAreRelayed(t *testing.T) {
 	f := newFixture(t)
 	desk := f.enrol("desk")

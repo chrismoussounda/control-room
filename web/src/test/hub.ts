@@ -29,6 +29,7 @@ export function hubAnswers({
   loads = {},
   jobs = {},
   approvals = {},
+  spaces = {},
 }: {
   machines?: (typeof desk)[];
   sessions?: PerMachine;
@@ -37,11 +38,15 @@ export function hubAnswers({
   loads?: Record<string, unknown>;
   jobs?: PerMachine;
   approvals?: PerMachine;
+  spaces?: PerMachine;
 } = {}) {
   server.use(
     http.get("*/api/machines", () => HttpResponse.json({ machines })),
     http.get("*/api/machines/:machine/profiles", ({ params }) =>
       HttpResponse.json({ profiles: profiles[String(params.machine)] ?? [] }),
+    ),
+    http.get("*/api/machines/:machine/browser", ({ params }) =>
+      HttpResponse.json({ spaces: spaces[String(params.machine)] ?? [] }),
     ),
     // An agent too old to measure its machine does not know the route.
     http.get("*/api/machines/:machine/load", ({ params }) => {
