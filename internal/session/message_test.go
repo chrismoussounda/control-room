@@ -44,6 +44,8 @@ func TestLineMessages(t *testing.T) {
 			`[{"id":"7-0","kind":"turnEnd","at":"0001-01-01T00:00:00Z","durationMs":571000}]`},
 		{"interrupted", `{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}`,
 			`[{"id":"7-0","kind":"interrupted","at":"0001-01-01T00:00:00Z"}]`},
+		{"long paste", typed("Read:\n<pasted_content id=\"43a4\">\none\ntwo\n</pasted_content id=\"43a4\">\nthanks"),
+			`[{"id":"7-0","kind":"user","at":"0001-01-01T00:00:00Z","text":"Read:\none\ntwo\nthanks","opensTurn":true}]`},
 		{"command typed after !", typed("<bash-input> git status</bash-input>"), `[{"id":"7-0","kind":"user","at":"0001-01-01T00:00:00Z","text":"! git status"}]`},
 		{"output of a command typed after !", typed("<bash-stdout>clean</bash-stdout><bash-stderr>warned</bash-stderr>"), `[{"id":"7-0","kind":"output","at":"0001-01-01T00:00:00Z","text":"clean\nwarned"}]`},
 		{"question", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"AskUserQuestion","input":{"questions":[{"question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}}]}}`,
