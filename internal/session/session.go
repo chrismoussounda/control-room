@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/chrismoussounda/control-room/internal/git"
 )
 
 type Status string
@@ -39,6 +41,8 @@ type Session struct {
 	TerminalID string `json:"terminalId,omitempty"`
 	// Asks are the requests for the user's yes that wait, while the session itself goes on.
 	Asks []Ask `json:"asks,omitempty"`
+	// Checkout is nil for a session outside of a repository.
+	Checkout *git.Checkout `json:"checkout,omitempty"`
 }
 
 type Ask struct {
@@ -103,6 +107,7 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 			ContextTokens: ContextTokens(r.profileDir, r.SessionID),
 			TerminalID:    r.terminalID,
 			Asks:          asks[r.PID],
+			Checkout:      git.CheckoutOf(r.Cwd),
 		})
 	}
 	sort.SliceStable(sessions, func(i, j int) bool {
