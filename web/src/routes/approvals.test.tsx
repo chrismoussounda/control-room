@@ -166,3 +166,57 @@ it("warns beside the buttons of what the reader does not see", async () => {
     "This request already has an answer.",
   );
 });
+
+it("shows an admin command to copy and tells the session once it was run", async () => {
+  const admin = {
+    ...request,
+    action: "admin",
+    title: "Install gcc",
+    branch: "",
+    commit: "",
+    base: "",
+  };
+  hubAnswers({ approvals: { m1: [admin] } });
+  server.use(
+    http.get("*/api/machines/m1/approvals/a1", () =>
+      HttpResponse.json({
+        ...admin,
+        body: "SQLite needs it",
+        command: "sudo apt-get install gcc",
+        checks: "",
+        commitCount: 0,
+        fileCount: 0,
+        replaces: 0,
+        commits: [],
+        diff: { text: "" },
+      }),
+    ),
+  );
+  answersWith(200);
+  const user = userEvent.setup();
+  renderApp("/");
+
+  const list = await screen.findByRole("list", { name: "To approve" });
+  await user.click(within(list).getByRole("link", { name: /Install gcc/ }));
+  expect(await screen.findByText("sudo apt-get install gcc")).toBeVisible();
+  const reason = screen.getByText("SQLite needs it");
+  expect(
+    reason.compareDocumentPosition(
+      screen.getByText("sudo apt-get install gcc"),
+    ),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.queryByText("Branch")).toBeNull();
+  expect(screen.queryByRole("heading", { name: /commit/ })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Copy the command" }));
+  expect(await screen.findByText("Copied.")).toBeVisible();
+  expect(await navigator.clipboard.readText()).toBe("sudo apt-get install gcc");
+
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(answers).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Confirm: I ran it" }));
+  expect(
+    await screen.findByText("The session knows that you ran the command."),
+  ).toBeVisible();
+  expect(answers).toEqual([{ yes: true, word: "" }]);
+});

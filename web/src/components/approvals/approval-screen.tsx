@@ -5,6 +5,7 @@ import { MessageMarkdown } from "@/components/sessions/message-markdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApproval } from "@/hooks/use-approval";
+import { AdminCommand } from "./admin-command";
 import { ApprovalChecks } from "./approval-checks";
 import { DiffFile } from "./diff-file";
 
@@ -31,6 +32,7 @@ export function ApprovalScreen({
     sayYes,
     sayNo,
   } = useApproval(machineId, id);
+  const admin = approval?.action === "admin";
   const over =
     given ||
     failure === "gone" ||
@@ -61,12 +63,18 @@ export function ApprovalScreen({
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-b py-4 text-sm">
             <dt className="text-muted-foreground">{t("approvals.project")}</dt>
             <dd>{approval.project}</dd>
-            <dt className="text-muted-foreground">{t("approvals.branch")}</dt>
-            <dd className="font-mono break-all">
-              {approval.branch} ({approval.commit.slice(0, 10)})
-            </dd>
-            <dt className="text-muted-foreground">{t("approvals.base")}</dt>
-            <dd className="font-mono break-all">{approval.base}</dd>
+            {!admin && (
+              <>
+                <dt className="text-muted-foreground">
+                  {t("approvals.branch")}
+                </dt>
+                <dd className="font-mono break-all">
+                  {approval.branch} ({approval.commit.slice(0, 10)})
+                </dd>
+                <dt className="text-muted-foreground">{t("approvals.base")}</dt>
+                <dd className="font-mono break-all">{approval.base}</dd>
+              </>
+            )}
             {approval.checks && (
               <>
                 <dt className="col-span-2 pt-2 text-muted-foreground">
@@ -78,7 +86,11 @@ export function ApprovalScreen({
               </>
             )}
           </dl>
-          <ApprovalChecks machineId={machineId} id={id} />
+          {admin ? (
+            <AdminCommand command={approval.command} reason={approval.body} />
+          ) : (
+            <ApprovalChecks machineId={machineId} id={id} />
+          )}
         </>
       )}
       {failure && (
@@ -88,7 +100,11 @@ export function ApprovalScreen({
       )}
       {given && (
         <p role="status" className="py-4 font-semibold">
-          {t(`approvals.given.${given}`)}
+          {t(
+            admin && given === "yes"
+              ? "approvals.admin.given"
+              : `approvals.given.${given}`,
+          )}
         </p>
       )}
       {approval && !over && (
@@ -125,7 +141,9 @@ export function ApprovalScreen({
               {t(
                 armed
                   ? `approvals.confirm.${approval.action}`
-                  : "approvals.yes",
+                  : admin
+                    ? "approvals.admin.done"
+                    : "approvals.yes",
               )}
             </Button>
             <Button
@@ -139,7 +157,7 @@ export function ApprovalScreen({
           </div>
         </div>
       )}
-      {approval?.body && (
+      {approval?.body && !admin && (
         <section aria-labelledby="body-title">
           <SectionHeading id="body-title" title={t("approvals.body")} />
           <div className="border-b py-4">
@@ -147,7 +165,7 @@ export function ApprovalScreen({
           </div>
         </section>
       )}
-      {approval && (
+      {approval && !admin && (
         <section aria-labelledby="commits-title">
           <SectionHeading
             id="commits-title"
@@ -170,7 +188,7 @@ export function ApprovalScreen({
           )}
         </section>
       )}
-      {approval && (
+      {approval && !admin && (
         <section aria-labelledby="files-title">
           <SectionHeading
             id="files-title"

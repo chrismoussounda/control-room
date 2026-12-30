@@ -292,7 +292,7 @@ export const fr = {
   approvals: {
     title: "À valider",
     loading: "Lecture de la demande",
-    actions: { push: "Push", pr: "PR", merge: "Merge" },
+    actions: { push: "Push", pr: "PR", merge: "Merge", admin: "Admin" },
     project: "Projet",
     branch: "Branche",
     base: "Comparée à",
@@ -317,6 +317,17 @@ export const fr = {
       push: "Confirmer le push",
       pr: "Confirmer la PR",
       merge: "Confirmer le merge",
+      admin: "Confirmer : je l'ai lancée",
+    },
+    admin: {
+      command: "Commande à lancer",
+      hint: "Lisez-la, puis lancez-la vous-même depuis un compte qui a les droits. Régie ne la lance pas.",
+      copy: "Copier la commande",
+      copied: "Copiée.",
+      failed: "Copie impossible. Sélectionnez le texte.",
+      done: "Fait",
+      given: "La session sait que vous avez lancé la commande.",
+      reason: "Raison",
     },
     given: {
       yes: "Oui envoyé à la session, pour ce commit seulement.",

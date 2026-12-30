@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const approvalSchema = z.object({
   id: z.string(),
-  action: z.enum(["push", "pr", "merge"]),
+  action: z.enum(["push", "pr", "merge", "admin"]),
   project: z.string(),
   branch: z.string(),
   commit: z.string(),
@@ -17,6 +17,7 @@ export const approvalsSchema = z.object({
 
 export const wholeApprovalSchema = approvalSchema.extend({
   body: z.string(),
+  command: z.string().default(""),
   checks: z.string(),
   commitCount: z.number(),
   fileCount: z.number(),

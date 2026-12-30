@@ -293,7 +293,7 @@ export const en: typeof fr = {
   approvals: {
     title: "To approve",
     loading: "Reading the request",
-    actions: { push: "Push", pr: "PR", merge: "Merge" },
+    actions: { push: "Push", pr: "PR", merge: "Merge", admin: "Admin" },
     project: "Project",
     branch: "Branch",
     base: "Compared with",
@@ -318,6 +318,17 @@ export const en: typeof fr = {
       push: "Confirm the push",
       pr: "Confirm the PR",
       merge: "Confirm the merge",
+      admin: "Confirm: I ran it",
+    },
+    admin: {
+      command: "Command to run",
+      hint: "Read it, then run it yourself from an account that has the rights. Régie does not run it.",
+      copy: "Copy the command",
+      copied: "Copied.",
+      failed: "Could not copy. Select the text instead.",
+      done: "Done",
+      given: "The session knows that you ran the command.",
+      reason: "Reason",
     },
     given: {
       yes: "Yes sent to the session, for this commit only.",
