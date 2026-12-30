@@ -74,6 +74,21 @@ export const sessionsApi = {
     });
   },
 
+  async answer(input: {
+    machine: string;
+    session: string;
+    text: string;
+    free: number;
+    since: Date;
+  }) {
+    const response = await reply(input.machine, input.session, {
+      text: input.text,
+      free: input.free,
+      since: input.since,
+    });
+    return { entered: response.status !== 202 };
+  },
+
   async interrupt(input: { machine: string; session: string; since: Date }) {
     await reply(input.machine, input.session, {
       choice: "interrupt",

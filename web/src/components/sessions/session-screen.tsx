@@ -11,7 +11,7 @@ import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
-import { choicesAreShown, requestIsUnseen, workUnderWay } from "@/lib/turn";
+import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
 import { ReplyBar } from "./reply-bar";
 import { SentMessages } from "./sent-messages";
@@ -204,7 +204,7 @@ export function SessionScreen({
             machineId={machineId}
             session={session}
             terminalId={session.terminalId}
-            choicesShown={choicesAreShown(
+            question={answerableQuestion(
               session,
               messages.conversation,
               messages.entries,

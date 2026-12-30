@@ -1,24 +1,27 @@
 import { Link } from "@tanstack/react-router";
 import { Square } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QuickReplies } from "@/components/terminals/quick-replies";
 import { Button } from "@/components/ui/button";
 import { useInterrupt } from "@/hooks/use-interrupt";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
+import type { Question } from "@/lib/message-schema";
 import type { Session } from "@/lib/session-schema";
+import { FreeAnswer } from "./free-answer";
 import { SendButton } from "./send-button";
 
 export function ReplyBar({
   machineId,
   session,
   terminalId,
-  choicesShown,
+  question,
 }: {
   machineId: string;
   session: Session;
   terminalId: string;
-  choicesShown: boolean;
+  question: Question | undefined;
 }) {
   const { t } = useTranslation();
   const phone = usePhoneLayout();
@@ -26,6 +29,9 @@ export function ReplyBar({
   const interrupt = useInterrupt(machineId, session);
   const failure = reply.failure ?? interrupt.failure;
   const waiting = session.status === "waiting";
+  const asked = session.statusSince.getTime();
+  const [writingFor, setWritingFor] = useState<number>();
+  const writing = question !== undefined && writingFor === asked;
 
   return (
     <>
@@ -34,15 +40,27 @@ export function ReplyBar({
           {t(`conversation.reply.failure.${failure}`)}
         </p>
       )}
-      {waiting && choicesShown && (
+      {waiting && question && !writing && (
         <QuickReplies
-          key={session.statusSince.getTime()}
+          key={asked}
           press={reply.choose}
           disabled={false}
           className="grid touch-manipulation"
+          options={question.options.length}
+          writeOwn={
+            question.multiSelect ? undefined : () => setWritingFor(asked)
+          }
         />
       )}
-      {waiting && !choicesShown && (
+      {waiting && writing && (
+        <FreeAnswer
+          key={asked}
+          send={(text) => reply.answer(text, question.options.length + 1)}
+          cancel={() => setWritingFor(undefined)}
+          isSending={reply.isAnswering}
+        />
+      )}
+      {waiting && !question && (
         <Link
           to="/machines/$machineId/terminals/$id"
           params={{ machineId, id: terminalId }}

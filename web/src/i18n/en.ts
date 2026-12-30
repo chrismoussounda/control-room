@@ -102,6 +102,9 @@ export const en: typeof fr = {
       sending: "Sending…",
       sent: "Sent",
       onTheirWay: "Messages on their way",
+      answerTitle: "Answer in your own words",
+      answer: "Your own answer",
+      backToChoices: "Back to the choices",
       interrupt: "Interrupt",
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",
@@ -267,6 +270,7 @@ export const en: typeof fr = {
     replies: {
       title: "Quick replies",
       choice: "Choice {{choice}}",
+      own: "Write my own answer",
       enter: "Enter",
     },
     failure: {

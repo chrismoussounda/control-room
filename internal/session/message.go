@@ -94,8 +94,9 @@ type Hunk struct {
 }
 
 type Question struct {
-	Question string   `json:"question"`
-	Options  []string `json:"options"`
+	Question    string   `json:"question"`
+	Options     []string `json:"options"`
+	MultiSelect bool     `json:"multiSelect,omitempty"`
 }
 
 type conversationLine struct {
@@ -280,15 +281,16 @@ func toolCall(block contentBlock, most limits) Message {
 	call := Message{Kind: MessageTool, ToolID: block.ID, Tool: block.Name}
 	var asked struct {
 		Questions []struct {
-			Question string `json:"question"`
-			Options  []struct {
+			Question    string `json:"question"`
+			MultiSelect bool   `json:"multiSelect"`
+			Options     []struct {
 				Label string `json:"label"`
 			} `json:"options"`
 		} `json:"questions"`
 	}
 	if block.Name == "AskUserQuestion" && json.Unmarshal(block.Input, &asked) == nil {
 		for _, q := range asked.Questions {
-			question := Question{Options: []string{}}
+			question := Question{Options: []string{}, MultiSelect: q.MultiSelect}
 			question.Question, _ = shorten(q.Question, toolLimit)
 			for _, option := range q.Options {
 				label, _ := shorten(option.Label, summaryLimit)

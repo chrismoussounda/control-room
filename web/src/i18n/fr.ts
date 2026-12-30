@@ -101,6 +101,9 @@ export const fr = {
       sending: "Envoi…",
       sent: "Envoyé",
       onTheirWay: "Messages en route",
+      answerTitle: "Répondre avec ses mots",
+      answer: "Votre réponse",
+      backToChoices: "Revenir aux choix",
       interrupt: "Interrompre",
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",
@@ -266,6 +269,7 @@ export const fr = {
     replies: {
       title: "Réponses rapides",
       choice: "Choix {{choice}}",
+      own: "Écrire ma réponse",
       enter: "Entrée",
     },
     failure: {

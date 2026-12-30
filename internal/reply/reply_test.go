@@ -63,6 +63,12 @@ func TestSend(t *testing.T) {
 		{"a choice for an earlier question", []session.Original{waiting}, Request{Choice: "2", Since: since.Add(-time.Second)}, nil, ErrAnswered},
 		{"a choice for a permission", []session.Original{permission}, Request{Choice: "1", Since: since}, nil, ErrAnswered},
 		{"a choice without a question", []session.Original{idle}, Request{Choice: "2", Since: since}, nil, ErrAnswered},
+		{"a free answer", []session.Original{waiting}, Request{Text: "Purple", Free: 4, Since: since}, []string{"4", "\x1b[200~Purple\x1b[201~", "\r"}, nil},
+		{"a free answer for an earlier question", []session.Original{waiting}, Request{Text: "Purple", Free: 4, Since: since.Add(-time.Second)}, nil, ErrAnswered},
+		{"a free answer to a question that closes", []session.Original{waiting, idle}, Request{Text: "Purple", Free: 4, Since: since}, []string{"4"}, ErrAnswered},
+		{"a free answer that is typed as the question closes", []session.Original{waiting, waiting, idle}, Request{Text: "Purple", Free: 4, Since: since}, []string{"4", "\x1b[200~Purple\x1b[201~"}, ErrTyped},
+		{"a free answer without a text", []session.Original{waiting}, Request{Choice: "4", Free: 4, Since: since}, nil, ErrInvalid},
+		{"an unknown free answer", []session.Original{waiting}, Request{Text: "Purple", Free: 10, Since: since}, nil, ErrInvalid},
 		{"an unknown choice", []session.Original{waiting}, Request{Choice: "9", Since: since}, nil, ErrInvalid},
 		{"blank", []session.Original{idle}, Request{Text: " \n"}, nil, ErrInvalid},
 		{"both", []session.Original{waiting}, Request{Text: "go", Choice: "1", Since: since}, nil, ErrInvalid},
@@ -168,5 +174,32 @@ func TestTheFieldIsClearedOfTheMessagesBefore(t *testing.T) {
 		if keys < tt.least || keys > tt.most {
 			t.Errorf("%d keys before %.10q, want %d to %d", keys, tt.text, tt.least, tt.most)
 		}
+	}
+}
+
+func TestAFreeAnswerSentAgainClearsTheOneBefore(t *testing.T) {
+	keys, lookups := 0, 0
+	s := &Service{
+		Find: func(context.Context, string) (session.Original, error) {
+			lookups++
+			// The first answer is typed, then not entered: the question seems closed for a moment.
+			if lookups == 3 {
+				return session.Original{Status: session.StatusIdle, TerminalID: "t1"}, nil
+			}
+			return session.Original{Status: session.StatusWaiting, WaitingFor: session.WaitingForInput, StatusSince: since, TerminalID: "t1"}, nil
+		},
+		Type: func(_ string, input []byte) error {
+			keys += strings.Count(string(input), clearKey)
+			return nil
+		},
+	}
+	answer := Request{Text: strings.Repeat("a\n", 200) + "b", Free: 3, Since: since}
+	if err := s.Send(t.Context(), "abc", answer); !errors.Is(err, ErrTyped) {
+		t.Fatalf("the first answer = %v", err)
+	}
+	time.Sleep(keySettles)
+	keys = 0
+	if err := s.Send(t.Context(), "abc", answer); err != nil || keys < 400 {
+		t.Errorf("the second answer = %v after %d keys, want at least 400", err, keys)
 	}
 }

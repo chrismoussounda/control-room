@@ -50,6 +50,8 @@ func TestLineMessages(t *testing.T) {
 		{"output of a command typed after !", typed("<bash-stdout>clean</bash-stdout><bash-stderr>warned</bash-stderr>"), `[{"id":"7-0","kind":"output","at":"0001-01-01T00:00:00Z","text":"clean\nwarned"}]`},
 		{"question", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"AskUserQuestion","input":{"questions":[{"question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}}]}}`,
 			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","toolId":"t1","tool":"AskUserQuestion","questions":[{"question":"Which?","options":["A","B"]}]}]`},
+		{"question with several choices", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"AskUserQuestion","input":{"questions":[{"question":"Which?","multiSelect":true,"options":[{"label":"A"}]}]}}]}}`,
+			`[{"id":"7-0","kind":"tool","at":"0001-01-01T00:00:00Z","toolId":"t1","tool":"AskUserQuestion","questions":[{"question":"Which?","options":["A"],"multiSelect":true}]}]`},
 		{"tool result", `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"exit 1"}]}}`,
 			`[{"id":"7-0","kind":"result","at":"0001-01-01T00:00:00Z","text":"exit 1","toolId":"t1","error":true}]`},
 		{"tool result with a picture", `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"shot"},{"type":"image"}]}]}}`,
