@@ -25,6 +25,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/commands"
 	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/load"
+	"github.com/chrismoussounda/control-room/internal/projects"
 	"github.com/chrismoussounda/control-room/internal/relay"
 	"github.com/chrismoussounda/control-room/internal/reply"
 	"github.com/chrismoussounda/control-room/internal/server"
@@ -213,7 +214,7 @@ func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
 	return false, nil
 }
 
-func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(), err error) {
+func newDeps(ctx context.Context, config string, finder projects.Finder) (deps server.Deps, stop func(), err error) {
 	lister, err := newLister()
 	if err != nil {
 		return server.Deps{}, nil, err
@@ -262,20 +263,21 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Browser:   browser.New(),
 		Commands:  &commands.Book{Sessions: lister.List, Spec: launcher.Spec, Ask: commands.AskClaude},
 		Incoming:  messageGate(lister, config),
+		Projects:  projects.NewBook(finder),
 	}, terminals.CloseAll, nil
 }
 
 func serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := flags.String("addr", "127.0.0.1:7421", "loopback address to listen on")
-	config := configFlag(flags)
+	config, finder := configFlag(flags), projectFlags(flags)
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
 		}
 		return err
 	}
-	deps, stop, err := newDeps(ctx, *config)
+	deps, stop, err := newDeps(ctx, *config, finder())
 	if err != nil {
 		return err
 	}
@@ -330,14 +332,21 @@ func enrol(ctx context.Context, args []string) error {
 	return nil
 }
 
-func connectFlags() (flags *flag.FlagSet, config *string, quiet *bool) {
+// The names of -only are the user's choice of what this hub may show: without them every project goes.
+func projectFlags(flags *flag.FlagSet) func() projects.Finder {
+	root := flags.String("projects", "", "folder that holds your projects, to show their handoff, branch and pull requests; none without it")
+	only := flags.String("only", "", "names of the only projects to show, separated by commas")
+	return func() projects.Finder { return projects.Finder{Root: *root, Only: projects.Names(*only)} }
+}
+
+func connectFlags() (flags *flag.FlagSet, config *string, quiet *bool, finder func() projects.Finder) {
 	flags = flag.NewFlagSet("connect", flag.ContinueOnError)
 	quiet = flags.Bool("background", false, "write to a log file beside the config instead of the console")
-	return flags, configFlag(flags), quiet
+	return flags, configFlag(flags), quiet, projectFlags(flags)
 }
 
 func connect(ctx context.Context, args []string) error {
-	flags, config, quiet := connectFlags()
+	flags, config, quiet, finder := connectFlags()
 	if help, err := parse(flags, args); err != nil {
 		if help {
 			return nil
@@ -363,7 +372,7 @@ func connect(ctx context.Context, args []string) error {
 	} else {
 		defer release()
 	}
-	deps, stop, err := newDeps(ctx, *config)
+	deps, stop, err := newDeps(ctx, *config, finder())
 	if err != nil {
 		return err
 	}
@@ -408,7 +417,7 @@ func autostartCommand(args []string) error {
 	default:
 		return errors.New("usage: agent autostart <on|off> [flags of connect]")
 	}
-	flags, config, _ := connectFlags()
+	flags, config, _, _ := connectFlags()
 	if help, err := parse(flags, args[1:]); err != nil {
 		if help {
 			return nil
@@ -421,7 +430,7 @@ func autostartCommand(args []string) error {
 	if _, err := agent.Load(*config); err != nil {
 		return err
 	}
-	given, err := autostart.GivenFlags(flags, "config")
+	given, err := autostart.GivenFlags(flags, "config", "projects")
 	if err != nil {
 		return err
 	}

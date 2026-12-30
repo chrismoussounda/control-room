@@ -151,6 +151,15 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/machines/{machine}/browser/{space}/actions", func(w http.ResponseWriter, r *http.Request) {
 		h.relayWhole(w, r, "", "/api/browser/"+url.PathEscape(r.PathValue("space"))+"/actions")
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/projects")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/handoff", func(w http.ResponseWriter, r *http.Request) {
+		h.relayWhole(w, r, "", "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/handoff")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/pulls", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/pulls")
+	})
 	mux.HandleFunc("GET /api/journal", func(w http.ResponseWriter, r *http.Request) {
 		entries, err := h.store.Journal(r.Context(), journalShown)
 		if err != nil {

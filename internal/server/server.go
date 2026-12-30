@@ -42,6 +42,7 @@ type Deps struct {
 	Browser   SharedBrowser
 	Commands  CommandBook
 	Incoming  MessageTaker
+	Projects  ProjectBook
 }
 
 func New(deps Deps) http.Handler {
@@ -83,6 +84,7 @@ func API(deps Deps) http.Handler {
 	browserRoutes(mux, deps)
 	commandRoutes(mux, deps)
 	incomingRoutes(mux, deps)
+	projectRoutes(mux, deps)
 	return mux
 }
 
