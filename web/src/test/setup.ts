@@ -1,4 +1,5 @@
 import { useDraftStore } from "@/stores/drafts";
+import { useSentStore } from "@/stores/sent-messages";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
@@ -26,6 +27,7 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   useDraftStore.setState({ drafts: {} });
+  useSentStore.setState({ sent: {} });
   server.resetHandlers();
 });
 

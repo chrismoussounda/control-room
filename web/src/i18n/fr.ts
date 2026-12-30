@@ -99,6 +99,11 @@ export const fr = {
       message: "Message à Claude",
       send: "Envoyer",
       sending: "Envoi…",
+      sent: "Envoyé",
+      onTheirWay: "Messages en route",
+      answerTitle: "Répondre avec ses mots",
+      answer: "Votre réponse",
+      backToChoices: "Revenir aux choix",
       interrupt: "Interrompre",
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",
@@ -191,6 +196,17 @@ export const fr = {
     go: "Aller",
     leave: "Le clavier écrit dans la page. Maj+Échap pour en sortir.",
     enlarge: "Agrandir",
+    size: {
+      title: "Taille de la page",
+      phone: "Téléphone",
+      tablet: "Tablette",
+      computer: "Ordinateur",
+      screen: "Mon écran",
+      custom: "Autre taille…",
+      width: "Largeur",
+      height: "Hauteur",
+      apply: "Appliquer",
+    },
     previous: "Page précédente",
     window:
       "Ouvrir une vraie fenêtre sur la machine, pour un site qui refuse la connexion ici",
@@ -264,6 +280,7 @@ export const fr = {
     replies: {
       title: "Réponses rapides",
       choice: "Choix {{choice}}",
+      own: "Écrire ma réponse",
       enter: "Entrée",
     },
     failure: {

@@ -41,14 +41,19 @@ type Space struct {
 	Kept    bool   `json:"kept"`
 	Yours   bool   `json:"yours"`
 	URL     string `json:"url"`
+	// Zero when the shared browser is too old to tell or change its size.
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
 }
 
 // Action is what the user does in a space; X and Y go from 0 to 1 across the picture.
 type Action struct {
-	Do    string   `json:"do"`
-	X     *float64 `json:"x,omitempty"`
-	Y     *float64 `json:"y,omitempty"`
-	Value any      `json:"value,omitempty"`
+	Do     string   `json:"do"`
+	X      *float64 `json:"x,omitempty"`
+	Y      *float64 `json:"y,omitempty"`
+	Value  any      `json:"value,omitempty"`
+	Width  int      `json:"width,omitempty"`
+	Height int      `json:"height,omitempty"`
 }
 
 type Shared struct {

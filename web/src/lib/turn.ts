@@ -1,5 +1,5 @@
 import type { Conversation, ConversationEntry } from "./conversation";
-import type { Message, Turn } from "./message-schema";
+import type { Message, Question, Turn } from "./message-schema";
 import type { Session } from "./session-schema";
 
 export type Work = {
@@ -61,20 +61,20 @@ export function workUnderWay(
 }
 
 // Only a question lists its choices in the conversation; those of a permission show in the terminal alone.
-export function choicesAreShown(
+export function answerableQuestion(
   session: Session | undefined,
   conversation: Conversation | undefined,
   entries: ConversationEntry[],
   readDuring: number | undefined,
-): boolean {
+): Question | undefined {
   if (session?.status !== "waiting" || session.waitingFor !== "input needed")
-    return false;
+    return undefined;
   // A conversation read before this wait can still show the question before.
-  if (readDuring !== session.statusSince.getTime()) return false;
+  if (readDuring !== session.statusSince.getTime()) return undefined;
   const turn = conversation && turnUnderWay(conversation);
   const call = turn && pendingCall(entries, turn.startedAt);
   // Several questions of one call are one wait: a choice could answer another than the one meant.
-  return call?.questions?.length === 1;
+  return call?.questions.length === 1 ? call.questions[0] : undefined;
 }
 
 // Claude Code often writes a question to its transcript only once it is answered.

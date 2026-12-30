@@ -430,6 +430,96 @@ it("answers the question it shows, and only that one", async () => {
   );
 });
 
+it("answers a question in the user's own words, after its options", async () => {
+  sessionAnswers(() => question, {
+    status: "waiting",
+    waitingFor: "input needed",
+    terminalId: "t1",
+  });
+  const asked = replyAnswers([409]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const own = await screen.findByRole("button", {
+    name: "Write my own answer",
+  });
+  expect(screen.queryByRole("button", { name: "Choice 3" })).toBeNull();
+  await waitFor(() => expect(own).toBeEnabled());
+  await user.click(own);
+  const box = screen.getByRole("textbox", { name: "Your own answer" });
+  expect(box).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  await user.type(box, "Purple");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText(/has just moved on/)).toBeInTheDocument();
+  expect(box).toHaveValue("Purple");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(
+    await screen.findByRole("button", { name: "Sending…" }),
+  ).toBeDisabled();
+  const answer = { text: "Purple", free: 3, since: "2026-12-26T10:00:00.000Z" };
+  await waitFor(() => expect(asked).toEqual([answer, answer]));
+});
+
+it("leaves the free answer of a question with several choices to the terminal", async () => {
+  const [call] = question.messages;
+  const messages = [
+    { ...call, questions: [{ ...call.questions[0], multiSelect: true }] },
+  ];
+  sessionAnswers(() => ({ ...question, messages }), {
+    status: "waiting",
+    waitingFor: "input needed",
+    terminalId: "t1",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  await screen.findByRole("button", { name: "Choice 2" });
+  expect(
+    screen.queryByRole("button", { name: "Write my own answer" }),
+  ).toBeNull();
+});
+
+it("shows a message as soon as it is sent, until the conversation has it", async () => {
+  let written = false;
+  sessionAnswers(
+    () =>
+      written
+        ? {
+            ...latest,
+            messages: [
+              ...latest.messages,
+              { id: "99-0", kind: "user", at, text: "run the tests" },
+            ],
+          }
+        : latest,
+    { terminalId: "t1" },
+  );
+  let answer = () => {};
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/reply", async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  await screen.findByRole("list", { name: "Conversation" });
+  await user.type(box, "run the tests{Enter}");
+  const onTheirWay = screen.getByRole("list", {
+    name: "Messages on their way",
+  });
+  expect(onTheirWay).toHaveTextContent("Sending…run the tests");
+  answer();
+  await waitFor(() =>
+    expect(onTheirWay).toHaveTextContent("Sentrun the tests"),
+  );
+  expect(onTheirWay).toBeInTheDocument();
+  written = true;
+});
+
 it.each([
   ["a permission that opened after the question", "permission prompt", 1],
   ["several questions of one call", "input needed", 2],

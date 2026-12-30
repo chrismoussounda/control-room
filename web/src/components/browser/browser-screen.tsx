@@ -7,6 +7,7 @@ import { useBrowserPicture } from "@/hooks/use-browser-picture";
 import { useBrowserSpace, useSpaceLabel } from "@/hooks/use-browser-spaces";
 import { cn } from "@/lib/utils";
 import { BrowserKeys } from "./browser-keys";
+import { BrowserSize } from "./browser-size";
 
 export function BrowserScreen({
   machineId,
@@ -103,6 +104,13 @@ export function BrowserScreen({
             {t("browser.enlarge")}
           </button>
         </>
+      )}
+      {yours && space?.width && space.height && (
+        <BrowserSize
+          width={space.width}
+          height={space.height}
+          resize={(size) => act({ do: "size", ...size })}
+        />
       )}
       {yours && (
         <BrowserKeys

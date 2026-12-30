@@ -14,6 +14,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource/noto-sans-symbols-2':
+        specifier: 6.0.0
+        version: 6.0.0
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -381,6 +384,9 @@ packages:
 
   '@fontsource-variable/geist@6.0.0':
     resolution: {integrity: sha512-c4kbxQHB3wrKnYqGk1TiaSLDe6UifVRBAEGjAYRHBBqNdTQDjC2CMbC7YWqkvpXh04NjxXfNAV1/8SoQZ0gQQg==}
+
+  '@fontsource/noto-sans-symbols-2@6.0.0':
+    resolution: {integrity: sha512-9de3gKXbBnWc1J1TbEiI+89wuxEtKFBfbmuvWVKMcfSN+C3bcr9Tu7fT/Bbgc8X7MNzRDdCzo0rqmoQwIuAJ4Q==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3178,6 +3184,8 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/geist@6.0.0': {}
+
+  '@fontsource/noto-sans-symbols-2@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

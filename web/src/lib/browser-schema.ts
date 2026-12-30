@@ -7,6 +7,9 @@ export const browserSpaceSchema = z.object({
   kept: z.boolean(),
   yours: z.boolean(),
   url: z.string(),
+  // Not told by an older shared browser.
+  width: z.number().optional(),
+  height: z.number().optional(),
 });
 
 export const browserResponseSchema = z.object({
@@ -29,4 +32,5 @@ export type BrowserAction =
   | { do: "click"; x: number; y: number }
   | { do: "wheel"; x: number; y: number; value: number }
   | { do: "text" | "open"; value: string }
-  | { do: "key"; value: string };
+  | { do: "key"; value: string }
+  | { do: "size"; width: number; height: number };

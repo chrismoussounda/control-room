@@ -100,6 +100,11 @@ export const en: typeof fr = {
       message: "Message to Claude",
       send: "Send",
       sending: "Sending…",
+      sent: "Sent",
+      onTheirWay: "Messages on their way",
+      answerTitle: "Answer in your own words",
+      answer: "Your own answer",
+      backToChoices: "Back to the choices",
       interrupt: "Interrupt",
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",
@@ -193,6 +198,17 @@ export const en: typeof fr = {
     go: "Go",
     leave: "The keyboard writes in the page. Shift+Esc leaves it.",
     enlarge: "Enlarge",
+    size: {
+      title: "Page size",
+      phone: "Phone",
+      tablet: "Tablet",
+      computer: "Computer",
+      screen: "My screen",
+      custom: "Other size…",
+      width: "Width",
+      height: "Height",
+      apply: "Apply",
+    },
     previous: "Previous page",
     window:
       "Open a real window on the machine, for a site that refuses to sign in here",
@@ -265,6 +281,7 @@ export const en: typeof fr = {
     replies: {
       title: "Quick replies",
       choice: "Choice {{choice}}",
+      own: "Write my own answer",
       enter: "Enter",
     },
     failure: {

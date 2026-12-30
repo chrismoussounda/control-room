@@ -3,12 +3,22 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
+/* Android has no fixed-width font with the symbols that Claude Code draws, such as U+23F5. */
+@font-face {
+  font-family: "Terminal Symbols";
+  font-display: swap;
+  src: url("@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-symbols-400-normal.woff2")
+    format("woff2");
+  unicode-range: U+23F1-23FF;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-sans: "Geist Variable", sans-serif;
   --font-heading: Georgia, "Times New Roman", serif;
-  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --font-mono:
+    "Cascadia Mono", Consolas, "Terminal Symbols", ui-monospace, monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);

@@ -61,7 +61,8 @@ export function useTerminalStream(machine: string, id: string) {
 
     const terminal = new Terminal({
       cursorBlink: true,
-      fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace",
+      fontFamily:
+        "'Cascadia Mono', Consolas, 'Terminal Symbols', ui-monospace, monospace",
       theme: terminalTheme(getComputedStyle(document.documentElement)),
       fontSize: 14,
       scrollback: 5_000,

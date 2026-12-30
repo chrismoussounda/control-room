@@ -15,7 +15,9 @@ const space = {
   url: "http://localhost:3000/orders",
 };
 
-function browserAnswers(first = space) {
+type Sized = typeof space & { width?: number; height?: number };
+
+function browserAnswers(first: Sized = space) {
   let current = first;
   const actions: unknown[] = [];
   hubAnswers({ spaces: { m1: [first] } });
@@ -108,6 +110,41 @@ it("shows the page live and drives it once control is taken", async () => {
   expect(
     await screen.findByRole("button", { name: "Take control" }),
   ).toBeInTheDocument();
+});
+
+it("changes the size of the page, to a usual one or to any other", async () => {
+  const actions = browserAnswers({ ...space, width: 1280, height: 720 });
+  const user = userEvent.setup();
+  renderApp("/machines/m1/browser/s1");
+
+  await user.click(await screen.findByRole("button", { name: "Take control" }));
+  const sizes = await screen.findByRole("combobox", { name: "Page size" });
+  expect(sizes).toHaveDisplayValue("1280 × 720");
+  await user.selectOptions(sizes, "Phone · 390 × 844");
+  await user.selectOptions(sizes, "Other size…");
+  await user.selectOptions(sizes, "1280 × 720");
+  expect(screen.queryByRole("textbox", { name: "Width" })).toBeNull();
+  await user.selectOptions(sizes, "Other size…");
+  const width = screen.getByRole("textbox", { name: "Width" });
+  await user.clear(width);
+  await user.type(width, "20");
+  expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await user.type(width, "00{Enter}");
+
+  await waitFor(() =>
+    expect(actions.slice(1)).toEqual([
+      { do: "size", width: 390, height: 844 },
+      { do: "size", width: 2000, height: 720 },
+    ]),
+  );
+});
+
+it("offers no size with a shared browser that does not tell its own", async () => {
+  browserAnswers({ ...space, yours: true });
+  renderApp("/machines/m1/browser/s1");
+
+  await screen.findByRole("button", { name: "Give control back" });
+  expect(screen.queryByRole("combobox", { name: "Page size" })).toBeNull();
 });
 
 it("scrolls the page with a finger and types with the keyboard", async () => {

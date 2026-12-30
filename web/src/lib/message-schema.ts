@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+const questionSchema = z.object({
+  question: z.string(),
+  options: z.array(z.string()),
+  multiSelect: z.boolean().default(false),
+});
+
 export const messageSchema = z.object({
   id: z.string(),
   kind: z.string(),
@@ -12,9 +18,7 @@ export const messageSchema = z.object({
   toolId: z.string().optional(),
   tool: z.string().optional(),
   summary: z.string().default(""),
-  questions: z
-    .array(z.object({ question: z.string(), options: z.array(z.string()) }))
-    .default([]),
+  questions: z.array(questionSchema).default([]),
   error: z.boolean().default(false),
   input: z.array(z.object({ name: z.string(), value: z.string() })).default([]),
   todos: z
@@ -51,5 +55,6 @@ export const messagePageSchema = z.object({
 });
 
 export type Message = z.infer<typeof messageSchema>;
+export type Question = z.infer<typeof questionSchema>;
 export type Turn = z.infer<typeof turnSchema>;
 export type MessagePage = z.infer<typeof messagePageSchema>;

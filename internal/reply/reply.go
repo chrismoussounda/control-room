@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -83,18 +84,28 @@ type desk struct {
 	pressedAt, pressedFor time.Time
 }
 
-// Request is either a text or a choice.
+// Request is a text, a choice, or a text for the free answer of a question.
 type Request struct {
 	Text   string `json:"text"`
 	Choice string `json:"choice"`
-	// Since is when the session began to wait on the question that the choice answers, or the work that it interrupts.
+	// Free is the number of the option of a question that takes a text of the user's own.
+	Free int `json:"free"`
+	// Since is when the session began to wait on the question that is answered, or the work that is interrupted.
 	Since time.Time `json:"since"`
 }
+
+const (
+	leastFree = 2
+	mostFree  = 9
+)
 
 func (s *Service) Send(ctx context.Context, sessionID string, req Request) error {
 	text := typed(req.Text)
 	choice, known := choices[req.Choice]
 	if (text == "") == (req.Choice == "") || req.Choice != "" && !known {
+		return ErrInvalid
+	}
+	if req.Free != 0 && (text == "" || req.Free < leastFree || req.Free > mostFree) {
 		return ErrInvalid
 	}
 	// A client that hangs up must not leave its text typed and not sent.
@@ -113,6 +124,10 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 		defer func() { <-d.turn }()
 		if req.Choice != "" {
 			sent <- s.choose(ctx, d, sessionID, choice, req.Since)
+			return
+		}
+		if req.Free != 0 {
+			sent <- s.answer(ctx, d, sessionID, req.Free, text, req.Since)
 			return
 		}
 		sent <- s.say(ctx, d, sessionID, text)
@@ -149,6 +164,44 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	return nil
 }
 
+func (s *Service) answer(ctx context.Context, d *desk, sessionID string, free int, text string, since time.Time) error {
+	if err := s.choose(ctx, d, sessionID, strconv.Itoa(free), since); err != nil {
+		return err
+	}
+	held, err := s.stillAsked(ctx, sessionID, since)
+	if err != nil {
+		return err
+	}
+	// The field was already open if the user had begun in the terminal: it then holds the number too.
+	if err := s.clear(ctx, held.TerminalID, d.owed); err != nil {
+		return err
+	}
+	d.owed += keysToClear(text)
+	if err := s.Type(held.TerminalID, []byte("\x1b[200~"+text+"\x1b[201~")); err != nil {
+		return err
+	}
+	if _, err := s.stillAsked(ctx, sessionID, since); err != nil {
+		return errors.Join(ErrTyped, err)
+	}
+	if err := s.Type(held.TerminalID, []byte(enter)); err != nil {
+		return errors.Join(ErrTyped, err)
+	}
+	return nil
+}
+
+// stillAsked lets what was typed settle, then finds the session on the same question.
+func (s *Service) stillAsked(ctx context.Context, sessionID string, since time.Time) (session.Original, error) {
+	time.Sleep(pasteSettles)
+	if err := ctx.Err(); err != nil {
+		return session.Original{}, err
+	}
+	held, err := s.held(ctx, sessionID)
+	if err == nil && (held.Status != session.StatusWaiting || !held.StatusSince.Equal(since)) {
+		err = ErrAnswered
+	}
+	return held, err
+}
+
 func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) error {
 	held, err := s.quiet(ctx, sessionID)
 	if err != nil {
@@ -164,7 +217,7 @@ func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) erro
 	if held.Status == session.StatusIdle {
 		d.owed = 0
 	}
-	d.owed += (strings.Count(text, "\n") + utf8.RuneCountInString(text)/narrowScreen + 1) * keysPerLine
+	d.owed += keysToClear(text)
 	if err := s.Type(held.TerminalID, []byte("\x1b[200~"+text+"\x1b[201~")); err != nil {
 		return err
 	}
@@ -180,6 +233,10 @@ func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) erro
 		return errors.Join(ErrTyped, err)
 	}
 	return nil
+}
+
+func keysToClear(text string) int {
+	return (strings.Count(text, "\n") + utf8.RuneCountInString(text)/narrowScreen + 1) * keysPerLine
 }
 
 // clear empties the field, where an early interrupt puts the message before back.

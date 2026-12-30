@@ -1,9 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, sessionsApi, type QuickChoice } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import type { Session } from "@/lib/session-schema";
 import { useDraftStore } from "@/stores/drafts";
+import { useSentStore } from "@/stores/sent-messages";
+import type { Held } from "./use-session-messages";
+
+const answerLimit = 5_000;
 
 export type ReplyFailure =
   "typed" | "changed" | "closed" | "long" | "offline" | "stuck" | "agent";
@@ -24,29 +28,68 @@ export function useReply(machine: string, session: Session) {
   const key = `${machine}/${session.id}`;
   const draft = useDraftStore((state) => state.drafts[key] ?? "");
   const writeDraft = useDraftStore((state) => state.write);
+  const changeSent = useSentStore((state) => state.change);
   const [queued, setQueued] = useState(false);
 
   const say = useMutation({
-    mutationFn: (input: { text: string; atWork: boolean }) =>
+    mutationFn: (input: { id: number; text: string; atWork: boolean }) =>
       sessionsApi.say({ machine, session: session.id, text: input.text }),
-    onSuccess: ({ entered }, { atWork }) => {
+    onMutate: ({ id, text }) => {
+      const held = queryClient.getQueryData<Held>(
+        queryKeys.messages(machine, session.id),
+      );
+      changeSent(key, (sent) => [
+        ...sent,
+        {
+          id,
+          text,
+          sentAt: Date.now(),
+          after: held?.conversation?.messages.at(-1)?.id,
+          accepted: false,
+        },
+      ]);
+    },
+    onSuccess: ({ entered }, { id, atWork }) => {
+      changeSent(key, (sent) =>
+        entered
+          ? sent.map((one) =>
+              one.id === id ? { ...one, accepted: true } : one,
+            )
+          : sent.filter((one) => one.id !== id),
+      );
       setQueued(entered && atWork);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.messages(machine, session.id),
       });
     },
-    onError: (_, { text }) =>
-      writeDraft(key, (since) => (since ? `${text}\n${since}` : text)),
+    onError: (_, { id, text }) => {
+      changeSent(key, (sent) => sent.filter((one) => one.id !== id));
+      writeDraft(key, (since) => (since ? `${text}\n${since}` : text));
+    },
   });
   const choose = useMutation({
     mutationFn: (input: { choice: QuickChoice; since: Date }) =>
       sessionsApi.choose({ machine, session: session.id, ...input }),
   });
+  const answer = useMutation({
+    mutationFn: (input: { text: string; free: number; since: Date }) =>
+      sessionsApi.answer({ machine, session: session.id, ...input }),
+  });
+
+  // Claude takes a moment to move on once it has the answer. If it does not, the answer can be sent again.
+  const { reset: forgetAnswer } = answer;
+  const answered = answer.data?.entered === true;
+  useEffect(() => {
+    if (!answered) return;
+    const timer = setTimeout(forgetAnswer, answerLimit);
+    return () => clearTimeout(timer);
+  }, [answered, forgetAnswer]);
 
   const canSend = draft.trim() !== "" && !say.isPending;
   const anotherQuestion =
     session.status === "waiting" &&
-    choose.variables?.since.getTime() !== session.statusSince.getTime();
+    (choose.variables ?? answer.variables)?.since.getTime() !==
+      session.statusSince.getTime();
 
   return {
     draft,
@@ -54,24 +97,39 @@ export function useReply(machine: string, session: Session) {
       writeDraft(key, () => text);
       setQueued(false);
       choose.reset();
+      answer.reset();
       if (!say.isPending) say.reset();
     },
     send() {
       if (!canSend) return;
       choose.reset();
+      answer.reset();
       writeDraft(key, () => "");
-      say.mutate({ text: draft, atWork: session.status === "busy" });
+      say.mutate({
+        id: Date.now(),
+        text: draft,
+        atWork: session.status === "busy",
+      });
     },
     canSend,
     isSending: say.isPending,
     queued: queued && session.status === "busy",
     failure:
-      say.data?.entered === false
+      say.data?.entered === false || answer.data?.entered === false
         ? "typed"
         : (failureOf(say.error) ??
-          (anotherQuestion ? undefined : failureOf(choose.error))),
+          (anotherQuestion
+            ? undefined
+            : failureOf(choose.error ?? answer.error))),
+    answer(text: string, free: number) {
+      say.reset();
+      choose.reset();
+      answer.mutate({ text, free, since: session.statusSince });
+    },
+    isAnswering: !anotherQuestion && (answer.isPending || answered),
     choose(choice: QuickChoice) {
       say.reset();
+      answer.reset();
       choose.mutate({ choice, since: session.statusSince });
     },
   };
