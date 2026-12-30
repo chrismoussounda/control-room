@@ -123,6 +123,16 @@ The request shows on the first page with its commits and its diff, and the devic
 
 For a session to use it, say so in the project's `CLAUDE.md`.
 
+### Ask for an admin command
+
+A session that has no admin rights asks the user to run a command for it:
+
+```sh
+bin/agent ask admin -title "Install a C compiler" -command "sudo apt-get install -y gcc" -body-file why.md
+```
+
+Régie shows the reason and the command, with a button to copy it. Régie never runs it: the user does, from an account that has the rights, then answers Done or No. Exit codes are those above. `-command-file` reads a command of several lines, and one with characters that do not show is refused. Done is the user's word, not a proof: the session checks the result by itself.
+
 ## Check a branch
 
 A project lists its checks in `.regie/checks.json`, read from the commit:

@@ -50,8 +50,9 @@ type approvalView struct {
 
 type approvalWhole struct {
 	approvalView
-	Body   string `json:"body"`
-	Checks string `json:"checks"`
+	Body    string `json:"body"`
+	Command string `json:"command"`
+	Checks  string `json:"checks"`
 	approvals.Counts
 	Commits []approvals.Commit `json:"commits"`
 	Diff    approvals.Diff     `json:"diff"`
@@ -76,7 +77,12 @@ func approvalRoutes(mux *http.ServeMux, deps Deps) {
 			refuseApproval(w, r, err)
 			return
 		}
-		whole := approvalWhole{approvalView: viewOf(request), Body: request.Body, Checks: request.Checks}
+		whole := approvalWhole{approvalView: viewOf(request), Body: request.Body, Command: request.Command, Checks: request.Checks}
+		if request.Action == approvals.Admin {
+			whole.Commits = []approvals.Commit{}
+			writeJSON(w, http.StatusOK, whole)
+			return
+		}
 		if whole.Counts, err = request.Counts(r.Context()); err == nil {
 			whole.Commits, err = request.Commits(r.Context())
 		}

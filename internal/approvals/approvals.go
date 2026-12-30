@@ -25,13 +25,14 @@ const (
 	headEvery = 15 * time.Second
 )
 
-// Request is about one action on one commit: a yes is worth nothing for another.
+// Request is about one action on one commit, but for an admin one: a yes is worth nothing for another.
 type Request struct {
 	ID     string `json:"id"`
 	Action Action `json:"action"`
 	Place
-	Title string `json:"title"`
-	Body  string `json:"body,omitempty"`
+	Title   string `json:"title"`
+	Body    string `json:"body,omitempty"`
+	Command string `json:"command,omitempty"`
 	// Checks is what the session says it ran, not a proof.
 	Checks string `json:"checks,omitempty"`
 	// Wants are the checks of the project for this work, whose results are read when the user looks.
@@ -148,6 +149,9 @@ func (b *Book) Wait(ctx context.Context, id string) (answer Answer, err error) {
 }
 
 func (b *Book) unmoved(ctx context.Context, request Request) error {
+	if request.Action == Admin {
+		return nil
+	}
 	head, err := b.Head(ctx, request.Folder, request.Branch)
 	if err != nil {
 		return err
