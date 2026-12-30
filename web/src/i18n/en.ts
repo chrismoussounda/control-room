@@ -67,6 +67,11 @@ export const en: typeof fr = {
     noContext: "Unknown",
     answer: "Answer",
     answerTo: "Answer {{name}}",
+    shared: {
+      folder: "Same folder as {{names}}",
+      branch: "Same branch as {{names}}",
+      elsewhere: "{{name}} ({{machine}})",
+    },
     open: "Open",
     openOf: "Open the terminal of {{name}}",
   },

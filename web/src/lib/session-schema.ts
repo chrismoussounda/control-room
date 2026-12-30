@@ -12,6 +12,13 @@ export const sessionSchema = z.object({
   statusSince: z.coerce.date(),
   contextTokens: z.number(),
   terminalId: z.string().optional(),
+  checkout: z
+    .object({
+      root: z.string(),
+      branch: z.string().optional(),
+      repository: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const sessionsResponseSchema = z.object({

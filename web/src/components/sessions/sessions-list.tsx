@@ -4,6 +4,7 @@ import { SectionHeading } from "@/components/layout/section-heading";
 import type { useSessionGroups } from "@/hooks/use-session-groups";
 import type { SessionGroup } from "@/lib/session-order";
 import { cn } from "@/lib/utils";
+import { SharedWork } from "./shared-work";
 
 const marks: Record<SessionGroup, string> = {
   waiting: "bg-primary",
@@ -109,6 +110,10 @@ export function SessionsList({
                 <span className="sr-only">{t("sessions.fields.since")} </span>
                 {row.since}
               </p>
+              <SharedWork
+                notes={row.shared}
+                className="col-span-2 col-start-2"
+              />
             </li>
           ))}
         </ul>

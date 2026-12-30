@@ -65,6 +65,11 @@ export const fr = {
     noContext: "Inconnu",
     answer: "Répondre",
     answerTo: "Répondre à {{name}}",
+    shared: {
+      folder: "Même dossier que {{names}}",
+      branch: "Même branche que {{names}}",
+      elsewhere: "{{name}} ({{machine}})",
+    },
     open: "Ouvrir",
     openOf: "Ouvrir le terminal de {{name}}",
   },
