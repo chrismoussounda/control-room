@@ -196,6 +196,17 @@ export const fr = {
     go: "Aller",
     leave: "Le clavier écrit dans la page. Maj+Échap pour en sortir.",
     enlarge: "Agrandir",
+    size: {
+      title: "Taille de la page",
+      phone: "Téléphone",
+      tablet: "Tablette",
+      computer: "Ordinateur",
+      screen: "Mon écran",
+      custom: "Autre taille…",
+      width: "Largeur",
+      height: "Hauteur",
+      apply: "Appliquer",
+    },
     previous: "Page précédente",
     window:
       "Ouvrir une vraie fenêtre sur la machine, pour un site qui refuse la connexion ici",

@@ -198,6 +198,17 @@ export const en: typeof fr = {
     go: "Go",
     leave: "The keyboard writes in the page. Shift+Esc leaves it.",
     enlarge: "Enlarge",
+    size: {
+      title: "Page size",
+      phone: "Phone",
+      tablet: "Tablet",
+      computer: "Computer",
+      screen: "My screen",
+      custom: "Other size…",
+      width: "Width",
+      height: "Height",
+      apply: "Apply",
+    },
     previous: "Previous page",
     window:
       "Open a real window on the machine, for a site that refuses to sign in here",
