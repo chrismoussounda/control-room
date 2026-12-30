@@ -75,6 +75,13 @@ export const en: typeof fr = {
     open: "Open",
     openOf: "Open the terminal of {{name}}",
   },
+  copy: {
+    text: "Copy",
+    part: "Copy the part shown",
+    copied: "Copied.",
+    copiedPart: "Part shown copied.",
+    failed: "Could not copy. Select the text instead.",
+  },
   conversation: {
     title: "Conversation",
     one: "Session",
@@ -324,8 +331,6 @@ export const en: typeof fr = {
       command: "Command to run",
       hint: "Read it, then run it yourself from an account that has the rights. Régie does not run it.",
       copy: "Copy the command",
-      copied: "Copied.",
-      failed: "Could not copy. Select the text instead.",
       done: "Done",
       given: "The session knows that you ran the command.",
       reason: "Reason",

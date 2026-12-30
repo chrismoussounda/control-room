@@ -49,7 +49,7 @@ export function AdminCommand({
             </Button>
             {state && (
               <span role="status" className="text-sm">
-                {t(`approvals.admin.${state}`)}
+                {t(`copy.${state}`)}
               </span>
             )}
           </div>

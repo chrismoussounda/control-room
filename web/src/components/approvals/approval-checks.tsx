@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CopyPanel } from "@/components/layout/copy-button";
 import { SectionHeading } from "@/components/layout/section-heading";
 import { terminal } from "@/components/sessions/styles";
 import { useApprovalChecks, useCheckLog } from "@/hooks/use-approval-checks";
@@ -88,7 +89,9 @@ function CheckLog({ machineId, id, at }: Place & { at: number }) {
           {t("approvals.verified.logCut")}
         </p>
       )}
-      <pre className={terminal}>{log.text}</pre>
+      <CopyPanel text={log.text} cut={log.cut} tone="terminal">
+        <pre className={terminal}>{log.text}</pre>
+      </CopyPanel>
     </div>
   );
 }

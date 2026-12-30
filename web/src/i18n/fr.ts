@@ -73,6 +73,13 @@ export const fr = {
     open: "Ouvrir",
     openOf: "Ouvrir le terminal de {{name}}",
   },
+  copy: {
+    text: "Copier",
+    part: "Copier la partie montrée",
+    copied: "Copié.",
+    copiedPart: "Partie montrée copiée.",
+    failed: "Copie impossible. Sélectionnez le texte.",
+  },
   conversation: {
     title: "Conversation",
     one: "Session",
@@ -323,8 +330,6 @@ export const fr = {
       command: "Commande à lancer",
       hint: "Lisez-la, puis lancez-la vous-même depuis un compte qui a les droits. Régie ne la lance pas.",
       copy: "Copier la commande",
-      copied: "Copiée.",
-      failed: "Copie impossible. Sélectionnez le texte.",
       done: "Fait",
       given: "La session sait que vous avez lancé la commande.",
       reason: "Raison",

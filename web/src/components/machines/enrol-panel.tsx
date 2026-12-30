@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { CopyButton } from "@/components/layout/copy-button";
 import { useCodes } from "@/hooks/use-codes";
 import { CodeRequest } from "./code-request";
 
@@ -18,6 +19,9 @@ export function EnrolPanel() {
           <code className="font-mono text-foreground select-all">
             {machine.command}
           </code>
+          {machine.command && (
+            <CopyButton text={machine.command} className="align-middle" />
+          )}
         </p>
       </CodeRequest>
       <CodeRequest

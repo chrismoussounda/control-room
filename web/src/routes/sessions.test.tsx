@@ -1096,3 +1096,48 @@ it("opens at its end a conversation that was already read", async () => {
   );
   vi.restoreAllMocks();
 });
+
+it("copies a command, a result and a block of code as they are, and says when only a part is shown", async () => {
+  const [, command, result] = latest.messages;
+  const page = {
+    ...latest,
+    messages: [
+      command,
+      { ...result, text: "the first lines", cut: true },
+      {
+        id: "80-0",
+        kind: "assistant",
+        at,
+        text: "Run this:\n\n```sh\ncd web\npnpm test\n```",
+      },
+    ],
+  };
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const talk = await screen.findByRole("list", { name: "Conversation" });
+  await user.click(await within(talk).findByText("Run the tests"));
+  const [ofCommand, ofCode] = within(talk).getAllByRole("button", {
+    name: "Copy",
+  });
+  await user.click(ofCommand);
+  expect(await navigator.clipboard.readText()).toBe("go test");
+  await user.click(ofCode);
+  expect(await navigator.clipboard.readText()).toBe("cd web\npnpm test");
+  await user.click(
+    within(talk).getByRole("button", { name: "Copy the part shown" }),
+  );
+  expect(await navigator.clipboard.readText()).toBe("the first lines");
+  expect(within(talk).getByText("Part shown copied.")).toBeVisible();
+});
+
+it("says that a text could not be copied", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("no"));
+  renderApp("/machines/m1/sessions/a");
+  await user.click(await screen.findByText("Run the tests"));
+  await user.click(screen.getAllByRole("button", { name: "Copy" })[0]);
+  expect(await screen.findByText(/Could not copy/)).toBeVisible();
+});

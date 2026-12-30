@@ -1,16 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const toldFor = 3_000;
 
 export function useCopy() {
-  const [state, setState] = useState<"copied" | "failed">();
+  const [told, setTold] = useState<{ state: "copied" | "failed" }>();
+
+  useEffect(() => {
+    if (!told) return;
+    const timer = setTimeout(() => setTold(undefined), toldFor);
+    return () => clearTimeout(timer);
+  }, [told]);
 
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setState("copied");
+      setTold({ state: "copied" });
     } catch {
-      setState("failed");
+      setTold({ state: "failed" });
     }
   }
 
-  return { state, copy };
+  return { state: told?.state, copy };
 }

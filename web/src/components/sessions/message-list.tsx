@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
+import { CopyPanel } from "@/components/layout/copy-button";
 import type { ConversationSource } from "@/lib/api";
 import type { ConversationEntry } from "@/lib/conversation";
 import { useDurationLabel } from "@/hooks/use-duration-label";
@@ -96,10 +97,12 @@ const Entry = memo(function Entry({
       );
     case "output":
       return (
-        <pre className={terminal} aria-label={t("conversation.output")}>
-          {message.text}
-          <Cut of={message} from={from} />
-        </pre>
+        <CopyPanel text={message.text} cut={message.cut} tone="terminal">
+          <pre className={terminal} aria-label={t("conversation.output")}>
+            {message.text}
+            <Cut of={message} from={from} />
+          </pre>
+        </CopyPanel>
       );
     case "turnEnd":
       return (

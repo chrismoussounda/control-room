@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { CopyPanel } from "@/components/layout/copy-button";
 import type { ConversationEntry } from "@/lib/conversation";
 import {
   firstLines,
@@ -14,7 +15,7 @@ import { Cut } from "./message-notes";
 import { terminal } from "./styles";
 
 const panel =
-  "max-h-96 overflow-auto bg-muted p-3 font-mono text-xs break-words whitespace-pre-wrap";
+  "max-h-96 min-h-11 overflow-auto bg-muted p-3 pr-12 font-mono text-xs break-words whitespace-pre-wrap";
 const outputPreview = 3;
 const diffPreview = 8;
 
@@ -126,20 +127,26 @@ export function ToolCall({ message, result, folder, from, running }: Props) {
       </summary>
       <div className="ml-4 grid gap-2 pb-2">
         {view.command && (
-          <pre className={terminal}>
-            <span aria-hidden className="text-terminal-accent select-none">
-              ${" "}
-            </span>
-            {view.command}
-            <Cut of={message} from={from} />
-          </pre>
+          <CopyPanel text={view.command} cut={message.cut} tone="terminal">
+            <pre className={terminal}>
+              <span aria-hidden className="text-terminal-accent select-none">
+                ${" "}
+              </span>
+              {view.command}
+              <Cut of={message} from={from} />
+            </pre>
+          </CopyPanel>
         )}
         {view.diff.length > 0 && (
-          <div className={cn(panel, "px-0")}>
+          <div className={cn(panel, "px-0 pr-0")}>
             <DiffLines lines={view.diff} />
           </div>
         )}
-        {view.text && <div className={panel}>{view.text}</div>}
+        {view.text && (
+          <CopyPanel text={view.text} cut={message.cut} tone="muted">
+            <div className={panel}>{view.text}</div>
+          </CopyPanel>
+        )}
         {view.fields.length > 0 && (
           <dl className="grid gap-1 text-xs">
             {view.fields.map(({ name, value }) => (
@@ -156,13 +163,19 @@ export function ToolCall({ message, result, folder, from, running }: Props) {
           <Cut of={message} from={from} />
         )}
         {result && (view.output || result.cut) && (
-          <pre
-            className={view.command ? terminal : panel}
-            aria-label={t("conversation.result")}
+          <CopyPanel
+            text={view.output}
+            cut={result.cut}
+            tone={view.command ? "terminal" : "muted"}
           >
-            {view.output}
-            <Cut of={result} from={from} />
-          </pre>
+            <pre
+              className={view.command ? terminal : panel}
+              aria-label={t("conversation.result")}
+            >
+              {view.output}
+              <Cut of={result} from={from} />
+            </pre>
+          </CopyPanel>
         )}
       </div>
     </details>
