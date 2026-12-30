@@ -100,6 +100,8 @@ export const en: typeof fr = {
       message: "Message to Claude",
       send: "Send",
       sending: "Sending…",
+      sent: "Sent",
+      onTheirWay: "Messages on their way",
       interrupt: "Interrupt",
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",

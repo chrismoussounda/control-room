@@ -99,6 +99,8 @@ export const fr = {
       message: "Message à Claude",
       send: "Envoyer",
       sending: "Envoi…",
+      sent: "Envoyé",
+      onTheirWay: "Messages en route",
       interrupt: "Interrompre",
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",

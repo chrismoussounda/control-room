@@ -10,8 +10,12 @@ import {
 import { queryKeys } from "@/lib/query-keys";
 import { findSession } from "@/lib/session-order";
 import { useChannelStore } from "@/stores/channel";
+import { useSentStore } from "@/stores/sent-messages";
 
 const refreshEvery = 2_000;
+// Claude Code writes a message soon after it is sent.
+const awaitingEvery = 500;
+const awaitedFor = 10_000;
 
 export type Held = {
   conversation?: Conversation;
@@ -59,7 +63,12 @@ export function useSessionMessages(machine: string, session: string) {
         };
       }
     },
-    refetchInterval: refreshEvery,
+    refetchInterval: () => {
+      const sent = useSentStore.getState().sent[`${machine}/${session}`] ?? [];
+      return sent.some(({ sentAt }) => Date.now() - sentAt < awaitedFor)
+        ? awaitingEvery
+        : refreshEvery;
+    },
   });
 
   const older = useMutation({

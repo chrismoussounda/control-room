@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { SendHorizontal, Square } from "lucide-react";
+import { Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { QuickReplies } from "@/components/terminals/quick-replies";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { useInterrupt } from "@/hooks/use-interrupt";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
 import type { Session } from "@/lib/session-schema";
+import { SendButton } from "./send-button";
 
 export function ReplyBar({
   machineId,
@@ -88,18 +89,7 @@ export function ReplyBar({
               <Square aria-hidden />
             </Button>
           )}
-          <Button
-            type="submit"
-            className="size-11"
-            aria-label={t(
-              reply.isSending
-                ? "conversation.reply.sending"
-                : "conversation.reply.send",
-            )}
-            disabled={!reply.canSend}
-          >
-            <SendHorizontal aria-hidden />
-          </Button>
+          <SendButton isSending={reply.isSending} canSend={reply.canSend} />
         </form>
       )}
       {reply.queued && (

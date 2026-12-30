@@ -430,6 +430,46 @@ it("answers the question it shows, and only that one", async () => {
   );
 });
 
+it("shows a message as soon as it is sent, until the conversation has it", async () => {
+  let written = false;
+  sessionAnswers(
+    () =>
+      written
+        ? {
+            ...latest,
+            messages: [
+              ...latest.messages,
+              { id: "99-0", kind: "user", at, text: "run the tests" },
+            ],
+          }
+        : latest,
+    { terminalId: "t1" },
+  );
+  let answer = () => {};
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/reply", async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  await screen.findByRole("list", { name: "Conversation" });
+  await user.type(box, "run the tests{Enter}");
+  const onTheirWay = screen.getByRole("list", {
+    name: "Messages on their way",
+  });
+  expect(onTheirWay).toHaveTextContent("Sending…run the tests");
+  answer();
+  await waitFor(() =>
+    expect(onTheirWay).toHaveTextContent("Sentrun the tests"),
+  );
+  expect(onTheirWay).toBeInTheDocument();
+  written = true;
+});
+
 it.each([
   ["a permission that opened after the question", "permission prompt", 1],
   ["several questions of one call", "input needed", 2],

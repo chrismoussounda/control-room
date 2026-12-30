@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
+import { useSentMessages } from "@/hooks/use-sent-messages";
 import { useSharedWork } from "@/hooks/use-shared-work";
 import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { choicesAreShown, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
 import { ReplyBar } from "./reply-bar";
+import { SentMessages } from "./sent-messages";
 import { SharedWork } from "./shared-work";
 import { WorkLine } from "./work-line";
 
@@ -32,11 +34,17 @@ export function SessionScreen({
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
   const work = workUnderWay(session, messages.conversation, messages.entries);
+  const sent = useSentMessages(
+    machineId,
+    id,
+    session,
+    messages.conversation?.messages,
+  );
   const { atBottom, toBottom, barRef } = useStickToBottom(
     messages.entries[0]?.message.id,
     messages.conversation?.to,
     messages.entries,
-    `${Boolean(work) || session?.status} ${session?.terminalId}`,
+    `${Boolean(work) || session?.status} ${session?.terminalId} ${sent.length}`,
   );
   const takeOver = useTakeOver(machineId, id, session);
   const waiting = session?.status === "waiting";
@@ -140,7 +148,7 @@ export function SessionScreen({
           <Skeleton className="h-12 w-full rounded-none" />
         </div>
       )}
-      {messages.unwritten ? (
+      {messages.unwritten && sent.length === 0 ? (
         <p className="py-10 font-heading text-lg text-muted-foreground italic">
           {t("conversation.empty")}
         </p>
@@ -152,6 +160,7 @@ export function SessionScreen({
           workingSince={work?.since}
         />
       )}
+      <SentMessages sent={sent} />
       {work && <WorkLine work={work} folder={session?.cwd ?? ""} />}
       {messages.failed && !messages.unwritten && (
         <p role="alert" className="pb-4 text-sm text-destructive">

@@ -4,6 +4,8 @@ import { ApiError, sessionsApi, type QuickChoice } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import type { Session } from "@/lib/session-schema";
 import { useDraftStore } from "@/stores/drafts";
+import { useSentStore } from "@/stores/sent-messages";
+import type { Held } from "./use-session-messages";
 
 export type ReplyFailure =
   "typed" | "changed" | "closed" | "long" | "offline" | "stuck" | "agent";
@@ -24,19 +26,44 @@ export function useReply(machine: string, session: Session) {
   const key = `${machine}/${session.id}`;
   const draft = useDraftStore((state) => state.drafts[key] ?? "");
   const writeDraft = useDraftStore((state) => state.write);
+  const changeSent = useSentStore((state) => state.change);
   const [queued, setQueued] = useState(false);
 
   const say = useMutation({
-    mutationFn: (input: { text: string; atWork: boolean }) =>
+    mutationFn: (input: { id: number; text: string; atWork: boolean }) =>
       sessionsApi.say({ machine, session: session.id, text: input.text }),
-    onSuccess: ({ entered }, { atWork }) => {
+    onMutate: ({ id, text }) => {
+      const held = queryClient.getQueryData<Held>(
+        queryKeys.messages(machine, session.id),
+      );
+      changeSent(key, (sent) => [
+        ...sent,
+        {
+          id,
+          text,
+          sentAt: Date.now(),
+          after: held?.conversation?.messages.at(-1)?.id,
+          accepted: false,
+        },
+      ]);
+    },
+    onSuccess: ({ entered }, { id, atWork }) => {
+      changeSent(key, (sent) =>
+        entered
+          ? sent.map((one) =>
+              one.id === id ? { ...one, accepted: true } : one,
+            )
+          : sent.filter((one) => one.id !== id),
+      );
       setQueued(entered && atWork);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.messages(machine, session.id),
       });
     },
-    onError: (_, { text }) =>
-      writeDraft(key, (since) => (since ? `${text}\n${since}` : text)),
+    onError: (_, { id, text }) => {
+      changeSent(key, (sent) => sent.filter((one) => one.id !== id));
+      writeDraft(key, (since) => (since ? `${text}\n${since}` : text));
+    },
   });
   const choose = useMutation({
     mutationFn: (input: { choice: QuickChoice; since: Date }) =>
@@ -60,7 +87,11 @@ export function useReply(machine: string, session: Session) {
       if (!canSend) return;
       choose.reset();
       writeDraft(key, () => "");
-      say.mutate({ text: draft, atWork: session.status === "busy" });
+      say.mutate({
+        id: Date.now(),
+        text: draft,
+        atWork: session.status === "busy",
+      });
     },
     canSend,
     isSending: say.isPending,
