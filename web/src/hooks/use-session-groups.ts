@@ -4,6 +4,7 @@ import { folderName, thousands } from "@/lib/format";
 import { groupSessions } from "@/lib/session-order";
 import { useNow } from "./use-now";
 import type { MachineSession } from "./use-sessions";
+import { useSharedWork } from "./use-shared-work";
 import { useSinceLabel } from "./use-since-label";
 import { useStatusLabel } from "./use-status-label";
 
@@ -17,6 +18,7 @@ export function useSessionGroups(
   const now = useNow(clockTick);
   const sinceLabel = useSinceLabel();
   const statusLabel = useStatusLabel();
+  const sharedWork = useSharedWork();
 
   return useMemo(
     () =>
@@ -39,6 +41,7 @@ export function useSessionGroups(
               (group === "waiting" && session.waitingFor) ||
               statusLabel(session.status),
             folder: folder === session.name ? undefined : folder,
+            shared: sharedWork(session.machine.id, session),
             profile: session.profile,
             since: sinceLabel(now, session.statusSince),
             context:
@@ -48,6 +51,6 @@ export function useSessionGroups(
           };
         }),
       })),
-    [sessions, showMachine, t, now, sinceLabel, statusLabel],
+    [sessions, showMachine, t, now, sinceLabel, statusLabel, sharedWork],
   );
 }

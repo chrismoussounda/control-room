@@ -65,6 +65,11 @@ export const fr = {
     noContext: "Inconnu",
     answer: "Répondre",
     answerTo: "Répondre à {{name}}",
+    shared: {
+      folder: "Même dossier que {{names}}",
+      branch: "Même branche que {{names}}",
+      elsewhere: "{{name}} ({{machine}})",
+    },
     open: "Ouvrir",
     openOf: "Ouvrir le terminal de {{name}}",
   },
@@ -76,6 +81,7 @@ export const fr = {
     empty: "Rien n'a encore été dit dans cette session.",
     failed: "La conversation n'a pas pu être actualisée.",
     ended: "Session fermée",
+    offline: "Machine hors ligne",
     older: "Messages précédents",
     olderFailed:
       "Les messages précédents n'ont pas pu être chargés. Réessayez.",

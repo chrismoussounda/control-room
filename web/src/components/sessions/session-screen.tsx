@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
+import { useSharedWork } from "@/hooks/use-shared-work";
 import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { choicesAreShown, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
 import { ReplyBar } from "./reply-bar";
+import { SharedWork } from "./shared-work";
 import { WorkLine } from "./work-line";
 
 const control =
@@ -26,7 +28,8 @@ export function SessionScreen({
 }) {
   const { t } = useTranslation();
   const statusLabel = useStatusLabel();
-  const { session, ended } = useSession(machineId, id);
+  const sharedWork = useSharedWork();
+  const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const { atBottom, toBottom, barRef } = useStickToBottom(
@@ -61,7 +64,9 @@ export function SessionScreen({
             ? t("conversation.takingOver")
             : session
               ? statusLabel(session.status)
-              : ended && t("conversation.ended")}
+              : offline
+                ? t("conversation.offline")
+                : ended && t("conversation.ended")}
         </p>
         {terminalId && (
           <Link
@@ -91,6 +96,12 @@ export function SessionScreen({
                   : "conversation.takeOver",
             )}
           </button>
+        )}
+        {session && (
+          <SharedWork
+            notes={sharedWork(machineId, session)}
+            className="order-last basis-full pb-2"
+          />
         )}
         {(takeOver.armed || takeOver.failure) && (
           <p role="alert" className="basis-full pb-2 text-sm text-destructive">

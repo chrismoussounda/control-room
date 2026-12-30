@@ -87,6 +87,40 @@ it("lists the sessions, the ones waiting for the user first", async () => {
   expect(waiting).not.toHaveTextContent("desk");
 });
 
+it("tells which sessions share their work, on machines that are not shown too", async () => {
+  const checkout = {
+    root: "/work/shop",
+    branch: "main",
+    repository: "acme/shop",
+  };
+  hubAnswers({
+    machines: [desk, laptop],
+    sessions: {
+      m1: [
+        session({ checkout }),
+        session({ id: "b", pid: 200, name: "shop", checkout }),
+      ],
+      m2: [session({ id: "c", name: "till", status: "idle", checkout })],
+    },
+  });
+  const user = userEvent.setup();
+  renderApp("/");
+  await user.selectOptions(
+    await screen.findByRole("combobox", { name: "Machines shown" }),
+    "desk",
+  );
+
+  const working = await screen.findByRole("region", { name: "Working" });
+  const [bank] = within(working).getAllByRole("listitem");
+  expect(within(bank).getByText("Same folder as shop")).toBeInTheDocument();
+  expect(
+    within(bank).getByText("Same branch as till (laptop)"),
+  ).toBeInTheDocument();
+
+  await user.click(within(bank).getByRole("link", { name: "bank" }));
+  expect(await screen.findByText("Same folder as shop")).toBeInTheDocument();
+});
+
 it("says so when no session is open", async () => {
   hubAnswers();
 
