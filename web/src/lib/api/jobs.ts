@@ -13,4 +13,11 @@ export const jobsApi = {
       post(),
     );
   },
+
+  async stop(input: { machine: string; id: string }): Promise<void> {
+    await call(
+      `${machinePath(input.machine)}/turns/${encodeURIComponent(input.id)}/stop`,
+      post(),
+    );
+  },
 };

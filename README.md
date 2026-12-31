@@ -86,9 +86,9 @@ Builds and test suites of several sessions can run together as long as the machi
 bin/agent run -memory 700 -what "web tests" -- pnpm test
 ```
 
-It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for five minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. A job that ends or is killed gives its place back; on Windows and Linux, killing `agent run` ends its command too.
+It waits until the memory it asks for is free, runs the command and ends with its exit code. Jobs start in the order they came, but a smaller one may pass one that does not fit yet, for five minutes at most. After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run. On Linux with systemd each job runs in a box of its own: past the memory it asked for it is killed, and all the jobs together are kept within what the other programs leave, so that a job that grows cannot slow down the rest. The commands listed in `.regie/heavy.json` wait but have no such limit. A job that ends or is killed gives its place back; on Windows and Linux, killing `agent run` ends its command too.
 
-`-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait; the Machines page shows them too, and there one that waits can be put first. The memory is measured on Windows and Linux: elsewhere jobs wait for what they name with `-needs` alone.
+`-needs phone` names something only one job can hold; any name will do. To hold it over several commands, a Claude session runs `agent turn take -needs phone -what "screen walk"`, then `agent turn free`; the end of the session frees it too. Meanwhile the session's own `agent run -needs phone` passes. So does an `agent run` started by another one, for what that one has. `agent turn status` lists the jobs that run and wait; the Machines page shows them too, and there one that waits can be put first, and one started with `agent run` can be stopped. The command then has five seconds to end, and `agent run` says that the user stopped it, with exit code 3. The memory is measured on Windows and Linux: elsewhere jobs wait for what they name with `-needs` alone.
 
 To make the heavy commands of a project wait without `agent run` in front, list them in `.regie/heavy.json` at its root, with the memory each needs in MB; the first `match` that fits counts. It is a regular expression for one program with its arguments, those in quotes left out; start it with `^`, or it also fits a command that only names the program, as `grep vitest` does:
 
@@ -122,6 +122,16 @@ bin/agent ask merge -base origin/main
 The request shows on the first page with its commits and its diff, and the devices that take notifications hear of it. Yes takes two presses, and a word can go with either answer. `agent ask` then prints the word and ends with exit code 0 for yes, 3 for no, or 4 when the branch has moved: a yes is for the commit that was shown and no other. The request goes away with the command, so let the session run it in the background. It does nothing by itself: the session does the push after the yes. What `-checks` says is the session's own words; the results of `agent check` show apart from it, and go on being filled while the request waits. Without `-base`, a push is compared with the same branch on `origin`, and the rest with the main branch of `origin`.
 
 For a session to use it, say so in the project's `CLAUDE.md`.
+
+### Ask for an admin command
+
+A session that has no admin rights asks the user to run a command for it:
+
+```sh
+bin/agent ask admin -title "Install a C compiler" -command "sudo apt-get install -y gcc" -body-file why.md
+```
+
+Régie shows the reason and the command, with a button to copy it. Régie never runs it: the user does, from an account that has the rights, then answers Done or No. Exit codes are those above. `-command-file` reads a command of several lines, and one with characters that do not show is refused. Done is the user's word, not a proof: the session checks the result by itself.
 
 ## Check a branch
 

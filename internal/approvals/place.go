@@ -23,6 +23,8 @@ const (
 	Push        Action = "push"
 	PullRequest Action = "pr"
 	Merge       Action = "merge"
+	// Admin is a command the user runs from an account that has the rights; a yes says it was run.
+	Admin Action = "admin"
 )
 
 // Place is where the work of a request is.

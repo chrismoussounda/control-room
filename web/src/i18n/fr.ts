@@ -73,6 +73,13 @@ export const fr = {
     open: "Ouvrir",
     openOf: "Ouvrir le terminal de {{name}}",
   },
+  copy: {
+    text: "Copier",
+    part: "Copier la partie montrée",
+    copied: "Copié.",
+    copiedPart: "Partie montrée copiée.",
+    failed: "Copie impossible. Sélectionnez le texte.",
+  },
   conversation: {
     title: "Conversation",
     one: "Session",
@@ -292,7 +299,7 @@ export const fr = {
   approvals: {
     title: "À valider",
     loading: "Lecture de la demande",
-    actions: { push: "Push", pr: "PR", merge: "Merge" },
+    actions: { push: "Push", pr: "PR", merge: "Merge", admin: "Admin" },
     project: "Projet",
     branch: "Branche",
     base: "Comparée à",
@@ -317,6 +324,15 @@ export const fr = {
       push: "Confirmer le push",
       pr: "Confirmer la PR",
       merge: "Confirmer le merge",
+      admin: "Confirmer : je l'ai lancée",
+    },
+    admin: {
+      command: "Commande à lancer",
+      hint: "Lisez-la, puis lancez-la vous-même depuis un compte qui a les droits. Régie ne la lance pas.",
+      copy: "Copier la commande",
+      done: "Fait",
+      given: "La session sait que vous avez lancé la commande.",
+      reason: "Raison",
     },
     given: {
       yes: "Oui envoyé à la session, pour ce commit seulement.",
@@ -371,6 +387,13 @@ export const fr = {
       putFirst: "Passer en premier",
       putFirstOf: "Passer en premier : {{what}}",
       failed: "L'ordre n'a pas pu être changé.",
+      whole: "Commande complète",
+      stop: "Arrêter",
+      stopOf: "Arrêter : {{what}}",
+      confirmStop: "Confirmer l'arrêt",
+      confirmStopOf: "Confirmer l'arrêt : {{what}}",
+      stopping: "Arrêt en cours…",
+      stopFailed: "Le travail n'a pas pu être arrêté.",
     },
     load: {
       memory: "Mémoire libre",

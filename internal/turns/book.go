@@ -12,6 +12,12 @@ import (
 	"github.com/chrismoussounda/control-room/internal/sharedlist"
 )
 
+const (
+	stopLooksEvery = 500 * time.Millisecond
+	// stopPatience is longer than what a job gives its command to end.
+	stopPatience = 7 * time.Second
+)
+
 // ErrNeverFits tells that waiting would be of no use.
 var ErrNeverFits = errors.New("this machine has not that much memory")
 
@@ -20,6 +26,8 @@ type Book struct {
 	file   sharedlist.File[Job]
 	Alive  func(pid int, procStart string) bool
 	Memory func() (load.Room, error)
+	// End kills the process of a job that does not stop by itself.
+	End func(ctx context.Context, pid int, procStart string) error
 }
 
 // Beside names its file after the config, as the busy state is.
@@ -38,7 +46,7 @@ func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time)
 	if err != nil {
 		return "", err
 	}
-	if job.Memory > 0 && job.Memory+spare > memory.Total {
+	if job.Memory > 0 && job.Memory+Spare > memory.Total {
 		return "", fmt.Errorf("%w: %d MB asked, %d MB in all", ErrNeverFits, job.Memory>>20, memory.Total>>20)
 	}
 	err = b.change(ctx, func(jobs []Job) []Job {
@@ -87,6 +95,44 @@ func (b *Book) First(ctx context.Context, id string) (found bool, err error) {
 		return slices.Insert(jobs, next, job)
 	})
 	return found, err
+}
+
+// Stop ends a job that runs, and returns once it has ended. It tells false when there is none to stop.
+func (b *Book) Stop(ctx context.Context, id string) (found bool, err error) {
+	var holder Process
+	err = b.change(ctx, func(jobs []Job) []Job {
+		for i, job := range jobs {
+			if job.ID == id && job.StartedAt != nil && job.Stoppable {
+				jobs[i].Stopped, holder, found = true, job.Process, true
+			}
+		}
+		return jobs
+	})
+	if err != nil || !found {
+		return false, err
+	}
+	for deadline := time.Now().Add(stopPatience); time.Now().Before(deadline); time.Sleep(stopLooksEvery) {
+		if !b.Alive(holder.PID, holder.Start) {
+			return true, nil
+		}
+	}
+	return true, b.End(ctx, holder.PID, holder.Start)
+}
+
+// Stopped waits until the user stops the job, and tells false when ctx ends before.
+func (b *Book) Stopped(ctx context.Context, id string) bool {
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(stopLooksEvery):
+		}
+		// A list that cannot be read now is read at the next look.
+		jobs, _ := b.file.Read()
+		if slices.ContainsFunc(jobs, func(job Job) bool { return job.ID == id && job.Stopped }) {
+			return true
+		}
+	}
 }
 
 func (b *Book) Drop(ctx context.Context, id string) error {

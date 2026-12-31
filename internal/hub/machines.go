@@ -53,6 +53,9 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/machines/{machine}/turns/{job}/first", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/turns/"+url.PathEscape(r.PathValue("job"))+"/first")
 	})
+	mux.HandleFunc("POST /api/machines/{machine}/turns/{job}/stop", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/turns/"+url.PathEscape(r.PathValue("job"))+"/stop")
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/approvals", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/approvals")
 	})
@@ -183,6 +186,7 @@ func answered(asked, answer []byte) (kind, detail string) {
 	}
 	var request struct {
 		Action  string `json:"action"`
+		Title   string `json:"title"`
 		Project string `json:"project"`
 		Branch  string `json:"branch"`
 		Commit  string `json:"commit"`
@@ -192,6 +196,9 @@ func answered(asked, answer []byte) (kind, detail string) {
 	kind = store.KindApprovalNo
 	if given.Yes {
 		kind = store.KindApprovalYes
+	}
+	if request.Commit == "" {
+		return kind, fmt.Sprintf("%s: %s in %s", request.Action, request.Title, request.Project)
 	}
 	return kind, fmt.Sprintf("%s %s at %.10s in %s", request.Action, request.Branch, request.Commit, request.Project)
 }

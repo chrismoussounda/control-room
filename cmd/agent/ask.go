@@ -23,9 +23,12 @@ const (
 var errSaidNo = errors.New("the user said no")
 
 func askCommand(ctx context.Context, args []string, output io.Writer) error {
-	usage := errors.New("usage: agent ask <push|pr|merge> [-base name] [-title text] [-body-file file] [-checks text]")
+	usage := errors.New("usage: agent ask <push|pr|merge> [-base name] [-title text] [-body-file file] [-checks text]\n" + adminUsage)
 	if len(args) == 0 {
 		return usage
+	}
+	if args[0] == string(approvals.Admin) {
+		return askAdmin(ctx, args[1:], output)
 	}
 	action := approvals.Action(args[0])
 	switch action {
@@ -90,7 +93,15 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	if counts.Replaces > 0 {
 		fmt.Fprintf(os.Stderr, "the user is told that this push takes %d commits away from origin\n", counts.Replaces)
 	}
-	answer, err := book.Wait(ctx, request.ID)
+	if err := waitForYes(ctx, book, request.ID, output); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(output, "the user said yes in Régie: %s %s at %s, and nothing else\n", action, place.Branch, place.Commit)
+	return err
+}
+
+func waitForYes(ctx context.Context, book *approvals.Book, id string, output io.Writer) error {
+	answer, err := book.Wait(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -100,8 +111,7 @@ func askCommand(ctx context.Context, args []string, output io.Writer) error {
 	if !answer.Yes {
 		return errSaidNo
 	}
-	_, err = fmt.Fprintf(output, "the user said yes in Régie: %s %s at %s, and nothing else\n", action, place.Branch, place.Commit)
-	return err
+	return nil
 }
 
 // wantsOf gives nothing for a project that lists no checks.

@@ -28,6 +28,12 @@ func (f fakeApprovals) Find(id string) (approvals.Request, error) {
 	if id == "checked" {
 		return approvals.Request{Wants: []checks.Want{{Commit: "c1", Check: "vet", Light: true, Key: "k1"}, {Commit: "c2", Check: "race", Key: "k2"}}}, nil
 	}
+	if id == "admin" {
+		return approvals.Request{
+			ID: "admin", Action: approvals.Admin, Title: "Install gcc", Body: "SQLite needs it", Command: "sudo apt-get install gcc",
+			Place: approvals.Place{Folder: "/work/shop"}, AskedAt: time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC),
+		}, nil
+	}
 	return approvals.Request{}, approvals.ErrGone
 }
 
@@ -66,6 +72,10 @@ func TestApprovalEndpoints(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/approvals", "", http.StatusOK, `{"approvals":[` + view + `]}`},
 		{http.MethodGet, "/api/approvals/z", "", http.StatusNotFound, `{"error":"this request is no longer there"}`},
+		{
+			http.MethodGet, "/api/approvals/admin", "", http.StatusOK,
+			`{"id":"admin","action":"admin","project":"shop","branch":"","commit":"","base":"","title":"Install gcc","askedAt":"2026-12-28T09:00:00Z","body":"SQLite needs it","command":"sudo apt-get install gcc","checks":"","commitCount":0,"fileCount":0,"replaces":0,"commits":[],"diff":{"text":""}}`,
+		},
 		{
 			http.MethodGet, "/api/approvals/checked/checks", "", http.StatusOK,
 			`{"checks":[{"commit":"c1","name":"vet","light":true,"state":"failed","tookMs":1500},{"commit":"c2","name":"race","light":false,"state":"","tookMs":0}]}`,

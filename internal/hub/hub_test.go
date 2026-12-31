@@ -173,6 +173,9 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("POST /api/turns/{id}/first", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"first": r.PathValue("id")})
 	})
+	mux.HandleFunc("POST /api/turns/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"stopped": r.PathValue("id")})
+	})
 	mux.HandleFunc("GET /api/absence", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"entries": {}})
 	})
@@ -599,6 +602,9 @@ func TestTheJobsAreRelayed(t *testing.T) {
 	if status, body := f.do(http.MethodPost, path+"/a%2Fb/first", ""); status != http.StatusOK || body != `{"first":"a/b"}` {
 		t.Errorf("first: %d %s", status, body)
 	}
+	if status, body := f.do(http.MethodPost, path+"/a%2Fb/stop", ""); status != http.StatusOK || body != `{"stopped":"a/b"}` {
+		t.Errorf("stop: %d %s", status, body)
+	}
 }
 
 func TestAnAnswerToASessionIsRelayedAndWrittenInTheJournal(t *testing.T) {
@@ -619,6 +625,10 @@ func TestAnAnswerToASessionIsRelayedAndWrittenInTheJournal(t *testing.T) {
 			writeError(w, http.StatusConflict, "the branch has changed since this was asked")
 			return
 		}
+		if r.PathValue("id") == "admin" {
+			writeJSON(w, http.StatusOK, map[string]string{"action": "admin", "title": "Install gcc", "project": "shop", "branch": "", "commit": ""})
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]string{"action": "push", "project": "shop", "branch": "feat/two", "commit": "0123456789abcdef"})
 	})
 	f.connect(desk, agentAPI)
@@ -634,14 +644,17 @@ func TestAnAnswerToASessionIsRelayedAndWrittenInTheJournal(t *testing.T) {
 	for _, step := range []struct {
 		id, asked string
 		status    int
-	}{{"moved", `{"yes":true}`, http.StatusConflict}, {"a", `{"yes":true}`, http.StatusOK}, {"b", `{"yes":false}`, http.StatusOK}} {
+	}{{"moved", `{"yes":true}`, http.StatusConflict}, {"admin", `{"yes":true}`, http.StatusOK}, {"a", `{"yes":true}`, http.StatusOK}, {"b", `{"yes":false}`, http.StatusOK}} {
 		if status, body := f.do(http.MethodPost, path+step.id+"/answer", step.asked); status != step.status {
 			t.Fatalf("%s: %d %s", step.id, status, body)
 		}
 	}
-	entries, err := f.hub.store.Journal(t.Context(), 2)
-	if err != nil || len(entries) != 2 {
+	entries, err := f.hub.store.Journal(t.Context(), 3)
+	if err != nil || len(entries) != 3 {
 		t.Fatalf("%+v, %v", entries, err)
+	}
+	if entries[2].Kind != store.KindApprovalYes || entries[2].Detail != "admin: Install gcc in shop" {
+		t.Errorf("admin entry = %+v", entries[2])
 	}
 	for i, kind := range []string{store.KindApprovalNo, store.KindApprovalYes} {
 		if entries[i].Kind != kind || entries[i].Detail != "push feat/two at 0123456789 in shop" {

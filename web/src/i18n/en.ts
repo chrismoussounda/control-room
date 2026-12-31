@@ -75,6 +75,13 @@ export const en: typeof fr = {
     open: "Open",
     openOf: "Open the terminal of {{name}}",
   },
+  copy: {
+    text: "Copy",
+    part: "Copy the part shown",
+    copied: "Copied.",
+    copiedPart: "Part shown copied.",
+    failed: "Could not copy. Select the text instead.",
+  },
   conversation: {
     title: "Conversation",
     one: "Session",
@@ -293,7 +300,7 @@ export const en: typeof fr = {
   approvals: {
     title: "To approve",
     loading: "Reading the request",
-    actions: { push: "Push", pr: "PR", merge: "Merge" },
+    actions: { push: "Push", pr: "PR", merge: "Merge", admin: "Admin" },
     project: "Project",
     branch: "Branch",
     base: "Compared with",
@@ -318,6 +325,15 @@ export const en: typeof fr = {
       push: "Confirm the push",
       pr: "Confirm the PR",
       merge: "Confirm the merge",
+      admin: "Confirm: I ran it",
+    },
+    admin: {
+      command: "Command to run",
+      hint: "Read it, then run it yourself from an account that has the rights. Régie does not run it.",
+      copy: "Copy the command",
+      done: "Done",
+      given: "The session knows that you ran the command.",
+      reason: "Reason",
     },
     given: {
       yes: "Yes sent to the session, for this commit only.",
@@ -373,6 +389,13 @@ export const en: typeof fr = {
       putFirst: "Put first",
       putFirstOf: "Put first: {{what}}",
       failed: "The order could not be changed.",
+      whole: "Full command",
+      stop: "Stop",
+      stopOf: "Stop: {{what}}",
+      confirmStop: "Confirm stop",
+      confirmStopOf: "Confirm stop: {{what}}",
+      stopping: "Stopping…",
+      stopFailed: "The job could not be stopped.",
     },
     load: {
       memory: "Free memory",
