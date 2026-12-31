@@ -23,8 +23,8 @@ func boxed(t *testing.T, memory uint64, args ...string) (output string, over boo
 }
 
 func TestAJobInABoxRunsAsItWasAsked(t *testing.T) {
-	output, over, err := boxed(t, 50*megabyte, "sh", "-c", `echo "$1|$2"; exit 7`, "sh", "$HOME  %h", "")
-	if output != "$HOME  %h|\n" || over || err == nil || err.Error() != "exit status 7" {
+	output, over, err := boxed(t, 50*megabyte, "sh", "-c", `echo "$1|$2"; exit 7`, "sh", "$HOME ${HOME} $$ %h", "")
+	if output != "$HOME ${HOME} $$ %h|\n" || over || err == nil || err.Error() != "exit status 7" {
 		t.Errorf("%q, over %t, %v", output, over, err)
 	}
 }

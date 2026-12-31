@@ -32,8 +32,13 @@ func wrap(ctx context.Context, command *exec.Cmd, id string, limits Limits) (fun
 	if limits.Memory > 0 {
 		box = append(box, "-p", fmt.Sprintf("MemoryMax=%d", limits.Memory))
 	}
+	// A recent systemd replaces $NAME in the command unless told not to; one before 254 never does, and
+	// does not know the option.
+	literal := append([]string{"--expand-environment=no"}, box...)
 	// An older systemd may refuse one of these: better known before the command than instead of it.
-	if err := ask(ctx, run, append(box, "--collect", "--", "true")...); err != nil {
+	if ask(ctx, run, append(literal, "--collect", "--", "true")...) == nil {
+		box = literal
+	} else if err := ask(ctx, run, append(box, "--collect", "--", "true")...); err != nil {
 		return nil, err
 	}
 	command.Env = withRuntime(command.Environ())
