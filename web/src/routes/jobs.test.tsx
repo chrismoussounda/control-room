@@ -111,6 +111,65 @@ it("only refreshes the list when the job has started meanwhile", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+it("stops a running job at the second press", async () => {
+  hubAnswers({ jobs: { m1: [{ ...job, stoppable: true }, walk] } });
+  const asked: string[] = [];
+  server.use(
+    http.post("*/api/machines/m1/turns/:id/stop", ({ params }) => {
+      asked.push(String(params.id));
+      hubAnswers({ jobs: { m1: [walk] } });
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines");
+
+  await user.click(
+    await screen.findByRole("button", { name: "Stop: web tests" }),
+  );
+  expect(asked).toEqual([]);
+  expect(screen.queryByRole("button", { name: /^Stop: / })).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: "Confirm stop: web tests" }),
+  );
+  await waitFor(() => expect(screen.queryByText("web tests")).toBeNull());
+  expect(asked).toEqual(["j1"]);
+});
+
+it("says when a job could not be stopped", async () => {
+  hubAnswers({ jobs: { m1: [{ ...job, stoppable: true }] } });
+  server.use(
+    http.post(
+      "*/api/machines/m1/turns/:id/stop",
+      () => new HttpResponse(null, { status: 500 }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines");
+  await user.click(
+    await screen.findByRole("button", { name: "Stop: web tests" }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Confirm stop: web tests" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The job could not be stopped.",
+  );
+});
+
+it("cuts a long command and keeps the whole of it one press away", async () => {
+  const what = `npx eslint ${"src/some/file.ts ".repeat(250)}src/last.ts`;
+  hubAnswers({ jobs: { m1: [{ ...job, what }] } });
+  const user = userEvent.setup();
+  renderApp("/machines");
+
+  const whole = await screen.findByText(what);
+  expect(whole).not.toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull();
+  await user.click(screen.getByText("Full command"));
+  expect(whole).toBeVisible();
+});
+
 it("shows nothing without a job", async () => {
   hubAnswers();
   renderApp("/machines");

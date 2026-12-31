@@ -389,6 +389,13 @@ export const en: typeof fr = {
       putFirst: "Put first",
       putFirstOf: "Put first: {{what}}",
       failed: "The order could not be changed.",
+      whole: "Full command",
+      stop: "Stop",
+      stopOf: "Stop: {{what}}",
+      confirmStop: "Confirm stop",
+      confirmStopOf: "Confirm stop: {{what}}",
+      stopping: "Stopping…",
+      stopFailed: "The job could not be stopped.",
     },
     load: {
       memory: "Free memory",

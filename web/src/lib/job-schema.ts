@@ -10,6 +10,7 @@ export const jobsSchema = z.object({
       running: z.boolean(),
       // An older agent does not tell.
       first: z.boolean().default(false),
+      stoppable: z.boolean().default(false),
       since: z.coerce.date(),
     }),
   ),

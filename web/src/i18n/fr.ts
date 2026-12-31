@@ -387,6 +387,13 @@ export const fr = {
       putFirst: "Passer en premier",
       putFirstOf: "Passer en premier : {{what}}",
       failed: "L'ordre n'a pas pu être changé.",
+      whole: "Commande complète",
+      stop: "Arrêter",
+      stopOf: "Arrêter : {{what}}",
+      confirmStop: "Confirmer l'arrêt",
+      confirmStopOf: "Confirmer l'arrêt : {{what}}",
+      stopping: "Arrêt en cours…",
+      stopFailed: "Le travail n'a pas pu être arrêté.",
     },
     load: {
       memory: "Mémoire libre",
