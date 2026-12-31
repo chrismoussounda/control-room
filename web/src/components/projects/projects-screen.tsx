@@ -1,0 +1,113 @@
+import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { SectionHeading } from "@/components/layout/section-heading";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useNow } from "@/hooks/use-now";
+import { useProjects } from "@/hooks/use-projects";
+import { useSinceLabel } from "@/hooks/use-since-label";
+import { Repositories } from "./repositories";
+
+export function ProjectsScreen() {
+  const { t } = useTranslation();
+  const { projects, several, isPending, unread, pullsFailed } = useProjects();
+  const now = useNow(60_000);
+  const sinceLabel = useSinceLabel();
+
+  return (
+    <div className="pb-10">
+      <Link
+        to="/"
+        className="inline-block min-h-11 pt-3 text-sm text-muted-foreground underline underline-offset-4"
+      >
+        {t("terminals.back")}
+      </Link>
+      <section aria-labelledby="projects-title">
+        <SectionHeading
+          id="projects-title"
+          title={t("projects.title")}
+          count={isPending ? undefined : projects.length}
+        />
+        {isPending && (
+          <div
+            role="status"
+            aria-label={t("projects.loading")}
+            className="pt-6"
+          >
+            <Skeleton className="h-12 w-full rounded-none" />
+          </div>
+        )}
+        {unread.map((machine) => (
+          <p
+            key={machine.id}
+            role="alert"
+            className="py-3 text-sm font-semibold text-destructive"
+          >
+            {t("projects.unread", { machine: machine.name })}
+          </p>
+        ))}
+        {pullsFailed && (
+          <p role="status" className="py-3 text-sm text-muted-foreground">
+            {t("projects.pullsFailed")}
+          </p>
+        )}
+        {!isPending && unread.length === 0 && projects.length === 0 && (
+          <p className="py-6 text-sm text-muted-foreground">
+            {t("projects.none")}
+          </p>
+        )}
+        {projects.length > 0 && (
+          <ul aria-labelledby="projects-title">
+            {projects.map((project) => {
+              const failed = project.pulls.some(
+                ({ checks }) => checks === "failed",
+              );
+              return (
+                <li
+                  key={`${project.machine.id}/${project.name}`}
+                  className="border-b py-3"
+                >
+                  <div className="flex items-baseline gap-x-4">
+                    <Link
+                      to="/machines/$machineId/projects/$name"
+                      params={{
+                        machineId: project.machine.id,
+                        name: project.name,
+                      }}
+                      className="min-w-0 flex-1 py-2 font-semibold break-words underline-offset-4 hover:underline"
+                    >
+                      {project.name}
+                    </Link>
+                    <span className="text-sm whitespace-nowrap text-muted-foreground">
+                      {sinceLabel(now, project.handoffAt)}
+                    </span>
+                  </div>
+                  <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground empty:hidden">
+                    {project.open > 0 && (
+                      <span className="text-foreground">
+                        {t("projects.open", { count: project.open })}
+                      </span>
+                    )}
+                    {project.pulls.length > 0 && (
+                      <span>
+                        {t("projects.pullCount", {
+                          count: project.pulls.length,
+                        })}
+                      </span>
+                    )}
+                    {failed && (
+                      <strong className="font-semibold text-destructive">
+                        {t("projects.checks.failed")}
+                      </strong>
+                    )}
+                    {several && <span>{project.machine.name}</span>}
+                  </p>
+                  <Repositories repositories={project.repositories} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

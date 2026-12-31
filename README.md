@@ -39,12 +39,25 @@ A session that shares its work with another one says so, in the list and in its 
 Under the form, each Claude profile shows what is left of its five-hour and weekly limits, when they reset and its sessions at work, and the form starts on the profile with the most room. Each session at work counts for ten points of the five hours, for every profile it may belong to when profiles share a sessions folder, and what is left of the week is weighed by the time left to spend it: a week that resets in a few hours is there to be used first. Claude Code gives these figures to a status line only, after the first answer of a session: put the agent's own in the `settings.json` of every profile folder. A profile with no open session keeps the last figures it had.
 
 ```json
-{ "statusLine": { "type": "command", "command": "C:/path/to/bin/agent.exe status-line" } }
+{
+  "statusLine": {
+    "type": "command",
+    "command": "C:/path/to/bin/agent.exe status-line"
+  }
+}
 ```
 
 `agent best-profile` prints the name of the profile the form would start on, for a script that opens a session by itself; it ends with an error when no profile has known limits and room left.
 
 When the shared browser of a machine runs, the first page also lists its spaces. Open one to watch it live; **Take control** holds the Claude session back while you tap, scroll, type or go to an address, until you give control back or leave it for five minutes. While you have control, **Page size** sets the page to the size of a phone, a tablet, a computer, your own screen, or any other; the session is told. The agent keeps the token of the shared browser to itself: the hub and the page only get pictures and send actions.
+
+**Projects** shows where each project stands: its branches, the commits not pushed, your open pull requests with their checks, the sessions open in it, and what its last handoff leaves to do. Give the agent the folder that holds your projects:
+
+```sh
+bin/agent connect -projects C:/work
+```
+
+A project is a folder right under it with a `HANDOFF*.md` file, at its top or in `backups`. The page shows the first section of that file whose title says `Open now`, `Read first` or `Next`, so keep one such section at the top; the whole file is one tap away. The pull requests are read with the GitHub CLI (`gh`), signed in on that machine. The agent only reads. With `-only shop,notes` it shows these projects and no other, for a hub that must not get the rest. `autostart on` takes the same flags.
 
 The name of a session opens its conversation, which follows what is said while the page is open; long texts are shortened, with **Show all** to read the rest, up to 512 KB. Pictures typed or read there show as thumbnails that open full screen. Each tool call shows what it did in a few lines and opens on the rest: a command with its output, an edit as a diff, a checklist. While the session works, a line at the end tells what it is doing, for how long and with how many output tokens; Claude Code writes its transcript block by block, so an answer appears one block at a time. A session opened by hand can only be read there until **Take over** moves it: the agent ends the original Claude process, leaves the programs it had started alone, and goes on with the same session in a terminal of its own, while the page stays on the conversation. A session at work or waiting for an answer asks for a second press, since what it is doing, or its question, is cut; Claude is then told to go on, or to ask again.
 
@@ -62,7 +75,9 @@ On the same page, **I'm busy** tells every connected machine that you cannot ans
     "PreToolUse": [
       {
         "matcher": "AskUserQuestion|Bash|PowerShell",
-        "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe busy-hook" }]
+        "hooks": [
+          { "type": "command", "command": "C:/path/to/bin/agent.exe busy-hook" }
+        ]
       }
     ],
     "Stop": [
@@ -115,7 +130,11 @@ It waits until the memory it asks for is free, runs the command and ends with it
 To make the heavy commands of a project wait without `agent run` in front, list them in `.regie/heavy.json` at its root, with the memory each needs in MB; the first `match` that fits counts. It is a regular expression for one program with its arguments, those in quotes left out; start it with `^`, or it also fits a command that only names the program, as `grep vitest` does:
 
 ```json
-{ "commands": [{ "match": "^((npx|pnpm exec) )?vitest|^pnpm test", "memory": 700 }] }
+{
+  "commands": [
+    { "match": "^((npx|pnpm exec) )?vitest|^pnpm test", "memory": 700 }
+  ]
+}
 ```
 
 and put the hook in the `settings.json` of every profile folder, under `PreToolUse`, `PostToolUse` and `PostToolUseFailure`:
@@ -123,7 +142,14 @@ and put the hook in the `settings.json` of every profile folder, under `PreToolU
 ```json
 {
   "matcher": "Bash|PowerShell",
-  "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe turn-hook", "timeout": 600, "statusMessage": "Waiting for room" }]
+  "hooks": [
+    {
+      "type": "command",
+      "command": "C:/path/to/bin/agent.exe turn-hook",
+      "timeout": 600,
+      "statusMessage": "Waiting for room"
+    }
+  ]
 }
 ```
 
@@ -187,8 +213,24 @@ A project lists its checks in `.regie/checks.json`, read from the commit:
 ```json
 {
   "lend": ["web/node_modules"],
-  "each": [{ "name": "go vet", "run": "go vet ./...", "memory": 350, "paths": ["*.go", "go.mod"] }],
-  "last": [{ "name": "web tests", "run": "pnpm test", "folder": "web", "env": { "CI": "1" }, "memory": 800, "paths": ["web"] }]
+  "each": [
+    {
+      "name": "go vet",
+      "run": "go vet ./...",
+      "memory": 350,
+      "paths": ["*.go", "go.mod"]
+    }
+  ],
+  "last": [
+    {
+      "name": "web tests",
+      "run": "pnpm test",
+      "folder": "web",
+      "env": { "CI": "1" },
+      "memory": 800,
+      "paths": ["web"]
+    }
+  ]
 }
 ```
 

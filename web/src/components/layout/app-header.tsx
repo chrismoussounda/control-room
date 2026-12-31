@@ -16,10 +16,15 @@ export function AppHeader() {
   const showStatus =
     signedIn && status !== "unknown" && !(phone && status === "connected");
 
-  const machinesLink = signedIn && (
-    <Link to="/machines" className={cn(control, "inline-flex items-center")}>
-      {t("machines.title")}
-    </Link>
+  const links = signedIn && (
+    <>
+      <Link to="/projects" className={cn(control, "inline-flex items-center")}>
+        {t("projects.title")}
+      </Link>
+      <Link to="/machines" className={cn(control, "inline-flex items-center")}>
+        {t("machines.title")}
+      </Link>
+    </>
   );
 
   return (
@@ -45,7 +50,7 @@ export function AppHeader() {
               {t(`app.${status}`)}
             </span>
           )}
-          {phone ? machinesLink : <AppControls>{machinesLink}</AppControls>}
+          {phone ? links : <AppControls>{links}</AppControls>}
         </div>
         {signedIn && phone && picker && (
           <div className="basis-full">
