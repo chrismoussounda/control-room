@@ -51,19 +51,29 @@ func withinGroups(room Room, root, own string) Room {
 			if high, ok := limitIn(filepath.Join(group, "memory.high")); ok && (!limited || high < limit) {
 				limit, limited = high, true
 			}
-			used, ok := limitIn(filepath.Join(group, "memory.current"))
+			used, ok := usedBy(group)
 			if !limited || !ok {
 				continue
 			}
-			text, _ := os.ReadFile(filepath.Join(group, "memory.stat")) //nolint:gosec // a file of the kernel
-			figures := table(string(text))
-			// Files kept in memory are given back when a program needs room, as MemAvailable counts too.
-			used -= min(used, figures["inactive_file"]+figures["active_file"])
 			room.Total = min(room.Total, limit)
 			room.Free = min(room.Free, limit-min(limit, used))
 		}
 	}
 	return room
+}
+
+// Used is the memory that the programs of a control group hold, in bytes; zero when there is no such group.
+func Used(group string) uint64 {
+	used, _ := usedBy(filepath.Join(groups, group))
+	return used
+}
+
+func usedBy(group string) (uint64, bool) {
+	used, ok := limitIn(filepath.Join(group, "memory.current"))
+	text, _ := os.ReadFile(filepath.Join(group, "memory.stat")) //nolint:gosec // a file of the kernel
+	figures := table(string(text))
+	// Files kept in memory are given back when a program needs room, as MemAvailable counts too.
+	return used - min(used, figures["inactive_file"]+figures["active_file"]), ok
 }
 
 // limitIn reads a file that holds one number; "max" stands for no limit.

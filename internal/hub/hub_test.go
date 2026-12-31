@@ -173,6 +173,9 @@ func stubAgent() http.Handler {
 	mux.HandleFunc("POST /api/turns/{id}/first", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"first": r.PathValue("id")})
 	})
+	mux.HandleFunc("POST /api/turns/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"stopped": r.PathValue("id")})
+	})
 	mux.HandleFunc("GET /api/absence", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string][]string{"entries": {}})
 	})
@@ -598,6 +601,9 @@ func TestTheJobsAreRelayed(t *testing.T) {
 	}
 	if status, body := f.do(http.MethodPost, path+"/a%2Fb/first", ""); status != http.StatusOK || body != `{"first":"a/b"}` {
 		t.Errorf("first: %d %s", status, body)
+	}
+	if status, body := f.do(http.MethodPost, path+"/a%2Fb/stop", ""); status != http.StatusOK || body != `{"stopped":"a/b"}` {
+		t.Errorf("stop: %d %s", status, body)
 	}
 }
 

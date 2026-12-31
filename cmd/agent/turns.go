@@ -11,12 +11,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	"github.com/chrismoussounda/control-room/internal/box"
 	"github.com/chrismoussounda/control-room/internal/load"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/turns"
@@ -30,15 +32,20 @@ const (
 	heldVariable = "REGIE_TURN_NEEDS"
 
 	defaultWait = 30 * time.Minute
-	needsHelp   = "what only one job can hold, separated by commas, for example phone,port-3000"
-	whatHelp    = "what the job is, for those who wait"
-	waitHelp    = "longest wait"
+	// timeToEnd is what a command that was stopped has before it is killed.
+	timeToEnd = 5 * time.Second
+	whatLimit = 2000
+	needsHelp = "what only one job can hold, separated by commas, for example phone,port-3000"
+	whatHelp  = "what the job is, for those who wait"
+	waitHelp  = "longest wait"
 )
+
+var errStopped = errors.New("the user stopped this job from Régie: do not start it again without asking them")
 
 func runInTurn(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	config := configFlag(flags)
-	memory := flags.Uint64("memory", 1000, "memory the job needs, in MB")
+	memory := flags.Uint64("memory", 1000, "memory the job needs, in MB; on Linux it is killed past that")
 	needs := flags.String("needs", "", needsHelp)
 	what := flags.String("what", "", whatHelp)
 	wait := flags.Duration("wait", defaultWait, waitHelp)
@@ -51,12 +58,17 @@ func runInTurn(ctx context.Context, args []string) error {
 	if flags.NArg() == 0 {
 		return errors.New("usage: agent run [-memory MB] [-needs names] [-what text] [-wait time] -- <command>")
 	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	command, err := commandOf(ctx, flags.Args())
 	if err != nil {
 		return err
 	}
 	if *what == "" {
 		*what = strings.Join(flags.Args(), " ")
+		if whole := []rune(*what); len(whole) > whatLimit {
+			*what = string(whole[:whatLimit]) + "…"
+		}
 	}
 
 	letGo, err := endWithThisProcess()
@@ -70,8 +82,9 @@ func runInTurn(ctx context.Context, args []string) error {
 		}
 	}()
 	job := newJob(*what, *needs)
-	job.Memory = *memory << 20
-	if outer, nested := os.LookupEnv(heldVariable); nested {
+	job.Memory, job.Stoppable = *memory<<20, true
+	outer, nested := os.LookupEnv(heldVariable)
+	if nested {
 		// It is part of a job that has its turn, and would wait for it without end.
 		held := names(outer)
 		job.Memory = 0
@@ -80,12 +93,41 @@ func runInTurn(ctx context.Context, args []string) error {
 	} else {
 		command.Env = append(os.Environ(), heldVariable+"="+strings.Join(job.Needs, ","))
 	}
-	done, err := startInTurn(ctx, openBook(*config), job, *wait, tellWaiting)
+	book := openBook(*config)
+	done, err := startInTurn(ctx, book, job, *wait, tellWaiting)
 	if err != nil {
 		return err
 	}
 	defer done()
-	return command.Run()
+	over := func() bool { return false }
+	if !nested {
+		over = inBox(ctx, command, job.ID, job.Memory)
+	}
+	go func() {
+		if book.Stopped(ctx, job.ID) {
+			cancel(errStopped)
+		}
+	}()
+	err = command.Run()
+	if errors.Is(context.Cause(ctx), errStopped) {
+		return errStopped
+	}
+	if err != nil && over() {
+		fmt.Fprintf(os.Stderr, "Régie: this job was killed, it took more than its %d MB or than the machine has left for jobs\n", *memory)
+	}
+	return err
+}
+
+// inBox lets the command run without a box where there can be none, and says so on Linux.
+func inBox(ctx context.Context, command *exec.Cmd, id string, memory uint64) (over func() bool) {
+	over, err := box.Wrap(ctx, command, id, box.Limits{Memory: memory, Spare: turns.Spare, Room: load.Memory})
+	if err == nil {
+		return over
+	}
+	if ctx.Err() == nil && runtime.GOOS == "linux" {
+		fmt.Fprintln(os.Stderr, "running without a memory limit:", err)
+	}
+	return func() bool { return false }
 }
 
 // startInTurn returns once the job may run, for as long as this process lives or until done.
@@ -130,7 +172,12 @@ func commandOf(ctx context.Context, args []string) (*exec.Cmd, error) {
 		}
 	}
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
-	command.Cancel = func() error { return askToEnd(ctx, command.Process) }
+	command.Cancel = func() error {
+		if errors.Is(context.Cause(ctx), errStopped) {
+			time.AfterFunc(timeToEnd, func() { _ = command.Process.Kill() })
+		}
+		return askToEnd(ctx, command.Process)
+	}
 	return command, nil
 }
 
@@ -225,7 +272,7 @@ func turnHook(ctx context.Context, args []string, input io.Reader, output io.Wri
 
 func openBook(config string) *turns.Book {
 	book := turns.Beside(config)
-	book.Alive, book.Memory = session.Alive, load.Memory
+	book.Alive, book.Memory, book.End = session.Alive, load.Memory, session.End
 	return book
 }
 
@@ -262,7 +309,7 @@ func writeJobs(output io.Writer, jobs []turns.Job, now time.Time) error {
 		if job.StartedAt != nil {
 			state, since = "running", *job.StartedAt
 		}
-		fmt.Fprintf(table, "%s\t%s\t%d MB\t%s\t%s\n", state, now.Sub(since).Round(time.Second), job.Memory>>20, strings.Join(job.Needs, ","), job.What) //nolint:errcheck // as above
+		fmt.Fprintf(table, "%s\t%s\t%d MB\t%s\t%s\n", state, now.Sub(since).Round(time.Second), job.Memory>>20, strings.Join(job.Needs, ","), turns.Short(job.What)) //nolint:errcheck // as above
 	}
 	return table.Flush()
 }

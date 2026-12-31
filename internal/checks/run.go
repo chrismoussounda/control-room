@@ -25,6 +25,8 @@ type Runner struct {
 	Process turns.Process
 	// Turn waits until the check has room, and gives what frees it.
 	Turn func(ctx context.Context, check Check) (done func(), err error)
+	// Box keeps the command within the memory of the machine; over tells whether it was killed for want of it.
+	Box  func(ctx context.Context, command *exec.Cmd) (over func() bool)
 	Tell func(check Check, result Result)
 }
 
@@ -148,9 +150,16 @@ func (r Runner) verdict(ctx context.Context, root, tree string, check Check, pat
 		command.Env = append(command.Env, name+"="+value)
 	}
 	command.Stdout, command.Stderr = log, log
+	over := func() bool { return false }
+	if r.Box != nil {
+		over = r.Box(ctx, command)
+	}
 	err = command.Run()
 	if ctx.Err() != nil {
 		return Cut, nil
+	}
+	if err != nil && over() {
+		return Cut, fmt.Errorf("%s was killed: the jobs took all the memory they can have", check.Name)
 	}
 	var ended *exec.ExitError
 	if err != nil && !errors.As(err, &ended) {

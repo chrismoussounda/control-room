@@ -99,7 +99,7 @@ func main() {
 
 func exitCode(err error) int {
 	switch {
-	case errors.Is(err, errSaidNo):
+	case errors.Is(err, errSaidNo), errors.Is(err, errStopped):
 		return saidNo
 	case errors.Is(err, approvals.ErrMoved):
 		return askedStale

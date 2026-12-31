@@ -116,9 +116,14 @@ func (b *Book) hold(ctx context.Context, event Event, waiting, session Process, 
 }
 
 func label(event Event) string {
-	command := []rune(strings.Join(strings.Fields(event.Input.Command), " "))
-	if len(command) > whatLimit {
-		command = append(command[:whatLimit], '…')
+	return filepath.Base(event.Cwd) + ": " + Short(event.Input.Command)
+}
+
+// Short puts what a job is on one line.
+func Short(what string) string {
+	line := []rune(strings.Join(strings.Fields(what), " "))
+	if len(line) > whatLimit {
+		line = append(line[:whatLimit], '…')
 	}
-	return filepath.Base(event.Cwd) + ": " + string(command)
+	return string(line)
 }

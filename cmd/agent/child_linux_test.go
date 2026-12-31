@@ -133,7 +133,22 @@ func TestRunOfAnotherProcess(t *testing.T) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	_ = runInTurn(ctx, []string{"-config", config, "-memory", "1", "--", "sh", "-c", stoppedScript})
+	_ = runInTurn(ctx, []string{"-config", config, "-memory", "50", "--", "sh", "-c", stoppedScript})
+}
+
+func TestAJobIsStoppedThroughTheList(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "agent.json")
+	job, programs := startCommand(t, exec.Command(os.Args[0], "-test.run=^TestRunOfAnotherProcess$"), runVariable+"="+config)
+	book := openBook(config)
+	jobs, err := book.Jobs()
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("%v, %v", jobs, err)
+	}
+	go job.Wait() //nolint:errcheck // a program nobody waits for would not count as ended
+	if found, err := book.Stop(t.Context(), jobs[0].ID); !found || err != nil {
+		t.Fatalf("found %t, %v", found, err)
+	}
+	waitForTheEnd(t, programs)
 }
 
 func waitForTheEnd(t *testing.T, programs map[int]string) {

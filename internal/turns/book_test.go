@@ -1,10 +1,12 @@
 package turns
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -216,5 +218,53 @@ func TestAJobIsPutBeforeTheOthersThatWait(t *testing.T) {
 		if got := ids(t, book); err != nil || found != step.found || got != step.want {
 			t.Errorf("%s: %t, %v, %s", step.id, found, err, got)
 		}
+	}
+}
+
+func TestOnlyARunningJobThatEndsWithItsProcessIsStopped(t *testing.T) {
+	book, _ := testBook(t, 8000)
+	var ended []Process
+	book.End = func(_ context.Context, pid int, start string) error {
+		ended = append(ended, Process{pid, start})
+		return nil
+	}
+	ask(t, book, "of a session", 100, first, first)
+	for _, id := range []string{"of a session", "unknown"} {
+		if found, err := book.Stop(t.Context(), id); found || err != nil {
+			t.Errorf("%s: found %t, %v", id, found, err)
+		}
+	}
+
+	job := Job{ID: "build", What: "build", Process: second, Stoppable: true}
+	if _, err := book.Take(t.Context(), job, second, now); err != nil {
+		t.Fatal(err)
+	}
+	told := make(chan bool)
+	go func() {
+		stopped := book.Stopped(t.Context(), "build")
+		told <- stopped
+	}()
+	stopped := make(chan error)
+	go func() {
+		found, err := book.Stop(t.Context(), "build")
+		if !found {
+			err = errors.New("not found")
+		}
+		stopped <- err
+	}()
+	if !<-told {
+		t.Error("the job was not told")
+	}
+	if err := <-stopped; err != nil || len(ended) != 1 || ended[0] != second {
+		t.Errorf("a job that does not stop: ended %v, %v", ended, err)
+	}
+}
+
+func TestShort(t *testing.T) {
+	if got := Short(" a\n  b "); got != "a b" {
+		t.Errorf("%q", got)
+	}
+	if got := []rune(Short(strings.Repeat("é", 300))); len(got) != whatLimit+1 {
+		t.Errorf("%d letters", len(got))
 	}
 }

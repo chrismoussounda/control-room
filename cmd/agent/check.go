@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"text/tabwriter"
 	"time"
 
@@ -66,6 +68,8 @@ func checkCommand(ctx context.Context, args []string, output io.Writer) error {
 			job.Memory = check.Memory << 20
 			return startInTurn(ctx, book, job, *wait, func(reason string) { tellWaiting(check.Name + ", " + reason) })
 		},
+		// What a check asks is a guess: killed at that size, it would pass for one that failed.
+		Box: func(ctx context.Context, command *exec.Cmd) func() bool { return inBox(ctx, command, rand.Text(), 0) },
 		Tell: func(check checks.Check, result checks.Result) {
 			fmt.Fprintf(output, "%s %-7s %s%s  %s\n", time.Now().Format("15:04"), result.State, check.Name, took(result), result.Log) //nolint:errcheck // the exit code tells the verdict
 		},

@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	// spare stays free for the user and the sessions themselves.
-	spare = 500 << 20
+	// Spare stays free for the user and the sessions themselves.
+	Spare = 500 << 20
 	// warmup is how long a job that has started counts for all it asked: it does not use it yet, so the
 	// free memory still shows it.
 	warmup = 3 * time.Minute
@@ -45,12 +45,15 @@ type Job struct {
 	GoesOn bool `json:"goesOn,omitempty"`
 	// First is for a job the user put before the others: room is kept for it at once.
 	First bool `json:"first,omitempty"`
+	// Stoppable is for a job whose process ends with it, and looks whether it was stopped.
+	Stoppable bool `json:"stoppable,omitempty"`
+	Stopped   bool `json:"stopped,omitempty"`
 }
 
 // waitsFor tells why a job of the list cannot start yet, or nothing when it can. The list is in the order
 // the jobs came.
 func waitsFor(id string, jobs []Job, free uint64, now time.Time) string {
-	room := int64(free) - spare //nolint:gosec // no machine has that much memory
+	room := int64(free) - Spare //nolint:gosec // no machine has that much memory
 	taken := claims{}
 	running := false
 	for _, job := range jobs {
@@ -109,12 +112,12 @@ func (c claims) block(job Job) string {
 	for _, need := range job.Needs {
 		for _, holder := range c.held {
 			if slices.Contains(holder.Needs, need) && !holds(job.Session, holder) {
-				return fmt.Sprintf("%s is held by: %s", need, holder.What)
+				return fmt.Sprintf("%s is held by: %s", need, Short(holder.What))
 			}
 		}
 		for _, next := range c.kept {
 			if !holding && slices.Contains(next.Needs, need) {
-				return fmt.Sprintf("%s is kept for: %s", need, next.What)
+				return fmt.Sprintf("%s is kept for: %s", need, Short(next.What))
 			}
 		}
 	}
