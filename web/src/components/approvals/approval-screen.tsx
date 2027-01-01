@@ -1,8 +1,8 @@
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { SectionHeading } from "@/components/layout/section-heading";
 import { MessageMarkdown } from "@/components/sessions/message-markdown";
 import { Button } from "@/components/ui/button";
+import { PageHead } from "@/components/layout/page-head";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApproval } from "@/hooks/use-approval";
 import { AdminCommand } from "./admin-command";
@@ -41,12 +41,16 @@ export function ApprovalScreen({
 
   return (
     <div className="pb-10">
-      <Link
-        to="/"
-        className="inline-block min-h-11 pt-3 text-sm text-muted-foreground underline underline-offset-4"
-      >
-        {t("terminals.back")}
-      </Link>
+      <PageHead to="/" back={t("terminals.back")}>
+        {approval && (
+          <>
+            <span className="text-primary">
+              {t(`approvals.actions.${approval.action}`)}
+            </span>{" "}
+            {approval.title}
+          </>
+        )}
+      </PageHead>
       {isPending && (
         <div role="status" aria-label={t("approvals.loading")} className="pt-6">
           <Skeleton className="h-12 w-full rounded-none" />
@@ -54,12 +58,6 @@ export function ApprovalScreen({
       )}
       {approval && (
         <>
-          <h1 className="pt-2 font-heading text-2xl font-semibold break-words">
-            <span className="text-primary">
-              {t(`approvals.actions.${approval.action}`)}
-            </span>{" "}
-            {approval.title}
-          </h1>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-b py-4 text-sm">
             <dt className="text-muted-foreground">{t("approvals.project")}</dt>
             <dd>{approval.project}</dd>

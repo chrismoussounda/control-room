@@ -1,14 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PageHead } from "@/components/layout/page-head";
 import { SectionHeading } from "@/components/layout/section-heading";
-import { MessageMarkdown } from "@/components/sessions/message-markdown";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/use-now";
 import { useProject } from "@/hooks/use-projects";
 import { useSinceLabel } from "@/hooks/use-since-label";
 import { folderName } from "@/lib/format";
+import { HandoffReader } from "./handoff-reader";
 import { Pulls } from "./pulls";
 import { Repositories } from "./repositories";
 
@@ -20,25 +19,50 @@ export function ProjectScreen({
   name: string;
 }) {
   const { t } = useTranslation();
-  const [whole, setWhole] = useState(false);
-  const { project, pulls, pullsFailed, sessions, handoff, isPending, isError } =
-    useProject(machineId, name);
+  const {
+    places,
+    place,
+    pulls,
+    pullsFailed,
+    sessions,
+    handoff,
+    isPending,
+    isError,
+  } = useProject(machineId, name);
   const now = useNow(60_000);
   const sinceLabel = useSinceLabel();
-  const found = handoff?.current.title;
 
   return (
     <div className="pb-10">
-      <Link
-        to="/projects"
-        className="inline-block min-h-11 pt-3 text-sm text-muted-foreground underline underline-offset-4"
-      >
-        {t("projects.back")}
-      </Link>
-      <h1 className="pt-2 pb-1 font-heading text-2xl font-semibold break-words">
+      <PageHead to="/projects" back={t("projects.back")}>
         {name}
-      </h1>
-      {project && <Repositories repositories={project.repositories} />}
+      </PageHead>
+      {places.length > 1 && (
+        <nav
+          aria-label={t("projects.places")}
+          className="flex gap-2 overflow-x-auto pt-4 pb-2"
+        >
+          {places.map(({ machine, handoffAt, name: at }) => (
+            <Link
+              key={machine.id}
+              to="/machines/$machineId/projects/$name"
+              params={{ machineId: machine.id, name: at }}
+              replace
+              className="flex min-h-11 flex-1 flex-col justify-center border px-3 py-1 whitespace-nowrap aria-[current=page]:border-primary aria-[current=page]:bg-primary/10"
+            >
+              <span className="font-semibold">{machine.name}</span>
+              <span className="text-sm text-muted-foreground">
+                {sinceLabel(now, handoffAt)}
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      {place && (
+        <div className="pt-2">
+          <Repositories repositories={place.repositories} />
+        </div>
+      )}
 
       {sessions.length > 0 && (
         <section aria-labelledby="open-title">
@@ -48,14 +72,19 @@ export function ProjectScreen({
             count={sessions.length}
           />
           <ul aria-labelledby="open-title">
-            {sessions.map((session) => (
+            {sessions.map(({ session, machine }) => (
               <li key={session.id} className="border-b">
                 <Link
                   to="/machines/$machineId/sessions/$id"
-                  params={{ machineId, id: session.id }}
+                  params={{ machineId: machine.id, id: session.id }}
                   className="block py-3 break-words underline-offset-4 hover:underline"
                 >
                   {session.name || folderName(session.cwd)}
+                  {places.length > 1 && (
+                    <span className="block text-sm text-muted-foreground">
+                      {machine.name}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
@@ -96,21 +125,7 @@ export function ProjectScreen({
             <p className="py-3 text-sm break-words text-muted-foreground">
               {handoff.file} · {sinceLabel(now, handoff.at)}
             </p>
-            {!whole && found && (
-              <>
-                <h3 className="pb-2 font-semibold break-words">{found}</h3>
-                <MessageMarkdown text={handoff.current.text} />
-              </>
-            )}
-            {!whole && !found && <p>{t("projects.noSection")}</p>}
-            {whole && <MessageMarkdown text={handoff.whole} />}
-            <Button
-              variant="outline"
-              className="mt-6 h-11"
-              onClick={() => setWhole(!whole)}
-            >
-              {t(whole ? "projects.showLeft" : "projects.showWhole")}
-            </Button>
+            <HandoffReader key={handoff.file} handoff={handoff} />
           </>
         )}
       </section>

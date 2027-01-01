@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { PageHead } from "@/components/layout/page-head";
 import { SectionHeading } from "@/components/layout/section-heading";
 import { AbsenceList } from "./absence-list";
 import { BusyPanel } from "./busy-panel";
@@ -13,12 +13,9 @@ export function MachinesScreen() {
 
   return (
     <div className="pb-10">
-      <Link
-        to="/"
-        className="inline-block min-h-11 pt-3 text-sm text-muted-foreground underline underline-offset-4"
-      >
-        {t("terminals.back")}
-      </Link>
+      <PageHead to="/" back={t("terminals.back")}>
+        {t("machines.title")}
+      </PageHead>
       <section aria-labelledby="busy-title">
         <SectionHeading id="busy-title" title={t("busy.title")} />
         <BusyPanel />
