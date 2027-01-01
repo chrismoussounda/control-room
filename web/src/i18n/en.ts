@@ -546,6 +546,7 @@ export const en: typeof fr = {
       session_taken: "Session taken over",
       approval_yes: "Request accepted",
       message_sent: "Message between sessions",
+      file_sent: "File sent",
       approval_no: "Request refused",
     },
   },

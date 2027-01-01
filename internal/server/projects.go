@@ -3,19 +3,68 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
 	"github.com/chrismoussounda/control-room/internal/projects"
 )
 
+const fileLimit = 7 << 20
+
 type ProjectBook interface {
 	List(ctx context.Context) ([]projects.Project, error)
 	Handoff(name string) (projects.Handoff, error)
 	Pulls(ctx context.Context) ([]projects.Pull, error)
+	Files(project, folder string) (entries []projects.Entry, cut bool, err error)
+	File(project, file string) ([]byte, error)
+	Save(project, file string, content io.Reader) error
 }
 
 func projectRoutes(mux *http.ServeMux, deps Deps) {
+	refuseFile := func(w http.ResponseWriter, r *http.Request, err error) {
+		status, message := http.StatusInternalServerError, "could not reach the file"
+		var tooLarge *http.MaxBytesError
+		switch {
+		case errors.Is(err, projects.ErrUnknown), errors.Is(err, projects.ErrNoFile):
+			status, message = http.StatusNotFound, err.Error()
+		case errors.Is(err, projects.ErrExists):
+			status, message = http.StatusConflict, err.Error()
+		case errors.Is(err, projects.ErrBadName):
+			status, message = http.StatusBadRequest, err.Error()
+		case errors.Is(err, projects.ErrTooBig), errors.As(err, &tooLarge):
+			status, message = http.StatusRequestEntityTooLarge, projects.ErrTooBig.Error()
+		default:
+			slog.ErrorContext(r.Context(), "reach a file", "error", err)
+		}
+		writeJSON(w, status, map[string]string{"error": message})
+	}
+	mux.HandleFunc("GET /api/projects/{project}/files", func(w http.ResponseWriter, r *http.Request) {
+		entries, cut, err := deps.Projects.Files(r.PathValue("project"), r.URL.Query().Get("at"))
+		if err != nil {
+			refuseFile(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"entries": entries, "cut": cut})
+	})
+	mux.HandleFunc("GET /api/projects/{project}/file", func(w http.ResponseWriter, r *http.Request) {
+		content, err := deps.Projects.File(r.PathValue("project"), r.URL.Query().Get("at"))
+		if err != nil {
+			refuseFile(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		_, _ = w.Write(content) //nolint:gosec // never taken for a page
+	})
+	mux.HandleFunc("POST /api/projects/{project}/file", func(w http.ResponseWriter, r *http.Request) {
+		err := deps.Projects.Save(r.PathValue("project"), r.URL.Query().Get("at"), http.MaxBytesReader(w, r.Body, fileLimit))
+		if err != nil {
+			refuseFile(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
 		list, err := deps.Projects.List(r.Context())
 		if err != nil {

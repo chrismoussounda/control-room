@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,6 +26,35 @@ func (f fakeProjects) Pulls(context.Context) ([]projects.Pull, error) {
 	return []projects.Pull{{Number: 7}}, f.err
 }
 
+func (f fakeProjects) Files(string, string) ([]projects.Entry, bool, error) {
+	return []projects.Entry{{Name: "app.ts"}}, false, f.err
+}
+
+func (f fakeProjects) File(string, string) ([]byte, error) { return []byte("<html>"), f.err }
+
+func (f fakeProjects) Save(_, _ string, content io.Reader) error {
+	_, err := io.Copy(io.Discard, content)
+	return errors.Join(err, f.err)
+}
+
+func TestAFileIsSent(t *testing.T) {
+	for _, tt := range []struct {
+		err    error
+		size   int
+		status int
+	}{
+		{nil, 10, http.StatusNoContent}, {nil, fileLimit + 1, http.StatusRequestEntityTooLarge},
+		{projects.ErrExists, 1, http.StatusConflict}, {projects.ErrBadName, 1, http.StatusBadRequest},
+	} {
+		rec := httptest.NewRecorder()
+		body := strings.NewReader(strings.Repeat("x", tt.size))
+		API(Deps{Projects: fakeProjects{tt.err}}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/projects/shop/file?at=a.txt", body))
+		if rec.Code != tt.status {
+			t.Errorf("%d bytes with %v: got %d %s", tt.size, tt.err, rec.Code, rec.Body)
+		}
+	}
+}
+
 func TestProjectsAreShown(t *testing.T) {
 	failed := errors.New("C:/private failed")
 	for _, tt := range []struct {
@@ -38,6 +68,10 @@ func TestProjectsAreShown(t *testing.T) {
 		{"/api/projects/shop/handoff", nil, http.StatusOK, `"file":"shop.md"`},
 		{"/api/projects/shop/handoff", projects.ErrUnknown, http.StatusNotFound, "no such project"},
 		{"/api/projects/shop/handoff", failed, http.StatusInternalServerError, "could not read the handoff"},
+		{"/api/projects/shop/files?at=web", nil, http.StatusOK, `"name":"app.ts"`},
+		{"/api/projects/shop/files", failed, http.StatusInternalServerError, "could not reach the file"},
+		{"/api/projects/shop/file?at=a", nil, http.StatusOK, "<html>"},
+		{"/api/projects/shop/file?at=.env", projects.ErrNoFile, http.StatusNotFound, "no such file"},
 		{"/api/pulls", nil, http.StatusOK, `"number":7`},
 		{"/api/pulls", failed, http.StatusBadGateway, "could not read the pull requests"},
 	} {

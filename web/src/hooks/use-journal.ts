@@ -16,6 +16,7 @@ const known = [
   "session_taken",
   "approval_yes",
   "message_sent",
+  "file_sent",
   "approval_no",
 ] as const;
 type Known = (typeof known)[number];

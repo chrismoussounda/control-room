@@ -157,6 +157,7 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/handoff", func(w http.ResponseWriter, r *http.Request) {
 		h.relayWhole(w, r, "", "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/handoff")
 	})
+	h.fileRoutes(mux)
 	mux.HandleFunc("GET /api/machines/{machine}/pulls", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/pulls")
 	})
@@ -289,7 +290,7 @@ func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (s
 	// A client that hangs up must not hide from the journal what its request went on to do.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), relayTimeout)
 	defer cancel()
-	return h.relayUpTo(ctx, relayAnswerLimit, w, r, "", agentPath)
+	return h.relayUpTo(ctx, relaySizes{relayRequestLimit, relayAnswerLimit}, w, r, "", agentPath)
 }
 
 func (h *Hub) relayWhole(w http.ResponseWriter, r *http.Request, tag, agentPath string) {
@@ -298,10 +299,12 @@ func (h *Hub) relayWhole(w http.ResponseWriter, r *http.Request, tag, agentPath 
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * relayWholeTimeout)); err != nil {
 		slog.WarnContext(r.Context(), "give a long answer more time", "error", err)
 	}
-	h.relayUpTo(ctx, relayWholeLimit, w, r, tag, agentPath)
+	h.relayUpTo(ctx, relaySizes{relayRequestLimit, relayWholeLimit}, w, r, tag, agentPath)
 }
 
-func (h *Hub) relayUpTo(ctx context.Context, limit int64, w http.ResponseWriter, r *http.Request, tag, agentPath string) (status int, asked, answer []byte) {
+type relaySizes struct{ ask, answer int64 }
+
+func (h *Hub) relayUpTo(ctx context.Context, sizes relaySizes, w http.ResponseWriter, r *http.Request, tag, agentPath string) (status int, asked, answer []byte) {
 	link, known := h.link(r.PathValue("machine"))
 	if !known {
 		writeError(w, http.StatusNotFound, "unknown machine")
@@ -311,9 +314,13 @@ func (h *Hub) relayUpTo(ctx context.Context, limit int64, w http.ResponseWriter,
 		writeError(w, http.StatusServiceUnavailable, "machine offline")
 		return 0, nil, nil
 	}
-	asked, err := io.ReadAll(http.MaxBytesReader(w, r.Body, relayRequestLimit))
+	asked, err := io.ReadAll(http.MaxBytesReader(w, r.Body, sizes.ask))
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "the request is too large")
+		if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "the request is too large")
+		} else {
+			writeError(w, http.StatusRequestTimeout, "the request did not arrive whole")
+		}
 		return 0, nil, nil
 	}
 	// The host is a placeholder: the link's client reaches the agent whatever the name, so the
@@ -333,12 +340,12 @@ func (h *Hub) relayUpTo(ctx context.Context, limit int64, w http.ResponseWriter,
 		return 0, nil, nil
 	}
 	defer resp.Body.Close() //nolint:errcheck
-	answer, err = io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	answer, err = io.ReadAll(io.LimitReader(resp.Body, sizes.answer+1))
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "machine offline")
 		return 0, nil, nil
 	}
-	if int64(len(answer)) > limit {
+	if int64(len(answer)) > sizes.answer {
 		writeError(w, http.StatusBadGateway, "the answer is too large")
 		return 0, nil, nil
 	}

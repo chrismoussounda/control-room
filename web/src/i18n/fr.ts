@@ -546,6 +546,7 @@ export const fr = {
       session_taken: "Session reprise en main",
       approval_yes: "Demande acceptée",
       message_sent: "Message entre sessions",
+      file_sent: "Fichier envoyé",
       approval_no: "Demande refusée",
     },
   },
