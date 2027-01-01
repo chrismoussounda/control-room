@@ -147,6 +147,12 @@ export const en: typeof fr = {
       offline: "This machine is offline.",
       agent: "The machine could not take over the session.",
     },
+    commands: {
+      title: "Commands",
+      loading: "Reading the commands…",
+      failed: "The list of commands cannot be read. You can still type one.",
+      none: "No command of this name in the list.",
+    },
     dialogFailed: "This choice was not sent. Open the terminal to answer.",
     unseen:
       "Claude Code has not written its request to the conversation yet: read it in the window where the session is open.",

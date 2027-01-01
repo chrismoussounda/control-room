@@ -4,6 +4,7 @@ import {
   type Message,
   type MessagePage,
 } from "@/lib/message-schema";
+import { commandsResponseSchema, type Command } from "@/lib/command-schema";
 import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
@@ -107,6 +108,16 @@ export const sessionsApi = {
       choice: "now",
       since: input.since,
     });
+  },
+
+  async commands(input: {
+    machine: string;
+    session: string;
+  }): Promise<Command[]> {
+    const response = await call(
+      `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/commands`,
+    );
+    return commandsResponseSchema.parse(await response.json()).commands;
   },
 
   async dialog(input: {

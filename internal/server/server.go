@@ -39,6 +39,7 @@ type Deps struct {
 	Approvals ApprovalBook
 	Checks    CheckResults
 	Browser   SharedBrowser
+	Commands  CommandBook
 }
 
 func New(deps Deps) http.Handler {
@@ -77,6 +78,7 @@ func API(deps Deps) http.Handler {
 	turnRoutes(mux, deps)
 	approvalRoutes(mux, deps)
 	browserRoutes(mux, deps)
+	commandRoutes(mux, deps)
 	return mux
 }
 

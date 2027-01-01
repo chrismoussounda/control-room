@@ -9,6 +9,7 @@ import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
 import type { Question } from "@/lib/message-schema";
 import type { Session } from "@/lib/session-schema";
+import { CommandMenu } from "./command-menu";
 import { FreeAnswer } from "./free-answer";
 import { ModeButton } from "./mode-button";
 import { SendButton } from "./send-button";
@@ -69,6 +70,14 @@ export function ReplyBar({
         >
           {t("conversation.reply.inTerminal")}
         </Link>
+      )}
+      {!waiting && (
+        <CommandMenu
+          machineId={machineId}
+          sessionId={session.id}
+          draft={reply.draft}
+          pick={reply.write}
+        />
       )}
       {!waiting && (
         <form

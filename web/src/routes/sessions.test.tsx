@@ -267,6 +267,34 @@ it("answers the dialog Claude Code opens on an old conversation", async () => {
   expect(second).toBeDisabled();
 });
 
+it("offers the commands while one is typed", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "idle",
+    terminalId: "t1",
+  });
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/commands", () =>
+      HttpResponse.json({
+        commands: [
+          { name: "clear", description: "Start again" },
+          { name: "compact", description: "Free up context" },
+        ],
+      }),
+    ),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  const field = await screen.findByRole("textbox", { name: /Message/ });
+  await userEvent.type(field, "/com");
+  const list = await screen.findByRole("list", { name: "Commands" });
+  expect(within(list).queryByText("/clear")).toBeNull();
+  await userEvent.click(
+    within(list).getByRole("button", { name: /^\/compact/ }),
+  );
+  expect(field).toHaveValue("/compact ");
+  expect(screen.queryByRole("list", { name: "Commands" })).toBeNull();
+});
+
 it("says where to read a question that is not in the conversation yet", async () => {
   sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
     status: "waiting",

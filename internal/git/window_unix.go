@@ -4,4 +4,4 @@ package git
 
 import "os/exec"
 
-func withoutWindow(*exec.Cmd) {}
+func WithoutWindow(*exec.Cmd) {}

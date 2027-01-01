@@ -22,6 +22,7 @@ import (
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/browser"
 	"github.com/chrismoussounda/control-room/internal/busy"
+	"github.com/chrismoussounda/control-room/internal/commands"
 	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/load"
 	"github.com/chrismoussounda/control-room/internal/relay"
@@ -248,6 +249,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Approvals: requests,
 		Checks:    openResults(config),
 		Browser:   browser.New(),
+		Commands:  &commands.Book{Sessions: lister.List, Spec: launcher.Spec, Ask: commands.AskClaude},
 	}, terminals.CloseAll, nil
 }
 

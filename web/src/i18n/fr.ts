@@ -145,6 +145,13 @@ export const fr = {
       offline: "Cette machine est hors ligne.",
       agent: "La machine n'a pas pu reprendre la session.",
     },
+    commands: {
+      title: "Commandes",
+      loading: "Lecture des commandes…",
+      failed:
+        "La liste des commandes est illisible. Vous pouvez quand même en taper une.",
+      none: "Aucune commande de ce nom dans la liste.",
+    },
     dialogFailed:
       "Ce choix n'a pas été envoyé. Ouvrez le terminal pour répondre.",
     unseen:
