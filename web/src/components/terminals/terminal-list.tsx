@@ -21,7 +21,7 @@ export function TerminalList() {
           <Link
             to="/machines/$machineId/terminals/$id"
             params={{ machineId: terminal.machine.id, id: terminal.id }}
-            className="min-w-0 flex-1 py-3 font-semibold break-words underline-offset-4 hover:underline"
+            className="min-w-0 flex-1 basis-48 py-3 font-semibold break-words underline-offset-4 hover:underline"
           >
             {terminal.title}
           </Link>
