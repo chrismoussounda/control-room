@@ -45,7 +45,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|ask|check|best-profile|message> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|question-hook|ask|check|best-profile|message> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -72,6 +72,8 @@ func main() {
 		err = busyHook(flag.Args()[1:], os.Stdin, os.Stdout)
 	case "run":
 		err = runInTurn(ctx, flag.Args()[1:])
+	case "question-hook":
+		err = questionHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "turn-hook":
 		err = turnHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "turn":
@@ -215,6 +217,10 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 	terminals := terminal.NewManager()
 	lister.TerminalOf = terminals.Holding
 	requests := openApprovals(config)
+	asked, err := openQuestions()
+	if err != nil {
+		return server.Deps{}, nil, err
+	}
 	lister.Asks = func() map[int][]session.Ask { return asksOf(requests) }
 	feed := session.NewFeed()
 	go feed.Run(ctx, lister, sessionRefresh)
@@ -247,6 +253,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Busy:      busy.Beside(config),
 		Turns:     openBook(config),
 		Approvals: requests,
+		Questions: asked,
 		Checks:    openResults(config),
 		Browser:   browser.New(),
 		Commands:  &commands.Book{Sessions: lister.List, Spec: launcher.Spec, Ask: commands.AskClaude},

@@ -120,6 +120,12 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/reply", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/reply")
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/questions", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/questions")
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/questions/{question}", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/questions/"+url.PathEscape(r.PathValue("question")))
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/commands", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/commands")
 	})
