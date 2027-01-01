@@ -374,6 +374,32 @@ it("interrupts a session at work, once", async () => {
   expect(interrupt).toBeDisabled();
 });
 
+it("shows the mode of the session and goes to the next one", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const path = "*/api/machines/m1/sessions/a/mode";
+  let refused = false;
+  server.use(
+    http.get(path, () => HttpResponse.json({ mode: "plan" })),
+    http.post(path, () =>
+      refused
+        ? HttpResponse.json({ error: "waits" }, { status: 409 })
+        : HttpResponse.json({ mode: "auto" }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(
+    await screen.findByRole("button", { name: "Mode: plan only" }),
+  );
+  const mode = await screen.findByRole("button", { name: "Mode: auto" });
+  refused = true;
+  await user.click(mode);
+  expect(
+    await screen.findByText("The mode could not be changed."),
+  ).toBeInTheDocument();
+});
+
 it("sends the waiting messages at once", async () => {
   sessionAnswers(() => latest, { terminalId: "t1" });
   const asked = replyAnswers([]);

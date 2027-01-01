@@ -49,6 +49,9 @@ export function hubAnswers({
       HttpResponse.json({ spaces: spaces[String(params.machine)] ?? [] }),
     ),
     // An agent too old to measure its machine does not know the route.
+    http.get("*/api/machines/:machine/sessions/:session/mode", () =>
+      HttpResponse.json({ mode: "" }),
+    ),
     http.get("*/api/machines/:machine/load", ({ params }) => {
       const load = loads[String(params.machine)];
       return load

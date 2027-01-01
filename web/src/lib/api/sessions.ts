@@ -4,6 +4,7 @@ import {
   type Message,
   type MessagePage,
 } from "@/lib/message-schema";
+import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
 import { call, machinePath, post } from "./http";
 
@@ -24,6 +25,9 @@ const reply = (machine: string, session: string, body: unknown) =>
     `${machinePath(machine)}/sessions/${encodeURIComponent(session)}/reply`,
     post(body),
   );
+
+const modePath = (input: { machine: string; session: string }) =>
+  `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/mode`;
 
 export const sessionsApi = {
   pictureUrl(from: ConversationSource, message: string, index: number): string {
@@ -102,6 +106,16 @@ export const sessionsApi = {
       choice: "now",
       since: input.since,
     });
+  },
+
+  async mode(input: { machine: string; session: string }): Promise<Mode> {
+    const response = await call(modePath(input));
+    return modeResponseSchema.parse(await response.json()).mode;
+  },
+
+  async nextMode(input: { machine: string; session: string }): Promise<Mode> {
+    const response = await call(modePath(input), post({}));
+    return modeResponseSchema.parse(await response.json()).mode;
   },
 
   async takeOver(input: {

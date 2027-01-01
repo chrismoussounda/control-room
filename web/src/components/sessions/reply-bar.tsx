@@ -10,6 +10,7 @@ import { useReply } from "@/hooks/use-reply";
 import type { Question } from "@/lib/message-schema";
 import type { Session } from "@/lib/session-schema";
 import { FreeAnswer } from "./free-answer";
+import { ModeButton } from "./mode-button";
 import { SendButton } from "./send-button";
 
 export function ReplyBar({
@@ -112,6 +113,7 @@ export function ReplyBar({
           <SendButton isSending={reply.isSending} canSend={reply.canSend} />
         </form>
       )}
+      {!waiting && <ModeButton machineId={machineId} sessionId={session.id} />}
       {reply.queued && (
         <div className="flex items-center justify-between gap-3 pb-2 text-sm">
           <p role="status" className="text-muted-foreground">
