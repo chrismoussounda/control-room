@@ -145,6 +145,17 @@ export const fr = {
       offline: "Cette machine est hors ligne.",
       agent: "La machine n'a pas pu reprendre la session.",
     },
+    aside: {
+      open: "Question à part",
+      title: "Questions à part",
+      close: "Fermer les questions à part",
+      question: "Une question sur ce travail",
+      about:
+        "Claude répond avec ce qu'il a déjà lu et fait, sans outil. Rien n'entre dans la conversation.",
+      answering: "Claude répond…",
+      stopped: "Cette réponse a été arrêtée.",
+      failed: "La réponse n'a pas pu être lue. Regardez dans le terminal.",
+    },
     commands: {
       title: "Commandes",
       loading: "Lecture des commandes…",

@@ -412,3 +412,19 @@ func TestAProcessIsFoundInTheTerminalItWasStartedIn(t *testing.T) {
 		t.Errorf("a process outside every terminal is in %q", got)
 	}
 }
+
+func TestGrowNeverShrinks(t *testing.T) {
+	m := NewManager()
+	defer m.CloseAll()
+	spec := interactiveSpec()
+	spec.Cols, spec.Rows = 100, 24
+	term, err := m.Start(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range [][2]int{{80, 40}, {80, 20}} {
+		if err := m.Grow(term.Info().ID, want[0], want[1]); err != nil || term.cols != 100 || term.rows != 40 {
+			t.Errorf("asked %v: %dx%d, %v", want, term.cols, term.rows, err)
+		}
+	}
+}

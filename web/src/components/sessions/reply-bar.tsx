@@ -4,11 +4,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QuickReplies } from "@/components/terminals/quick-replies";
 import { Button } from "@/components/ui/button";
+import { useAside } from "@/hooks/use-aside";
 import { useInterrupt } from "@/hooks/use-interrupt";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
+import { asideTyped } from "@/lib/aside-schema";
 import type { Question } from "@/lib/message-schema";
 import type { Session } from "@/lib/session-schema";
+import { AsidePanel } from "./aside-panel";
 import { CommandMenu } from "./command-menu";
 import { FreeAnswer } from "./free-answer";
 import { ModeButton } from "./mode-button";
@@ -29,6 +32,13 @@ export function ReplyBar({
   const phone = usePhoneLayout();
   const reply = useReply(machineId, session);
   const interrupt = useInterrupt(machineId, session);
+  const aside = useAside(machineId, session.id);
+  const send = (options?: { now: boolean }) => {
+    const question = asideTyped(reply.draft);
+    if (question === undefined) return reply.send(options);
+    reply.write("");
+    aside.ask(question);
+  };
   const failure = reply.failure ?? interrupt.failure;
   const waiting = session.status === "waiting";
   const asked = session.statusSince.getTime();
@@ -85,7 +95,7 @@ export function ReplyBar({
           className="flex items-end gap-2 py-2"
           onSubmit={(event) => {
             event.preventDefault();
-            reply.send();
+            send();
           }}
         >
           <textarea
@@ -104,7 +114,7 @@ export function ReplyBar({
                 return;
               event.preventDefault();
               if (now && reply.queued && !reply.canSend) reply.sendNow();
-              else reply.send({ now });
+              else send({ now });
             }}
           />
           {interrupt.offered && (
@@ -122,7 +132,19 @@ export function ReplyBar({
           <SendButton isSending={reply.isSending} canSend={reply.canSend} />
         </form>
       )}
-      {!waiting && <ModeButton machineId={machineId} sessionId={session.id} />}
+      {!waiting && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <ModeButton machineId={machineId} sessionId={session.id} />
+          <button
+            type="button"
+            className="ml-auto min-h-11 text-sm text-muted-foreground underline underline-offset-4"
+            onClick={aside.show}
+          >
+            {t("conversation.aside.open")}
+          </button>
+        </div>
+      )}
+      <AsidePanel aside={aside} />
       {reply.queued && (
         <div className="flex items-center justify-between gap-3 pb-2 text-sm">
           <p role="status" className="text-muted-foreground">

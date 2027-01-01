@@ -241,7 +241,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 			return load.Read(lister.Home, open)
 		},
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
-		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen},
+		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Grow: terminals.Grow},
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),

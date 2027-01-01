@@ -147,6 +147,17 @@ export const en: typeof fr = {
       offline: "This machine is offline.",
       agent: "The machine could not take over the session.",
     },
+    aside: {
+      open: "Side question",
+      title: "Side questions",
+      close: "Close the side questions",
+      question: "Ask about this work",
+      about:
+        "Claude answers from what it has read and done so far, without tools. Nothing goes into the conversation.",
+      answering: "Claude is answering…",
+      stopped: "This answer was stopped.",
+      failed: "The answer could not be read. Look in the terminal.",
+    },
     commands: {
       title: "Commands",
       loading: "Reading the commands…",

@@ -4,6 +4,7 @@ import {
   type Message,
   type MessagePage,
 } from "@/lib/message-schema";
+import { asideSchema, type Aside } from "@/lib/aside-schema";
 import { commandsResponseSchema, type Command } from "@/lib/command-schema";
 import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
@@ -31,6 +32,9 @@ const reply = (machine: string, session: string, body: unknown) =>
 
 const modePath = (input: { machine: string; session: string }) =>
   `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/mode`;
+
+const asidePath = (input: { machine: string; session: string }) =>
+  `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/aside`;
 
 export const sessionsApi = {
   pictureUrl(from: ConversationSource, message: string, index: number): string {
@@ -108,6 +112,19 @@ export const sessionsApi = {
       choice: "now",
       since: input.since,
     });
+  },
+
+  async ask(input: { machine: string; session: string; question: string }) {
+    await call(asidePath(input), post({ question: input.question }));
+  },
+
+  async aside(input: { machine: string; session: string }): Promise<Aside> {
+    const response = await call(asidePath(input));
+    return asideSchema.parse(await response.json());
+  },
+
+  async closeAside(input: { machine: string; session: string }) {
+    await call(asidePath(input), { method: "DELETE" });
   },
 
   async commands(input: {

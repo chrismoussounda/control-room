@@ -267,6 +267,55 @@ it("answers the dialog Claude Code opens on an old conversation", async () => {
   expect(second).toBeDisabled();
 });
 
+it("asks a side question apart from the conversation", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "busy",
+    terminalId: "t1",
+  });
+  const asked: unknown[] = [];
+  let looks = 0;
+  let closed = 0;
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/commands", () =>
+      HttpResponse.json({ commands: [] }),
+    ),
+    http.post("*/api/machines/m1/sessions/a/aside", async ({ request }) => {
+      asked.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get("*/api/machines/m1/sessions/a/aside", () =>
+      HttpResponse.json(
+        ++looks < 2
+          ? { state: "answering", answer: "" }
+          : { state: "done", answer: "It is **42**." },
+      ),
+    ),
+    http.delete("*/api/machines/m1/sessions/a/aside", () => {
+      closed++;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: /Message/ }),
+    "/btw How many?{Enter}",
+  );
+  const panel = await screen.findByRole("dialog", { name: "Side questions" });
+  expect(within(panel).getByText("How many?")).toBeInTheDocument();
+  expect(
+    await within(panel).findByText("42", {}, { timeout: 5_000 }),
+  ).toBeInTheDocument();
+  expect(asked).toEqual([{ question: "How many?" }]);
+
+  await userEvent.click(
+    within(panel).getByRole("button", { name: "Close the side questions" }),
+  );
+  await waitFor(() => expect(closed).toBe(1));
+  await userEvent.click(screen.getByRole("button", { name: "Side question" }));
+  expect(await screen.findByText("How many?")).toBeInTheDocument();
+});
+
 it("offers the commands while one is typed", async () => {
   sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
     status: "idle",

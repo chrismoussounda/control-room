@@ -92,3 +92,33 @@ func TestDialogEndpoint(t *testing.T) {
 		}
 	}
 }
+
+func (f fakeReplier) Ask(context.Context, string, string) error { return f.err }
+
+func (f fakeReplier) CloseAside(context.Context, string) error { return f.err }
+
+func (f fakeReplier) Aside(context.Context, string) (reply.Aside, error) {
+	return reply.Aside{State: reply.AsideDone, Answer: "42"}, f.err
+}
+
+func TestAsideEndpoints(t *testing.T) {
+	for _, tt := range []struct {
+		method, body string
+		err          error
+		status       int
+		want         string
+	}{
+		{http.MethodGet, "", nil, http.StatusOK, `{"state":"done","answer":"42"}`},
+		{http.MethodGet, "", reply.ErrNoAside, http.StatusConflict, "no side question"},
+		{http.MethodPost, `{"question":"why?"}`, nil, http.StatusNoContent, ""},
+		{http.MethodPost, "x", nil, http.StatusBadRequest, "not a question"},
+		{http.MethodPost, `{}`, reply.ErrInvalid, http.StatusBadRequest, "invalid"},
+		{http.MethodDelete, "", nil, http.StatusNoContent, ""},
+	} {
+		rec := httptest.NewRecorder()
+		API(Deps{Reply: fakeReplier{tt.err}}).ServeHTTP(rec, httptest.NewRequest(tt.method, "/api/sessions/abc/aside", strings.NewReader(tt.body)))
+		if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.want) {
+			t.Errorf("%s %q: status %d, body %s", tt.method, tt.body, rec.Code, rec.Body)
+		}
+	}
+}
