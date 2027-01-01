@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRight, FolderOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PageHead } from "@/components/layout/page-head";
 import { SectionHeading } from "@/components/layout/section-heading";
@@ -59,6 +60,18 @@ export function ProjectScreen({
       {place && (
         <div className="pt-2">
           <Repositories repositories={place.repositories} />
+          <Link
+            to="/machines/$machineId/files/$name"
+            params={{ machineId, name }}
+            className="mt-3 flex min-h-12 items-center gap-3 border px-3"
+          >
+            <FolderOpen aria-hidden className="size-5 text-primary" />
+            <span className="flex-1 font-semibold">{t("files.title")}</span>
+            <ChevronRight
+              aria-hidden
+              className="size-4 text-muted-foreground"
+            />
+          </Link>
         </div>
       )}
 

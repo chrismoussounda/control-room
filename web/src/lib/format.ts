@@ -45,10 +45,18 @@ export function compactCount(count: number, language: string): string {
   });
 }
 
-export type Size = { value: string; unit: "megabytes" | "gigabytes" };
+export type Size = {
+  value: string;
+  unit: "kilobytes" | "megabytes" | "gigabytes";
+};
 
 // In powers of 1024, as Windows counts them.
 export function size(bytes: number, language: string): Size {
+  if (bytes > 0 && bytes < 1024 ** 2)
+    return {
+      value: Math.ceil(bytes / 1024).toLocaleString(language),
+      unit: "kilobytes",
+    };
   const megabytes = Math.round(bytes / 1024 ** 2);
   if (megabytes < 1024)
     return { value: megabytes.toLocaleString(language), unit: "megabytes" };

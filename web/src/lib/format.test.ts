@@ -51,6 +51,7 @@ describe("size", () => {
     [476.3 * gigabyte, "en", { value: "476", unit: "gigabytes" }],
   ])("%d bytes in %s", (bytes, language, expected) => {
     expect(size(bytes, language)).toEqual(expected);
+    expect(size(2_500, "en")).toEqual({ value: "3", unit: "kilobytes" });
   });
 });
 
