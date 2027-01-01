@@ -17,6 +17,9 @@ const (
 	slice    = "regiejobs.slice"
 	runtime  = "XDG_RUNTIME_DIR"
 	askLimit = 10 * time.Second
+
+	settleLimit = 2 * time.Second
+	settleEvery = 20 * time.Millisecond
 )
 
 func wrap(ctx context.Context, command *exec.Cmd, id string, limits Limits) (func() bool, error) {
@@ -46,13 +49,30 @@ func wrap(ctx context.Context, command *exec.Cmd, id string, limits Limits) (fun
 	command.Path = run
 	return func() bool {
 		ctx := context.WithoutCancel(ctx)
-		result, err := systemctl(ctx, "show", unit, "-p", "Result", "--value")
-		if err != nil || result != "oom-kill" {
+		if resultOf(ctx, unit) != "oom-kill" {
 			return false
 		}
 		_, _ = systemctl(ctx, "reset-failed", unit)
 		return true
 	}, nil
+}
+
+// The command can be gone before systemd has closed the box: until then the result reads as a success.
+func resultOf(ctx context.Context, unit string) string {
+	for deadline := time.Now().Add(settleLimit); ; time.Sleep(settleEvery) {
+		shown, err := systemctl(ctx, "show", unit, "-p", "ActiveState", "-p", "Result")
+		if err != nil {
+			return ""
+		}
+		state := map[string]string{}
+		for line := range strings.Lines(shown) {
+			name, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+			state[name] = value
+		}
+		if active := state["ActiveState"]; active == "failed" || active == "inactive" || time.Now().After(deadline) {
+			return state["Result"]
+		}
+	}
 }
 
 // limitAll gives the boxes together what the other programs leave: each one had room when it started, but
