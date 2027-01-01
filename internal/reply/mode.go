@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// Mode is how Claude Code asks for permissions; empty when its screen does not show it.
 type Mode string
 
 const (
@@ -49,7 +48,6 @@ func (s *Service) Mode(ctx context.Context, sessionID string) (Mode, error) {
 	return modeOn(screen), err
 }
 
-// NextMode moves the session on to its next mode, and tells which.
 func (s *Service) NextMode(ctx context.Context, sessionID string) (Mode, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.patience())
 	defer cancel()

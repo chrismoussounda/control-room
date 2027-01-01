@@ -28,8 +28,7 @@ var (
 	// ErrAnswered tells that the question the choice was meant for is no longer the one shown.
 	ErrAnswered = errors.New("this question is no longer open")
 	// ErrTyped tells that the text is in the terminal but was not entered: sent again, it would be there twice.
-	ErrTyped = errors.New("the message is typed in the terminal but not sent")
-	// ErrNoMode tells that something covers the line of the mode, a menu for one.
+	ErrTyped  = errors.New("the message is typed in the terminal but not sent")
 	ErrNoMode = errors.New("the session does not show its mode")
 	// ErrStuck tells that the terminal does not take its input.
 	ErrStuck = errors.New("the terminal of this session does not respond")
@@ -70,9 +69,8 @@ const (
 const keySettles = 2 * time.Second
 
 type Service struct {
-	Find func(ctx context.Context, sessionID string) (session.Original, error)
-	Type func(terminalID string, input []byte) error
-	// Screen gives the lines a terminal shows.
+	Find   func(ctx context.Context, sessionID string) (session.Original, error)
+	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
 
 	// Patience is how long a reply may take; zero means the default.

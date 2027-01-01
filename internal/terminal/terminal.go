@@ -61,9 +61,8 @@ type Terminal struct {
 
 	screen screen
 
-	mu     sync.Mutex
-	replay []byte
-	// written counts all the output, the part the replay has dropped too.
+	mu          sync.Mutex
+	replay      []byte
 	written     int64
 	dropped     modeTracker
 	subscribers map[chan []byte]struct{}

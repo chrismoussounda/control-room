@@ -11,7 +11,6 @@ import { ApiError, browserApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 
 const dragFrom = 12;
-// Used with a shared browser that does not tell the height of its page.
 const dragSpeed = 2;
 const keys =
   /^(Enter|Backspace|Delete|Escape|Tab|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/;

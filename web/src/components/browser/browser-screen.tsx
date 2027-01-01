@@ -71,7 +71,6 @@ export function BrowserScreen({
           </Button>
           <BrowserView
             large={large}
-            // Enlarged, the page is wider than the screen: the finger first has to move over it.
             enlarge={(next) => {
               setLarge(next);
               setMovesView(next);
@@ -91,7 +90,6 @@ export function BrowserScreen({
           <div
             className={cn(
               "-mx-4 overflow-x-auto md:mx-0",
-              // Leaves room around it for a finger to scroll the app itself.
               yours &&
                 "max-h-[65svh] overflow-y-auto outline-2 outline-primary md:max-h-none md:overflow-y-visible",
             )}
@@ -107,7 +105,6 @@ export function BrowserScreen({
                 "max-w-none select-none md:w-auto md:max-w-full",
                 large ? "w-[250%]" : "w-full",
                 yours && "cursor-crosshair",
-                // Sideways, a finger still moves the enlarged picture.
                 yours && !movesView && "touch-pan-x",
               )}
               {...handlers}
