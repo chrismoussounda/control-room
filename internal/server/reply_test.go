@@ -16,6 +16,10 @@ type fakeReplier struct{ err error }
 
 func (f fakeReplier) Send(context.Context, string, reply.Request) error { return f.err }
 
+func (f fakeReplier) Mode(context.Context, string) (reply.Mode, error) { return "plan", f.err }
+
+func (f fakeReplier) NextMode(context.Context, string) (reply.Mode, error) { return "auto", f.err }
+
 func TestReplyEndpoint(t *testing.T) {
 	long := strings.Repeat("x", 8<<10)
 	tests := []struct {
@@ -45,5 +49,25 @@ func TestReplyEndpoint(t *testing.T) {
 				t.Errorf("status %d, body %s", rec.Code, rec.Body)
 			}
 		})
+	}
+}
+
+func TestModeEndpoint(t *testing.T) {
+	for _, tt := range []struct {
+		method string
+		err    error
+		status int
+		want   string
+	}{
+		{http.MethodGet, nil, http.StatusOK, `{"mode":"plan"}`},
+		{http.MethodPost, nil, http.StatusOK, `{"mode":"auto"}`},
+		{http.MethodPost, reply.ErrWaiting, http.StatusConflict, "waits"},
+		{http.MethodPost, reply.ErrNoMode, http.StatusConflict, "does not show"},
+	} {
+		rec := httptest.NewRecorder()
+		API(Deps{Reply: fakeReplier{tt.err}}).ServeHTTP(rec, httptest.NewRequest(tt.method, "/api/sessions/abc/mode", nil))
+		if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.want) {
+			t.Errorf("%s, %v: status %d, body %s", tt.method, tt.err, rec.Code, rec.Body)
+		}
 	}
 }

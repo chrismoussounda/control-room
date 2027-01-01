@@ -29,6 +29,8 @@ var (
 	ErrAnswered = errors.New("this question is no longer open")
 	// ErrTyped tells that the text is in the terminal but was not entered: sent again, it would be there twice.
 	ErrTyped = errors.New("the message is typed in the terminal but not sent")
+	// ErrNoMode tells that something covers the line of the mode, a menu for one.
+	ErrNoMode = errors.New("the session does not show its mode")
 	// ErrStuck tells that the terminal does not take its input.
 	ErrStuck = errors.New("the terminal of this session does not respond")
 )
@@ -70,6 +72,8 @@ const keySettles = 2 * time.Second
 type Service struct {
 	Find func(ctx context.Context, sessionID string) (session.Original, error)
 	Type func(terminalID string, input []byte) error
+	// Screen gives the lines a terminal shows.
+	Screen func(terminalID string) ([]string, error)
 
 	// Patience is how long a reply may take; zero means the default.
 	Patience time.Duration
@@ -112,19 +116,16 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 		return ErrInvalid
 	}
 	// A client that hangs up must not leave its text typed and not sent.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(s.Patience, defaultPatience))
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.patience())
 	defer cancel()
-	held, _ := s.desks.LoadOrStore(sessionID, &desk{turn: make(chan struct{}, 1)})
-	d := held.(*desk)
-	select {
-	case d.turn <- struct{}{}:
-	case <-ctx.Done():
-		return ErrStuck
+	d, err := s.take(ctx, sessionID)
+	if err != nil {
+		return err
 	}
 	sent := make(chan error, 1)
 	// A write blocks for as long as the program reads nothing: only this session then waits for it.
 	go func() {
-		defer func() { <-d.turn }()
+		defer d.leave()
 		if req.Choice != "" {
 			sent <- s.choose(ctx, d, sessionID, choice, req.Since)
 			return
@@ -142,6 +143,21 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 		return ErrStuck
 	}
 }
+
+func (s *Service) patience() time.Duration { return cmp.Or(s.Patience, defaultPatience) }
+
+func (s *Service) take(ctx context.Context, sessionID string) (*desk, error) {
+	held, _ := s.desks.LoadOrStore(sessionID, &desk{turn: make(chan struct{}, 1)})
+	d := held.(*desk)
+	select {
+	case d.turn <- struct{}{}:
+		return d, nil
+	case <-ctx.Done():
+		return nil, ErrStuck
+	}
+}
+
+func (d *desk) leave() { <-d.turn }
 
 func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string, since time.Time) error {
 	held, err := s.held(ctx, sessionID)
