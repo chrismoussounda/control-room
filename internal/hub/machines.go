@@ -120,6 +120,23 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/reply", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/reply")
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/questions", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/questions")
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/questions/{question}", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/questions/"+url.PathEscape(r.PathValue("question")))
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/commands", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/commands")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/dialog", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/dialog")
+	})
+	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodDelete} {
+		mux.HandleFunc(method+" /api/machines/{machine}/sessions/{session}/aside", func(w http.ResponseWriter, r *http.Request) {
+			h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/aside")
+		})
+	}
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		mux.HandleFunc(method+" /api/machines/{machine}/sessions/{session}/mode", func(w http.ResponseWriter, r *http.Request) {
 			h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/mode")
@@ -133,6 +150,15 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/machines/{machine}/browser/{space}/actions", func(w http.ResponseWriter, r *http.Request) {
 		h.relayWhole(w, r, "", "/api/browser/"+url.PathEscape(r.PathValue("space"))+"/actions")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/projects")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/handoff", func(w http.ResponseWriter, r *http.Request) {
+		h.relayWhole(w, r, "", "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/handoff")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/pulls", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/pulls")
 	})
 	mux.HandleFunc("GET /api/journal", func(w http.ResponseWriter, r *http.Request) {
 		entries, err := h.store.Journal(r.Context(), journalShown)

@@ -14,9 +14,19 @@ export const queryKeys = {
   jobs: (machine: string) => ["jobs", machine] as const,
   load: (machine: string) => ["load", machine] as const,
   machines: ["machines"] as const,
+  projects: (machine: string) => ["projects", machine] as const,
+  handoff: (machine: string, project: string) =>
+    ["projects", machine, project] as const,
+  pulls: (machine: string) => ["pulls", machine] as const,
   push: ["push"] as const,
   mode: (machine: string, session: string) =>
     ["mode", machine, session] as const,
+  asked: (machine: string, session: string, since: number) =>
+    ["asked", machine, session, since] as const,
+  commands: (machine: string, session: string) =>
+    ["commands", machine, session] as const,
+  dialog: (machine: string, session: string, since: number) =>
+    ["dialog", machine, session, since] as const,
   messages: (machine: string, session: string) =>
     ["messages", machine, session] as const,
   terminals: (machine: string) => ["terminals", machine] as const,

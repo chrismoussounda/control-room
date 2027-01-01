@@ -33,21 +33,35 @@ type Props = ConversationEntry & {
 
 export function ToolCall({ message, result, folder, from, running }: Props) {
   const { t } = useTranslation();
+  const answered = Object.keys(result?.answers ?? {}).length > 0;
 
   if (message.questions.length > 0)
     return (
       <div className="border-l-2 border-primary pl-3">
         {message.questions.map(({ question, options }) => (
-          <div key={question} className="mb-2">
-            <p className="font-semibold">{question}</p>
-            <ol className="list-decimal pl-6">
-              {options.map((option) => (
-                <li key={option}>{option}</li>
-              ))}
-            </ol>
+          <div key={question} className="mb-2 break-words">
+            <p
+              className={cn(
+                answered ? "text-sm text-muted-foreground" : "font-semibold",
+              )}
+            >
+              {question}
+            </p>
+            {answered ? (
+              <p className="font-semibold">
+                {result?.answers[question] ??
+                  t("conversation.questions.noAnswer")}
+              </p>
+            ) : (
+              <ol className="list-decimal pl-6">
+                {options.map((option) => (
+                  <li key={option}>{option}</li>
+                ))}
+              </ol>
+            )}
           </div>
         ))}
-        {result && (
+        {result && !answered && (
           <p className="text-sm break-words text-muted-foreground">
             {result.text}
           </p>

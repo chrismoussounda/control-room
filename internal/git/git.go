@@ -37,7 +37,7 @@ func Output(ctx context.Context, folder string, args ...string) (string, error) 
 
 func Command(ctx context.Context, folder string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, "git", append([]string{"-C", folder}, args...)...) //nolint:gosec // git is given hashes and names it has checked
-	withoutWindow(command)
+	WithoutWindow(command)
 	return command
 }
 

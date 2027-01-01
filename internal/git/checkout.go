@@ -32,6 +32,14 @@ func CheckoutOf(folder string) *Checkout {
 	}
 }
 
+func CheckoutAt(root string) *Checkout {
+	gitDir := gitDirOf(root)
+	if gitDir == "" {
+		return nil
+	}
+	return read(root, gitDir)
+}
+
 func gitDirOf(root string) string {
 	path := filepath.Join(root, ".git")
 	info, err := os.Stat(path)

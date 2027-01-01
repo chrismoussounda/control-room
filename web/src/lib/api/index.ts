@@ -8,10 +8,12 @@ export { ApiError } from "./errors";
 export { jobsApi } from "./jobs";
 export { journalApi } from "./journal";
 export { machinesApi } from "./machines";
+export { projectsApi } from "./projects";
 export { pushApi } from "./push";
 export {
   sessionsApi,
   type ConversationSource,
+  quickChoices,
   type QuickChoice,
 } from "./sessions";
 export { terminalsApi } from "./terminals";

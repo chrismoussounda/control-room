@@ -65,6 +65,7 @@ type Service struct {
 	Find   func(ctx context.Context, sessionID string) (session.Original, error)
 	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
+	Grow   func(terminalID string, cols, rows int) error
 
 	Patience time.Duration
 
@@ -153,8 +154,13 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
 			return ErrNotAtWork
 		}
-	} else if held.Status != session.StatusWaiting || held.WaitingFor != session.WaitingForInput || !held.StatusSince.Equal(since) {
+	} else if !held.StatusSince.Equal(since) || !s.accepts(held, choice) {
 		return ErrAnswered
+	}
+	if choice == escape || choice == sendNow {
+		if err := s.leaveAside(ctx, held); err != nil {
+			return err
+		}
 	}
 	if choice == sendNow {
 		return s.Type(held.TerminalID, []byte(choice))
@@ -210,6 +216,9 @@ func (s *Service) stillAsked(ctx context.Context, sessionID string, since time.T
 func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) error {
 	held, err := s.quiet(ctx, sessionID)
 	if err != nil {
+		return err
+	}
+	if err := s.leaveAside(ctx, held); err != nil {
 		return err
 	}
 	if err := s.clear(ctx, held.TerminalID, d.owed); err != nil {

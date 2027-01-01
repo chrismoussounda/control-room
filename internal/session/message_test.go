@@ -102,3 +102,16 @@ func TestLongInputsAreCut(t *testing.T) {
 		t.Errorf("got %d hunks, cut %t", len(result.Patch), result.Cut)
 	}
 }
+
+func TestAnswersIn(t *testing.T) {
+	for result, want := range map[string]string{
+		`{"questions":[{"question":"Which?"}],"answers":{"Which?":"Blue"}}`: "Blue",
+		`{"questions":[],"answers":{"Which?":"Blue"}}`:                      "",
+		`{"answers":["Blue"]}`: "",
+		`"text"`:               "",
+	} {
+		if got := answersIn(json.RawMessage(result))["Which?"]; got != want {
+			t.Errorf("%s: %q", result, got)
+		}
+	}
+}

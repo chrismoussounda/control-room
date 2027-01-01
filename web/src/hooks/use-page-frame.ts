@@ -9,7 +9,7 @@ export function usePageFrame() {
 
   return {
     phone,
-    picker: !phone || path === "/",
+    picker: !phone || path === "/" || path === "/projects",
     footer: phone && !/\/(terminals|sessions|browser)\//.test(path),
   };
 }

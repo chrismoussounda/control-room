@@ -37,8 +37,12 @@ type Deps struct {
 	Busy      BusyKeeper
 	Turns     TurnBook
 	Approvals ApprovalBook
+	Questions QuestionBook
 	Checks    CheckResults
 	Browser   SharedBrowser
+	Commands  CommandBook
+	Incoming  MessageTaker
+	Projects  ProjectBook
 }
 
 func New(deps Deps) http.Handler {
@@ -76,7 +80,11 @@ func API(deps Deps) http.Handler {
 	loadRoutes(mux, deps)
 	turnRoutes(mux, deps)
 	approvalRoutes(mux, deps)
+	questionRoutes(mux, deps)
 	browserRoutes(mux, deps)
+	commandRoutes(mux, deps)
+	incomingRoutes(mux, deps)
+	projectRoutes(mux, deps)
 	return mux
 }
 

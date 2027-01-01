@@ -26,6 +26,9 @@ const (
 // WaitingForInput is what Claude Code says of a question, as opposed to a permission.
 const WaitingForInput = "input needed"
 
+// Claude Code also says it of a dialog of its own, such as the one on an old conversation.
+const WaitingForDialog = "dialog open"
+
 type Session struct {
 	Profile       string        `json:"profile"`
 	PID           int           `json:"pid"`
@@ -184,6 +187,20 @@ func (l Lister) Working(ctx context.Context) (map[string]int, error) {
 		}
 	}
 	return working, nil
+}
+
+// WaitingSince is zero while the session does not wait for the user.
+func (l Lister) WaitingSince(ctx context.Context, sessionID string) (time.Time, error) {
+	open, err := l.open(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	for _, r := range open {
+		if r.SessionID == sessionID && r.Status == StatusWaiting {
+			return time.UnixMilli(r.StatusUpdatedAt).UTC(), nil
+		}
+	}
+	return time.Time{}, nil
 }
 
 func (l Lister) SessionDirs() ([]string, error) {

@@ -223,6 +223,212 @@ it("shows the question a session waits on, and leads to its terminal", async () 
   );
 });
 
+it("answers the dialog Claude Code opens on an old conversation", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "waiting",
+    waitingFor: "dialog open",
+    terminalId: "t1",
+  });
+  const sent: unknown[] = [];
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/dialog", () =>
+      HttpResponse.json({
+        text: "Resume this conversation?",
+        options: [
+          { label: "Resume" },
+          { label: "Start a new conversation", about: "Claude can look it up" },
+        ],
+        since: session.statusSince,
+      }),
+    ),
+    http.post("*/api/machines/m1/sessions/a/reply", async ({ request }) => {
+      sent.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findByText("Resume this conversation?"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("dialog open")).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: "See the choices in the terminal" }),
+  ).toBeNull();
+  const second = screen.getByRole("button", {
+    name: /^Start a new conversation/,
+  });
+  await userEvent.click(second);
+  await waitFor(() =>
+    expect(sent).toEqual([
+      { choice: "2", since: new Date(session.statusSince).toISOString() },
+    ]),
+  );
+  expect(second).toBeDisabled();
+});
+
+it("asks a side question apart from the conversation", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "busy",
+    terminalId: "t1",
+  });
+  const asked: unknown[] = [];
+  let looks = 0;
+  let closed = 0;
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/commands", () =>
+      HttpResponse.json({ commands: [] }),
+    ),
+    http.post("*/api/machines/m1/sessions/a/aside", async ({ request }) => {
+      asked.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get("*/api/machines/m1/sessions/a/aside", () =>
+      HttpResponse.json(
+        ++looks < 2
+          ? { state: "answering", answer: "" }
+          : { state: "done", answer: "It is **42**." },
+      ),
+    ),
+    http.delete("*/api/machines/m1/sessions/a/aside", () => {
+      closed++;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: /Message/ }),
+    "/btw How many?{Enter}",
+  );
+  const panel = await screen.findByRole("dialog", { name: "Side questions" });
+  expect(within(panel).getByText("How many?")).toBeInTheDocument();
+  expect(
+    await within(panel).findByText("42", {}, { timeout: 5_000 }),
+  ).toBeInTheDocument();
+  expect(asked).toEqual([{ question: "How many?" }]);
+
+  await userEvent.click(
+    within(panel).getByRole("button", { name: "Close the side questions" }),
+  );
+  await waitFor(() => expect(closed).toBe(1));
+  await userEvent.click(screen.getByRole("button", { name: "Side question" }));
+  expect(await screen.findByText("How many?")).toBeInTheDocument();
+});
+
+it("shows each question with its answer", async () => {
+  sessionAnswers((query) =>
+    query.has("after")
+      ? nothingNew
+      : {
+          ...latest,
+          messages: [
+            {
+              id: "50-0",
+              kind: "tool",
+              at,
+              toolId: "1",
+              tool: "AskUserQuestion",
+              questions: [{ question: "Which one?", options: ["Red", "Blue"] }],
+            },
+            {
+              id: "60-0",
+              kind: "result",
+              at,
+              toolId: "1",
+              text: "Your questions have been answered",
+              answers: { "Which one?": "Blue, dark" },
+            },
+          ],
+        },
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  expect(await screen.findByText("Blue, dark")).toBeInTheDocument();
+  expect(screen.getByText("Which one?")).toBeInTheDocument();
+  expect(screen.queryByText("Red")).toBeNull();
+  expect(screen.queryByText(/have been answered/)).toBeNull();
+});
+
+it("answers several questions at once without the terminal", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "waiting",
+    waitingFor: "input needed",
+  });
+  const sent: unknown[] = [];
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/questions", () =>
+      HttpResponse.json({
+        id: "q1",
+        questions: [
+          {
+            question: "Which colour?",
+            options: [{ label: "Red", description: "Warm" }, { label: "Blue" }],
+          },
+          {
+            question: "Which sizes?",
+            multiSelect: true,
+            options: [{ label: "S" }, { label: "M" }, { label: "L" }],
+          },
+        ],
+      }),
+    ),
+    http.post(
+      "*/api/machines/m1/sessions/a/questions/q1",
+      async ({ request }) => {
+        sent.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  const form = await screen.findByRole("form", { name: "Claude's questions" });
+  const button = within(form).getByRole("button", { name: "Send the answers" });
+  await userEvent.click(within(form).getByRole("button", { name: /^L/ }));
+  await userEvent.click(within(form).getByRole("button", { name: /^S$/ }));
+  expect(button).toBeDisabled();
+  await userEvent.click(within(form).getByRole("button", { name: /^Red/ }));
+  await userEvent.type(
+    within(form).getByRole("textbox", { name: /Which colour/ }),
+    "Green",
+  );
+  await userEvent.click(button);
+  await waitFor(() =>
+    expect(sent).toEqual([
+      { answers: { "Which colour?": "Green", "Which sizes?": "S, L" } },
+    ]),
+  );
+});
+
+it("offers the commands while one is typed", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "idle",
+    terminalId: "t1",
+  });
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/commands", () =>
+      HttpResponse.json({
+        commands: [
+          { name: "clear", description: "Start again" },
+          { name: "compact", description: "Free up context" },
+        ],
+      }),
+    ),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  const field = await screen.findByRole("textbox", { name: /Message/ });
+  await userEvent.type(field, "/com");
+  const list = await screen.findByRole("list", { name: "Commands" });
+  expect(within(list).queryByText("/clear")).toBeNull();
+  await userEvent.click(
+    within(list).getByRole("button", { name: /^\/compact/ }),
+  );
+  expect(field).toHaveValue("/compact ");
+  expect(screen.queryByRole("list", { name: "Commands" })).toBeNull();
+});
+
 it("says where to read a question that is not in the conversation yet", async () => {
   sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
     status: "waiting",

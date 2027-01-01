@@ -4,8 +4,13 @@ import {
   type Message,
   type MessagePage,
 } from "@/lib/message-schema";
+import { askedSchema, type Asked } from "@/lib/asked-schema";
+import { asideSchema, type Aside } from "@/lib/aside-schema";
+import { commandsResponseSchema, type Command } from "@/lib/command-schema";
+import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
+import { ApiError } from "./errors";
 import { call, machinePath, post } from "./http";
 
 export type MessagePosition = { transcript: string } & (
@@ -18,7 +23,8 @@ export type ConversationSource = {
   transcript: string;
 };
 
-export type QuickChoice = "1" | "2" | "3" | "4" | "enter";
+export const quickChoices = ["1", "2", "3", "4"] as const;
+export type QuickChoice = (typeof quickChoices)[number] | "enter";
 
 const reply = (machine: string, session: string, body: unknown) =>
   call(
@@ -28,6 +34,12 @@ const reply = (machine: string, session: string, body: unknown) =>
 
 const modePath = (input: { machine: string; session: string }) =>
   `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/mode`;
+
+const questionsPath = (input: { machine: string; session: string }) =>
+  `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/questions`;
+
+const asidePath = (input: { machine: string; session: string }) =>
+  `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/aside`;
 
 export const sessionsApi = {
   pictureUrl(from: ConversationSource, message: string, index: number): string {
@@ -105,6 +117,64 @@ export const sessionsApi = {
       choice: "now",
       since: input.since,
     });
+  },
+
+  async asked(input: {
+    machine: string;
+    session: string;
+  }): Promise<Asked | null> {
+    try {
+      const response = await call(questionsPath(input));
+      return askedSchema.parse(await response.json());
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  async answerAsked(input: {
+    machine: string;
+    session: string;
+    id: string;
+    answers: Record<string, string>;
+  }) {
+    await call(
+      `${questionsPath(input)}/${encodeURIComponent(input.id)}`,
+      post({ answers: input.answers }),
+    );
+  },
+
+  async ask(input: { machine: string; session: string; question: string }) {
+    await call(asidePath(input), post({ question: input.question }));
+  },
+
+  async aside(input: { machine: string; session: string }): Promise<Aside> {
+    const response = await call(asidePath(input));
+    return asideSchema.parse(await response.json());
+  },
+
+  async closeAside(input: { machine: string; session: string }) {
+    await call(asidePath(input), { method: "DELETE" });
+  },
+
+  async commands(input: {
+    machine: string;
+    session: string;
+  }): Promise<Command[]> {
+    const response = await call(
+      `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/commands`,
+    );
+    return commandsResponseSchema.parse(await response.json()).commands;
+  },
+
+  async dialog(input: {
+    machine: string;
+    session: string;
+  }): Promise<OpenDialog> {
+    const response = await call(
+      `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/dialog`,
+    );
+    return openDialogSchema.parse(await response.json());
   },
 
   async mode(input: { machine: string; session: string }): Promise<Mode> {

@@ -6,7 +6,13 @@ import { queryKeys } from "@/lib/query-keys";
 import { useMachines } from "./use-machines";
 
 const refreshEvery = 30_000;
-const known = ["question", "held", "relaunch", "outcome"] as const;
+const known = [
+  "question",
+  "held",
+  "relaunch",
+  "outcome",
+  "asked_again",
+] as const;
 type Known = (typeof known)[number];
 
 export function useAbsence() {

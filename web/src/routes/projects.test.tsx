@@ -1,0 +1,168 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { expect, it } from "vitest";
+import { desk, hubAnswers, laptop } from "@/test/hub";
+import { renderApp } from "@/test/render-app";
+import { server } from "@/test/server";
+
+const minutesAgo = (minutes: number) =>
+  new Date(Date.now() - minutes * 60_000).toISOString();
+
+const shop = {
+  name: "shop",
+  folder: "C:\\work\\shop",
+  handoff: "backups/HANDOFF-2.md",
+  handoffAt: minutesAgo(10),
+  repositories: [
+    { folder: "web", name: "acme/shop", branch: "feat/pay", unpushed: 2 },
+    { folder: "api", name: "acme/api" },
+  ],
+};
+const notes = {
+  ...shop,
+  name: "notes",
+  folder: "C:\\work\\notes",
+  handoffAt: minutesAgo(5),
+  repositories: [],
+};
+const pay = {
+  repository: "acme/shop",
+  number: 7,
+  title: "feat: pay",
+  url: "https://example.com/7",
+  checks: "failed",
+};
+
+function projectsAnswer({
+  projects = { m1: [shop, notes] } as Record<string, unknown[]>,
+  pulls = [pay, { ...pay, repository: "acme/other", number: 8 }],
+  handoff = {
+    file: "backups/HANDOFF-2.md",
+    at: minutesAgo(10),
+    current: { title: "Open now", text: "1. **pay**" },
+    whole: "# Shop\n\n## Open now\n\n1. **pay**\n\n## Rules\n\nnever on Friday",
+  },
+} = {}) {
+  server.use(
+    http.get("*/api/machines/:machine/projects", ({ params }) => {
+      const list = projects[String(params.machine)];
+      return list
+        ? HttpResponse.json({ projects: list })
+        : new HttpResponse(null, { status: 404 });
+    }),
+    http.get("*/api/machines/:machine/pulls", () =>
+      HttpResponse.json({ pulls }),
+    ),
+    http.get("*/api/machines/m1/projects/shop/handoff", () =>
+      HttpResponse.json(handoff),
+    ),
+  );
+}
+
+const session = {
+  id: "s1",
+  name: "Pay by card",
+  cwd: "C:\\work\\shop\\web",
+  status: "busy",
+};
+
+it("shows where each project stands, the last one worked on first", async () => {
+  hubAnswers({ sessions: { m1: [session] } });
+  projectsAnswer();
+  renderApp("/projects");
+
+  const list = await screen.findByRole("list", { name: "Projects" });
+  const names = within(list)
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+  expect(names).toEqual(["notes", "shop"]);
+  expect(await within(list).findByText("1 pull request")).toBeVisible();
+  expect(within(list).getByText("checks failed")).toBeVisible();
+  expect(within(list).getByText("feat/pay")).toBeVisible();
+  expect(within(list).getByText("2 commits not pushed")).toBeVisible();
+  expect(within(list).getByText("no branch")).toBeVisible();
+});
+
+it("opens a project on what is left to do, then on the whole handoff", async () => {
+  hubAnswers();
+  projectsAnswer();
+  const user = userEvent.setup();
+  renderApp("/projects");
+
+  await user.click(await screen.findByRole("link", { name: "shop" }));
+  expect(await screen.findByText("pay", { selector: "strong" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Open now" })).toBeVisible();
+  expect(screen.getByText(/backups\/HANDOFF-2\.md · 10 min/)).toBeVisible();
+  expect(screen.queryByText("never on Friday")).not.toBeInTheDocument();
+  const pulls = await screen.findByRole("list", { name: "Pull requests" });
+  expect(within(pulls).getAllByRole("link")).toHaveLength(1);
+  expect(within(pulls).getByRole("link")).toHaveAttribute("href", pay.url);
+
+  await user.click(
+    screen.getByRole("button", { name: "Read the whole handoff" }),
+  );
+  expect(screen.getByText("never on Friday")).toBeVisible();
+});
+
+it("still shows the projects when GitHub cannot be read", async () => {
+  hubAnswers();
+  projectsAnswer();
+  server.use(
+    http.get(
+      "*/api/machines/m1/pulls",
+      () => new HttpResponse(null, { status: 502 }),
+    ),
+  );
+  renderApp("/projects");
+
+  expect(
+    await screen.findByText("The pull requests could not be read."),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "shop" })).toBeVisible();
+});
+
+it("says so when a handoff has no part for what is left", async () => {
+  hubAnswers();
+  projectsAnswer({
+    handoff: {
+      file: "HANDOFF.md",
+      at: minutesAgo(1),
+      current: { title: "", text: "" },
+      whole: "all of it",
+    },
+  });
+  renderApp("/machines/m1/projects/shop");
+
+  expect(
+    await screen.findByText(/has no part that says what is left/),
+  ).toBeVisible();
+});
+
+it("asks for the folder when an agent shows no project", async () => {
+  hubAnswers({ machines: [desk, laptop] });
+  projectsAnswer({ projects: { m1: [] } });
+  renderApp("/projects");
+
+  expect(await screen.findByText(/No project to show/)).toBeVisible();
+});
+
+it("names the machine whose projects cannot be read", async () => {
+  hubAnswers();
+  projectsAnswer();
+  server.use(
+    http.get(
+      "*/api/machines/m1/projects",
+      () => new HttpResponse(null, { status: 500 }),
+    ),
+  );
+  renderApp("/projects");
+
+  expect(
+    await screen.findByText(
+      "The projects of desk could not be read.",
+      {},
+      { timeout: 10_000 },
+    ),
+  ).toBeVisible();
+}, 15_000);

@@ -32,6 +32,16 @@ func DefaultConfigPath() (string, error) {
 	return filepath.Join(dir, "regie", "agent.json"), nil
 }
 
+// A machine linked to several hubs has one agent for each, in folders regie, regie-vps and so on.
+func ConfigPaths() ([]string, error) {
+	first, err := DefaultConfigPath()
+	if err != nil {
+		return nil, err
+	}
+	others, err := filepath.Glob(filepath.Join(filepath.Dir(filepath.Dir(first)), "regie-*", "agent.json"))
+	return append([]string{first}, others...), err
+}
+
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's own choice
 	if errors.Is(err, fs.ErrNotExist) {
@@ -93,6 +103,11 @@ func rename(from, to string) error {
 
 func (c Config) ConnectURL() (string, error) {
 	return hubURL(c.Hub, "/api/agents/connect", map[string]string{"http": "ws", "https": "wss"})
+}
+
+func (c Config) MessageURL(machine string) (string, error) {
+	base, err := hubURL(c.Hub, "/api/agents/messages/", map[string]string{"http": "http", "https": "https"})
+	return base + url.PathEscape(machine), err
 }
 
 func hubURL(hub, path string, schemes map[string]string) (string, error) {
