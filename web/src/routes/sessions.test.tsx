@@ -942,6 +942,63 @@ it("opens a picture that the session read", async () => {
   );
 });
 
+it("goes from one picture of the conversation to the next", async () => {
+  const page = toolPage(
+    { kind: "user", text: "See", images: 2 },
+    { kind: "tool", toolId: "1", tool: "Read", input: [] },
+    { kind: "result", toolId: "1", images: 1 },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page));
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+  const thumbnails = await screen.findAllByRole("button", {
+    name: "Open the picture",
+  });
+  expect(thumbnails).toHaveLength(3);
+
+  await user.click(thumbnails[1]);
+  const opened = await screen.findByRole("dialog");
+  const count = within(opened).getByText("2 / 3");
+  const source = () => opened.querySelector("img")?.getAttribute("src");
+  expect(count).toHaveTextContent("2 / 3");
+  const second = source();
+
+  const next = within(opened).getByRole("button", { name: "Next picture" });
+  await user.click(next);
+  expect(count).toHaveTextContent("3 / 3");
+  expect(source()).not.toBe(second);
+  expect(next).toHaveAttribute("aria-disabled", "true");
+  await user.click(next);
+  expect(count).toHaveTextContent("3 / 3");
+
+  await user.keyboard("{ArrowLeft}");
+  expect(source()).toBe(second);
+
+  const swipe = (from: number, to: number) => {
+    fireEvent.touchStart(opened, { touches: [{ clientX: from, clientY: 9 }] });
+    fireEvent.touchEnd(opened, {
+      changedTouches: [{ clientX: to, clientY: 9 }],
+    });
+  };
+  swipe(100, 250);
+  expect(count).toHaveTextContent("1 / 3");
+  swipe(250, 230);
+  expect(count).toHaveTextContent("1 / 3");
+  swipe(250, 100);
+  expect(count).toHaveTextContent("2 / 3");
+
+  const zoom = within(opened).getByLabelText("Zoom");
+  const less = within(opened).getByRole("button", { name: "Zoom out" });
+  expect(less).toHaveAttribute("aria-disabled", "true");
+  await user.click(within(opened).getByRole("button", { name: "Zoom in" }));
+  expect(zoom).toHaveTextContent("150 %");
+  swipe(250, 100);
+  expect(count).toHaveTextContent("2 / 3");
+  await user.keyboard("{ArrowRight}");
+  expect(count).toHaveTextContent("3 / 3");
+  expect(zoom).toHaveTextContent("100 %");
+});
+
 it("changes its word while no tool runs", async () => {
   const startedAt = new Date(Date.now() - 6_500).toISOString();
   const page = toolPage({
