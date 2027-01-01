@@ -75,6 +75,7 @@ type record struct {
 	StatusUpdatedAt int64  `json:"statusUpdatedAt"`
 	ProcStart       string `json:"procStart"`
 	PIDDomain       string `json:"pidDomain"`
+	Inbox           string `json:"messagingSocketPath"`
 }
 
 type openRecord struct {

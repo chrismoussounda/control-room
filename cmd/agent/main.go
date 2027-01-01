@@ -44,7 +44,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|ask|check|best-profile> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|ask|check|best-profile|message> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -79,6 +79,8 @@ func main() {
 		err = askCommand(ctx, flag.Args()[1:], os.Stdout)
 	case "check":
 		err = checkCommand(ctx, flag.Args()[1:], os.Stdout)
+	case "message":
+		err = messageCommand(ctx, flag.Args()[1:], os.Stdout)
 	case "best-profile":
 		err = bestProfile(ctx, os.Stdout)
 	default:
