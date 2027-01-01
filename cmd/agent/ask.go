@@ -114,7 +114,6 @@ func waitForYes(ctx context.Context, book *approvals.Book, id string, output io.
 	return nil
 }
 
-// wantsOf gives nothing for a project that lists no checks.
 func wantsOf(ctx context.Context, place approvals.Place) ([]checks.Want, error) {
 	work, err := checks.ReadWork(ctx, place.Folder, place.BaseCommit, place.Commit)
 	if errors.Is(err, checks.ErrNoPlan) {

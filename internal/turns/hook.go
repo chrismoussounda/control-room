@@ -32,8 +32,6 @@ type Event struct {
 	Response json.RawMessage `json:"tool_response"`
 }
 
-// goesOn tells whether the command still runs after its call: it was started in the background, or moved
-// there later.
 func (e Event) goesOn() bool {
 	var response struct {
 		Task string `json:"backgroundTaskId"`
@@ -59,8 +57,7 @@ func ReadEvent(input io.Reader) (Event, error) {
 	return event, nil
 }
 
-// Handle makes a heavy command wait before it starts, and gives its place back once it has ended. It never
-// stops a command: past the limit, it goes. The message, if any, is for the user.
+// Never stops a command: past the limit, it goes.
 func (b *Book) Handle(ctx context.Context, event Event, waiting, session Process, limit time.Duration) (message string, err error) {
 	switch event.Name {
 	case "PreToolUse":
@@ -74,8 +71,7 @@ func (b *Book) Handle(ctx context.Context, event Event, waiting, session Process
 	return "", nil
 }
 
-// changeIf drops the jobs that are over, or marks them as going on. Most commands are light: the list is not
-// locked for them.
+// Most commands are light: the list is not locked for them.
 func (b *Book) changeIf(ctx context.Context, over func(Job) bool, goesOn bool) error {
 	jobs, err := b.Jobs()
 	if err != nil || !slices.ContainsFunc(jobs, over) {
@@ -119,7 +115,6 @@ func label(event Event) string {
 	return filepath.Base(event.Cwd) + ": " + Short(event.Input.Command)
 }
 
-// Short puts what a job is on one line.
 func Short(what string) string {
 	line := []rune(strings.Join(strings.Fields(what), " "))
 	if len(line) > whatLimit {

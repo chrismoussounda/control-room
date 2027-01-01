@@ -1,5 +1,3 @@
-// Package hub is the one place browsers talk to: it knows the machines, holds the link each agent
-// opens towards it and relays the agent's API over that link.
 package hub
 
 import (
@@ -26,11 +24,10 @@ type Config struct {
 	Codes *auth.Codes
 	Auth  *auth.Service
 	Now   func() time.Time
-	// URL is the address people type to reach the hub.
-	URL *url.URL
-	// Web serves the app's pages; nil leaves the hub with its API only.
+	URL   *url.URL
+	// Nil leaves the hub with its API only.
 	Web http.Handler
-	// Notifier tells the owner's devices about a session that waits; nil sends nothing.
+	// Nil sends nothing.
 	Notifier Notifier
 }
 
@@ -52,17 +49,14 @@ type Hub struct {
 	machines map[string]store.Machine
 	links    map[string]*relay.Link
 	sessions map[string]json.RawMessage
-	// titles names the terminals opened through the hub, by machine, for the journal. They outlive
-	// a link that drops, as the terminals do.
+	// They outlive a link that drops, as the terminals do.
 	titles map[string]map[string]string
-	// waiting keeps the questions already planned or sent, by machine, across links: a question asked while
-	// the link was down is still news.
+	// Kept across links: a question asked while the link was down is still news.
 	waiting map[string]map[sessionKey]question
 	pages   map[*page]struct{}
 	linked  sync.WaitGroup
 }
 
-// New loads the machines; links opened later live until ctx ends.
 func New(ctx context.Context, cfg Config) (*Hub, error) {
 	known, err := cfg.Store.Machines(ctx)
 	if err != nil {
@@ -94,8 +88,7 @@ func New(ctx context.Context, cfg Config) (*Hub, error) {
 	return h, nil
 }
 
-// Wait returns once every link has been let go, after the hub's context has ended: until then the
-// store is still written to.
+// Until every link has been let go, the store is still written to.
 func (h *Hub) Wait() {
 	h.linked.Wait()
 }

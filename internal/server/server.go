@@ -41,7 +41,6 @@ type Deps struct {
 	Browser   SharedBrowser
 }
 
-// New is the API for a browser on the same machine.
 func New(deps Deps) http.Handler {
 	// Without this, any web page open in the browser could start a terminal with a plain form post.
 	return loopbackHostOnly(http.NewCrossOriginProtection().Handler(API(deps)))
@@ -104,7 +103,6 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// CheckAddr tells whether Run would accept to listen there.
 func CheckAddr(ctx context.Context, addr string) error {
 	_, err := loopbackListenAddr(ctx, addr)
 	return err

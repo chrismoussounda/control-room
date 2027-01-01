@@ -1,4 +1,3 @@
-// Package background keeps what a program without a console says.
 package background
 
 import (
@@ -12,8 +11,6 @@ import (
 
 const logLimit = 1 << 20
 
-// LogBeside sends the program's output to a log file next to the file it works on, for example
-// agent.json.log for agent.json. A log that has grown long is kept once as agent.json.log.old.
 func LogBeside(path string) error {
 	name := path + ".log"
 	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil { //nolint:gosec // the path is the operator's own choice

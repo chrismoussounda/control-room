@@ -145,7 +145,7 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	})
 }
 
-// record never fails the request it describes: what was asked has already been done.
+// Never fails the request: what was asked has already been done.
 func (h *Hub) record(r *http.Request, kind, machineID, detail string) {
 	h.mu.Lock()
 	name := h.machines[machineID].Name
@@ -161,7 +161,6 @@ func (h *Hub) recordNamed(r *http.Request, kind, machineName, detail string) {
 	}
 }
 
-// opened remembers the terminal's title and returns the journal's words for its start.
 func (h *Hub) opened(machineID string, asked, answer []byte) string {
 	var request struct {
 		Cwd string `json:"cwd"`
@@ -184,7 +183,6 @@ func (h *Hub) opened(machineID string, asked, answer []byte) string {
 	return info.Title + " in " + request.Cwd
 }
 
-// answered gives the journal's words for an answer to a session's request.
 func answered(asked, answer []byte) (kind, detail string) {
 	var given struct {
 		Yes bool `json:"yes"`
@@ -208,7 +206,7 @@ func answered(asked, answer []byte) (kind, detail string) {
 	return kind, fmt.Sprintf("%s %s at %.10s in %s", request.Action, request.Branch, request.Commit, request.Project)
 }
 
-// closed names the terminal by its title; one started before the hub did has only its id.
+// A terminal started before the hub did has only its id.
 func (h *Hub) closed(machineID, terminalID string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -260,8 +258,7 @@ func (h *Hub) revoke(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// relay sends the request to the machine's agent, copies the answer back and returns what was
-// exchanged; the status is 0 when the agent was not reached.
+// The status is 0 when the agent was not reached.
 func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (status int, asked, answer []byte) {
 	// A client that hangs up must not hide from the journal what its request went on to do.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), relayTimeout)
@@ -269,8 +266,6 @@ func (h *Hub) relay(w http.ResponseWriter, r *http.Request, agentPath string) (s
 	return h.relayUpTo(ctx, relayAnswerLimit, w, r, "", agentPath)
 }
 
-// relayWhole is for the long answers, which a slow link needs time for on both sides of the hub. A tag
-// lets the browser keep the answer.
 func (h *Hub) relayWhole(w http.ResponseWriter, r *http.Request, tag, agentPath string) {
 	ctx, cancel := context.WithTimeout(r.Context(), relayWholeTimeout)
 	defer cancel()

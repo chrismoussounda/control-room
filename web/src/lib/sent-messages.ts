@@ -4,7 +4,6 @@ export type SentMessage = {
   id: number;
   text: string;
   sentAt: number;
-  // The last message shown when this one was sent.
   after?: string;
   accepted: boolean;
 };
@@ -21,7 +20,6 @@ const isWritten = (sent: SentMessage, message: Message) => {
 // The clocks of the phone and of the machine are not quite the same.
 const clocksApart = 60_000;
 
-// Those that the conversation does not show yet.
 export function unwritten(
   sent: SentMessage[],
   messages: Message[],

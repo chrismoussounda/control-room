@@ -12,7 +12,6 @@ const codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 const codeLength = 8
 
-// NewToken returns a long-lived secret and the hash to keep in its place.
 func NewToken() (token string, hash []byte) {
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw)

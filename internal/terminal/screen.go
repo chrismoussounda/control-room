@@ -8,7 +8,6 @@ import (
 	"charm.land/cvt"
 )
 
-// screen is what the output drew last, kept until more of it comes.
 type screen struct {
 	mu         sync.Mutex
 	lines      []string
@@ -16,8 +15,6 @@ type screen struct {
 	cols, rows int
 }
 
-// Screen gives the lines a page would show now. It is drawn from the replay when asked for: most
-// terminals are never read this way.
 func (t *Terminal) Screen() []string {
 	t.screen.mu.Lock()
 	defer t.screen.mu.Unlock()

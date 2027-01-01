@@ -1,5 +1,3 @@
-// Package push sends notifications to the devices that asked for them, through the push service of
-// each device's browser.
 package push
 
 import (
@@ -32,12 +30,10 @@ const (
 	bodyLimit  = 280
 )
 
-// Message is what the service worker of the page shows.
 type Message struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
-	// Path is the page a tap opens.
-	Path string `json:"path"`
+	Path  string `json:"path"`
 	// Tag makes a newer notification replace the one shown with the same tag.
 	Tag string `json:"tag"`
 }
@@ -54,7 +50,7 @@ type keys struct {
 	Public  string `json:"public"`
 }
 
-// New makes the hub's own keys on first use: a device's subscription is bound to them.
+// A device's subscription is bound to the keys.
 func New(ctx context.Context, db *store.Store, client *http.Client, now func() time.Time) (*Sender, error) {
 	private, public, err := webpush.GenerateVAPIDKeys()
 	if err != nil {
@@ -77,7 +73,6 @@ func New(ctx context.Context, db *store.Store, client *http.Client, now func() t
 
 func (s *Sender) PublicKey() string { return s.keys.Public }
 
-// Send returns once every device's push service has answered or given up.
 func (s *Sender) Send(ctx context.Context, message Message) {
 	subscriptions, err := s.store.Subscriptions(ctx, s.now())
 	if err != nil {

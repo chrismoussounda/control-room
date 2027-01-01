@@ -12,7 +12,6 @@ import (
 
 const enrolAnswerLimit = 4 << 10
 
-// Enrol trades a one-time code for this machine's token.
 func Enrol(ctx context.Context, client *http.Client, hub, code, name string) (Config, error) {
 	endpoint, err := hubURL(hub, "/api/agents/enrol", map[string]string{"http": "http", "https": "https"})
 	if err != nil {

@@ -45,7 +45,6 @@ type ceremony struct {
 	expiresAt time.Time
 }
 
-// Service signs the hub's one owner in with passkeys.
 type Service struct {
 	web    *webauthn.WebAuthn
 	store  *store.Store
@@ -117,7 +116,6 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/auth/codes", s.Require(http.HandlerFunc(s.issuePasskeyCode)))
 }
 
-// Require lets a request through only when it carries a live login.
 func (s *Service) Require(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		in, err := s.loggedIn(r)
@@ -142,7 +140,6 @@ func (s *Service) loggedIn(r *http.Request) (bool, error) {
 	return s.LoginValid(r.Context(), login)
 }
 
-// LoginHash names the request's login without holding its secret; nil when it carries none.
 func (s *Service) LoginHash(r *http.Request) []byte {
 	cookie, err := r.Cookie(loginCookie)
 	if err != nil || cookie.Value == "" {
@@ -155,12 +152,10 @@ func (s *Service) LoginValid(ctx context.Context, login []byte) (bool, error) {
 	return s.store.LoginValid(ctx, login, s.now())
 }
 
-// OnLogout sets what is told when a login is closed, so that what it opened can be closed too.
 func (s *Service) OnLogout(closed func(login []byte)) {
 	s.onLogout = closed
 }
 
-// Login opens a login and returns the cookie that carries it.
 func (s *Service) Login(ctx context.Context) (*http.Cookie, error) {
 	token, hash := NewToken()
 	now := s.now()

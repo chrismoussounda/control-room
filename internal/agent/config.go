@@ -1,4 +1,3 @@
-// Package agent holds what a machine keeps about its hub and how it gets it.
 package agent
 
 import (
@@ -92,7 +91,6 @@ func rename(from, to string) error {
 	}
 }
 
-// ConnectURL is the address the agent dials to open its link.
 func (c Config) ConnectURL() (string, error) {
 	return hubURL(c.Hub, "/api/agents/connect", map[string]string{"http": "ws", "https": "wss"})
 }

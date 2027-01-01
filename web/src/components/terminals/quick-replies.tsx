@@ -18,7 +18,6 @@ export function QuickReplies({
   disabled: boolean;
   className?: string;
   options?: number;
-  // Opens a field for the free answer, which comes after the options.
   writeOwn?: () => void;
 }) {
   const { t } = useTranslation();

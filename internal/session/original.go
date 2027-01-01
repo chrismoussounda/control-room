@@ -15,14 +15,11 @@ import (
 )
 
 var (
-	ErrNotOpen = errors.New("this session is no longer open")
-	// ErrNotResumable tells that Claude Code would not find the session again.
+	ErrNotOpen      = errors.New("this session is no longer open")
 	ErrNotResumable = errors.New("this session cannot be resumed")
-	// ErrStillRunning tells that a process outlived the order to end.
 	ErrStillRunning = errors.New("the process of this session did not end")
 )
 
-// Original is an open session, as needed to end it and to go on with it elsewhere.
 type Original struct {
 	ID          string
 	Profile     string
@@ -32,12 +29,10 @@ type Original struct {
 	WaitingFor  string
 	StatusSince time.Time
 	TerminalID  string
-	// ResumeDir is where Claude Code finds the session again.
-	ResumeDir string
+	ResumeDir   string
 }
 
-// Original finds an open session. Of several processes on the same one, a process of this agent's
-// terminals comes first, then the one heard of last.
+// Several processes can be on the same session.
 func (l Lister) Original(ctx context.Context, sessionID string) (Original, error) {
 	open, err := l.open(ctx)
 	if err != nil {
@@ -80,8 +75,8 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 	return original, nil
 }
 
-// profileOf tells the profile a session was started under. Profiles can share one sessions folder:
-// only the transcript then says whose session it is, unless they share that too.
+// Profiles can share one sessions folder: only the transcript then says whose session it is, unless they
+// share that too.
 func (l Lister) profileOf(listedUnder, sessionID string) (string, error) {
 	sharing, err := l.sharing(listedUnder)
 	if err != nil {
@@ -103,7 +98,6 @@ func (l Lister) profileOf(listedUnder, sessionID string) (string, error) {
 	}
 }
 
-// sharing lists the profiles that use the sessions folder of this one, itself included.
 func (l Lister) sharing(profileDir string) ([]string, error) {
 	names, err := l.Profiles()
 	if err != nil {
@@ -139,8 +133,8 @@ func isProjectOf(project, dir string) bool {
 	return strings.EqualFold(name, project)
 }
 
-// resumeDir returns the folder the transcript belongs to: Claude Code looks for a session only among
-// those of the folder it is started in, while the session itself may have moved on to another one.
+// Claude Code looks for a session only among those of the folder it is started in, while the session
+// itself may have moved on to another one.
 func resumeDir(transcriptPath, cwd string) (string, error) {
 	if transcriptPath == "" {
 		return "", ErrNotResumable

@@ -95,8 +95,7 @@ func measure(p *process) bool {
 	return done != 0
 }
 
-// sessionOf reads the two variables it needs out of the program's environment, which holds secrets too:
-// the rest must not leave this function.
+// The environment holds secrets too: nothing else of it may leave this function.
 func sessionOf(pid uint32) (id string, sessionPID int) {
 	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_VM_READ, false, pid)
 	if err != nil {

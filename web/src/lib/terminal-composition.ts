@@ -1,7 +1,6 @@
 // A phone's keyboard composes words: xterm.js holds the letters back until the word is finished.
 export function watchComposition(
   textarea: HTMLTextAreaElement,
-  // Returns true to take the letters away from the terminal.
   onLetters: (letters: string) => boolean,
 ) {
   let composing = false;

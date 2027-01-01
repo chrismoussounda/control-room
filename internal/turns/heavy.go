@@ -12,7 +12,6 @@ import (
 	"strings"
 )
 
-// heavyFile lists the heavy commands of a project, at its root.
 const heavyFile = ".regie/heavy.json"
 
 var (
@@ -22,14 +21,11 @@ var (
 )
 
 type heavyCommand struct {
-	// Match is a regular expression for the command, from its program on: see programs.
 	Match string `json:"match"`
 	// Memory is in MB, as people write it.
 	Memory uint64 `json:"memory"`
 }
 
-// heavyMemory is what a command run in folder needs, in bytes; none for one that does not have to wait.
-// The nearest list above the folder is the one that counts, and the first command that matches.
 func heavyMemory(folder, command string, escape rune) (uint64, error) {
 	parts := programs(continued.ReplaceAllString(command, " "), escape)
 	for dir := startFolder(folder, command); ; dir = filepath.Dir(dir) {
@@ -63,7 +59,6 @@ func heavyMemory(folder, command string, escape rune) (uint64, error) {
 	}
 }
 
-// startFolder follows the cd that often opens a command run from above the project.
 func startFolder(folder, command string) string {
 	found := goesFirst.FindStringSubmatch(command)
 	if found == nil {

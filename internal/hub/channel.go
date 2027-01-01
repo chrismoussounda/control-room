@@ -30,8 +30,6 @@ const (
 	closedGone   = "gone"
 )
 
-// page is one browser page on the shared channel: it is told about the machines and their sessions
-// as they change and reaches any number of terminals, each on a numbered channel.
 type page struct {
 	hub    *Hub
 	conn   *websocket.Conn
@@ -49,7 +47,6 @@ type page struct {
 type bridge struct {
 	cancel context.CancelFunc
 	input  *inputQueue
-	// byPage tells a channel the page closed, which gets no answer, from one that failed.
 	byPage atomic.Bool
 }
 
@@ -129,8 +126,7 @@ func (p *page) wakeUp() {
 	}
 }
 
-// writeState sends what changed since its last pass, so a slow page gets the newest lists and not
-// every one in between.
+// A slow page gets the newest lists and not every one in between.
 func (p *page) writeState() {
 	defer p.cancel()
 	for {
@@ -271,7 +267,6 @@ func (p *page) close(channel uint32) {
 	}
 }
 
-// run carries one terminal between the page and its machine and returns why it ended.
 func (p *page) run(ctx context.Context, b *bridge, msg pageMessage) string {
 	link, known := p.hub.link(msg.Machine)
 	if !known {

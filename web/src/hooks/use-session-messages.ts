@@ -20,7 +20,6 @@ const awaitedFor = 10_000;
 export type Held = {
   conversation?: Conversation;
   state: "fresh" | "unwritten" | "failed";
-  // The status the session had, by its start, when the conversation was last read.
   readDuring?: number;
 };
 

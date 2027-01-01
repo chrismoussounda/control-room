@@ -71,7 +71,6 @@ func endWithThisProcess() (letGo func(), err error) {
 	}, nil
 }
 
-// guardJob waits until the process that started it lets go, or has gone.
 func guardJob(mark string, hold io.Reader) error {
 	if said, _ := io.ReadAll(hold); string(said) == guardDone {
 		return nil

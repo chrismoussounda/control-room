@@ -32,10 +32,9 @@ type Spec struct {
 	Command string
 	Args    []string
 	Dir     string
-	// Env is the whole environment of the process; nil keeps the agent's.
-	Env  []string
-	Cols int
-	Rows int
+	Env     []string
+	Cols    int
+	Rows    int
 }
 
 type Info struct {
@@ -61,9 +60,8 @@ type Terminal struct {
 
 	screen screen
 
-	mu     sync.Mutex
-	replay []byte
-	// written counts all the output, the part the replay has dropped too.
+	mu          sync.Mutex
+	replay      []byte
 	written     int64
 	dropped     modeTracker
 	subscribers map[chan []byte]struct{}
@@ -217,8 +215,6 @@ func (t *Terminal) publish(chunk []byte) {
 	}
 }
 
-// FellBehind tells a reader whose channel was closed that it missed output, as opposed to having read
-// everything up to the exit.
 func (t *Terminal) FellBehind(output <-chan []byte) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -230,8 +226,6 @@ func (t *Terminal) FellBehind(output <-chan []byte) bool {
 	return false
 }
 
-// Attach returns the recent output, then every later chunk on the channel, which is closed when the
-// terminal exits or the reader is too slow.
 func (t *Terminal) Attach() (replay []byte, output <-chan []byte, detach func()) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -309,8 +303,6 @@ func (t *Terminal) reader(output <-chan []byte) chan []byte {
 	return nil
 }
 
-// Roles tells a reader when it starts and stops being the one that answers the terminal's queries;
-// only the latest change is kept.
 func (t *Terminal) Roles(output <-chan []byte) <-chan bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -320,8 +312,7 @@ func (t *Terminal) Roles(output <-chan []byte) <-chan bool {
 	return nil
 }
 
-// Claim makes a reader the one that answers: the page in use, since a browser slows a hidden one
-// down too much to answer in time.
+// A browser slows a hidden page down too much to answer in time.
 func (t *Terminal) Claim(output <-chan []byte) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -330,7 +321,6 @@ func (t *Terminal) Claim(output <-chan []byte) {
 	}
 }
 
-// AnswersReplay reports whether a reader should answer the queries found in its replay.
 func (t *Terminal) AnswersReplay(output <-chan []byte) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()

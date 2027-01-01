@@ -7,7 +7,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// lineage is pid followed by its ancestors, as far as they share one console.
 func lineage(pid int) []int {
 	parents, consoleHosts := processes()
 	line := []int{pid}

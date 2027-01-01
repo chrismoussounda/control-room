@@ -17,28 +17,24 @@ const (
 	watchLimit = 15 * time.Second
 )
 
-// errUnwatched ends a watch that no page asked for in time.
 var errUnwatched = errors.New("nobody watches the space")
 
-// Picture is a JPEG of a space; At grows with each one.
 type Picture struct {
 	At   int64
 	JPEG []byte
 }
 
-// watch follows a space and keeps its latest picture only: a slow page skips the ones in between.
+// A slow page skips the pictures in between.
 type watch struct {
 	cancel context.CancelFunc
 	idle   *time.Timer
 
-	mu     sync.Mutex
-	latest Picture
-	err    error
-	// changed is closed, and replaced, at each new picture.
+	mu      sync.Mutex
+	latest  Picture
+	err     error
 	changed chan struct{}
 }
 
-// Picture waits for one newer than after, until ctx ends; it then gives none, and no error.
 func (s *Shared) Picture(ctx context.Context, space string, after int64) (Picture, error) {
 	w := s.watch(space)
 	for {
@@ -94,7 +90,6 @@ func (w *watch) tell(picture Picture, err error) {
 	w.changed = make(chan struct{})
 }
 
-// follow reads the pictures, sent as server-sent events, until the space closes or nobody watches.
 func (s *Shared) follow(ctx context.Context, space string, w *watch) error {
 	resp, err := s.ask(ctx, http.MethodGet, streamPath(space), nil)
 	if err != nil {

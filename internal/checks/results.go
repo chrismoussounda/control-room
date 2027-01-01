@@ -48,7 +48,6 @@ type Results struct {
 	Alive  func(pid int, procStart string) bool
 }
 
-// Beside names its folder after the config, as the jobs are.
 func Beside(config string) *Results { return &Results{folder: config + ".checks"} }
 
 func key(tree string, check Check) string {
@@ -67,7 +66,6 @@ func (r *Results) Of(tree string, check Check) (Result, bool, error) {
 	return r.Get(key(tree, check))
 }
 
-// Get gives false when the check has not run on that content.
 func (r *Results) Get(key string) (Result, bool, error) {
 	content, err := sharedlist.ReadFile(filepath.Join(r.folder, key+".json"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -87,7 +85,6 @@ func (r *Results) Get(key string) (Result, bool, error) {
 	return result, true, nil
 }
 
-// Log gives the end of what a check wrote, where a failure is told.
 func (r *Results) Log(key string) (text string, cut bool, err error) {
 	file, err := os.Open(filepath.Join(r.folder, key+".log")) //nolint:gosec // named by this package
 	if err != nil {

@@ -125,7 +125,6 @@ func TestAStoppedRunEndsWhatItStarted(t *testing.T) {
 	waitForTheEnd(t, programs)
 }
 
-// TestRunOfAnotherProcess is the agent run that the test above stops.
 func TestRunOfAnotherProcess(t *testing.T) {
 	config := os.Getenv(runVariable)
 	if config == "" {

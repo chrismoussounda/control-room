@@ -15,7 +15,6 @@ function pieces(text: string): string[] {
   return cut;
 }
 
-// What two actions that follow each other come to as one, if they can.
 function joined(
   last: BrowserAction | undefined,
   next: BrowserAction,

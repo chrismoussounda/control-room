@@ -8,23 +8,18 @@ import (
 	"github.com/chrismoussounda/control-room/internal/git"
 )
 
-// Work is what a branch has to pass.
 type Work struct {
 	Folder string
 	Lend   []string
 	Steps  []Step
-	// Last is the last commit, with the full checks.
-	Last Step
+	Last   Step
 }
 
-// Want is a check that a commit calls for.
 type Want struct {
 	Commit string `json:"commit"`
 	Check  string `json:"check"`
-	// Light tells a check of every commit from one of the last commit.
-	Light bool `json:"light,omitempty"`
-	// Key finds the result, once there is one.
-	Key string `json:"key"`
+	Light  bool   `json:"light,omitempty"`
+	Key    string `json:"key"`
 }
 
 func ReadWork(ctx context.Context, root, base, commit string) (Work, error) {
@@ -43,7 +38,6 @@ func ReadWork(ctx context.Context, root, base, commit string) (Work, error) {
 	return work, err
 }
 
-// RunAll starts the light and the full checks together: the memory decides which ones wait.
 func (r Runner) RunAll(ctx context.Context, work Work) (passed bool, err error) {
 	var light, full bool
 	var lightErr, fullErr error
@@ -58,7 +52,6 @@ func (r Runner) RunAll(ctx context.Context, work Work) (passed bool, err error) 
 	return light && full, errors.Join(lightErr, fullErr)
 }
 
-// Wants lists the light checks first, commit by commit.
 func (w Work) Wants() []Want {
 	var wants []Want
 	add := func(step Step, light bool) {

@@ -1,5 +1,3 @@
-// Package turns lets the heavy jobs of a machine run side by side while its memory allows, and one at a
-// time on what cannot be shared.
 package turns
 
 import (
@@ -9,14 +7,11 @@ import (
 )
 
 const (
-	// Spare stays free for the user and the sessions themselves.
 	Spare = 500 << 20
-	// warmup is how long a job that has started counts for all it asked: it does not use it yet, so the
-	// free memory still shows it.
+	// A job that has started does not use all it asked yet, so the free memory still shows it.
 	warmup = 3 * time.Minute
 	// patience is how long smaller jobs may pass before one that does not fit yet.
-	patience = 5 * time.Minute
-	// briefLimit is how long a brief job counts among those that run.
+	patience   = 5 * time.Minute
 	briefLimit = 30 * time.Minute
 )
 
@@ -27,31 +22,23 @@ type Process struct {
 }
 
 type Job struct {
-	ID   string `json:"id"`
-	What string `json:"what"`
-	// Memory is what the job says it needs, in bytes.
-	Memory uint64 `json:"memory"`
-	// Needs names what only one job can hold, a phone or a port.
-	Needs []string `json:"needs"`
-	// Process is the one that waits, then the one that holds.
-	Process Process `json:"process"`
-	// Session is the Claude session the job was asked from, if any: what it holds is there for its jobs.
+	ID        string     `json:"id"`
+	What      string     `json:"what"`
+	Memory    uint64     `json:"memory"`
+	Needs     []string   `json:"needs"`
+	Process   Process    `json:"process"`
 	Session   Process    `json:"session"`
 	AskedAt   time.Time  `json:"askedAt"`
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	// Brief is for a job whose end may never be told: it leaves the list by itself.
-	Brief bool `json:"brief,omitempty"`
-	// GoesOn is for a brief job whose command was left in the background.
-	GoesOn bool `json:"goesOn,omitempty"`
-	// First is for a job the user put before the others: room is kept for it at once.
-	First bool `json:"first,omitempty"`
-	// Stoppable is for a job whose process ends with it, and looks whether it was stopped.
+	Brief     bool `json:"brief,omitempty"`
+	GoesOn    bool `json:"goesOn,omitempty"`
+	First     bool `json:"first,omitempty"`
 	Stoppable bool `json:"stoppable,omitempty"`
 	Stopped   bool `json:"stopped,omitempty"`
 }
 
-// waitsFor tells why a job of the list cannot start yet, or nothing when it can. The list is in the order
-// the jobs came.
+// The list is in the order the jobs came.
 func waitsFor(id string, jobs []Job, free uint64, now time.Time) string {
 	room := int64(free) - Spare //nolint:gosec // no machine has that much memory
 	taken := claims{}
@@ -101,10 +88,8 @@ func waitsFor(id string, jobs []Job, free uint64, now time.Time) string {
 	return "it is not in the list"
 }
 
-// claims are the jobs that hold what they need, and those it is kept for.
 type claims struct{ held, kept []Job }
 
-// block tells what keeps a job from having all it needs.
 func (c claims) block(job Job) string {
 	// Those things are kept for may wait, even through others, for what this session holds: stopping it
 	// too would leave them all waiting.

@@ -12,16 +12,13 @@ import (
 	"github.com/chrismoussounda/control-room/internal/git"
 )
 
-// ErrTaken tells that the folder in which commits are checked is in use.
 var ErrTaken = errors.New("another command checks the commits of this project")
 
-// Step is a commit with the checks it calls for.
 type Step struct {
 	Commit, Tree string
 	Checks       []Check
 }
 
-// Steps lists the commits since base that call for a check, the oldest first.
 func Steps(ctx context.Context, root, base, last string, checks []Check) ([]Step, error) {
 	if len(checks) == 0 {
 		return nil, nil
@@ -44,8 +41,6 @@ func Steps(ctx context.Context, root, base, last string, checks []Check) ([]Step
 	return steps, nil
 }
 
-// RunSteps checks each commit in a folder beside the results, so that the work goes on in root. It lends
-// that folder what git does not hold, as the installed packages are.
 func (r Runner) RunSteps(ctx context.Context, root string, lend []string, steps []Step) (passed bool, err error) {
 	var left []Step
 	for _, step := range steps {
@@ -113,7 +108,7 @@ func (r Runner) RunSteps(ctx context.Context, root string, lend []string, steps 
 	return passed && len(failures) == 0, errors.Join(failures...)
 }
 
-// sweep removes what the commit before left. It is not done by git clean, which may follow a link.
+// Not git clean, which may follow a link.
 func sweep(ctx context.Context, folder string) error {
 	left, err := git.Output(ctx, folder, "status", "--porcelain", "--ignored", "-z")
 	if err != nil {
@@ -146,8 +141,7 @@ func lendFolder(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// removeWorktree does not leave the files to git, which follows a link on Windows and empties the folder
-// that was lent.
+// git follows a link on Windows and would empty the folder that was lent.
 func removeWorktree(ctx context.Context, root, folder string) error {
 	if _, err := os.Lstat(folder); errors.Is(err, os.ErrNotExist) {
 		return nil

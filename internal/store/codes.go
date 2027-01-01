@@ -15,7 +15,6 @@ func (s *Store) AddCode(ctx context.Context, hash []byte, purpose string, expire
 	return nil
 }
 
-// UseCode spends the code: a second call with the same code returns ErrNotFound.
 func (s *Store) UseCode(ctx context.Context, hash []byte, purpose string, now time.Time) error {
 	if _, err := s.db.ExecContext(ctx, "DELETE FROM codes WHERE expires_at <= ?", now.Unix()); err != nil {
 		return fmt.Errorf("drop the expired codes: %w", err)

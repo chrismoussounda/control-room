@@ -1,4 +1,3 @@
-// Package checks runs the checks of a project and keeps what they said of each content.
 package checks
 
 import (
@@ -11,19 +10,16 @@ import (
 	"github.com/chrismoussounda/control-room/internal/git"
 )
 
-// planFile lists the checks of a project, at its root.
 const planFile = ".regie/checks.json"
 
 const defaultMemory = 1000
 
-// ErrNoPlan tells that the project lists no checks.
 var ErrNoPlan = errors.New("the commit has no " + planFile)
 
 type Check struct {
 	Name string `json:"name"`
 	// Run is a command line for the system's shell: cmd on Windows, sh elsewhere.
-	Run string `json:"run"`
-	// Folder is where it runs, from the root of the project.
+	Run    string            `json:"run"`
 	Folder string            `json:"folder"`
 	Env    map[string]string `json:"env"`
 	// Memory is in MB, as people write it; defaultMemory when none is given.
@@ -33,15 +29,12 @@ type Check struct {
 }
 
 type Plan struct {
-	// Each are the light checks, for every commit.
-	Each []Check `json:"each"`
-	// Lend names what the light checks need and git does not hold, from the root of the project.
+	Each []Check  `json:"each"`
 	Lend []string `json:"lend"`
-	// Last are the full checks, for the last commit of a branch only.
-	Last []Check `json:"last"`
+	Last []Check  `json:"last"`
 }
 
-// ReadPlan reads the list as the commit has it: an edit that is not committed must not hide a check.
+// As the commit has it: an edit that is not committed must not hide a check.
 func ReadPlan(ctx context.Context, root, commit string) (Plan, error) {
 	if there, err := has(ctx, root, commit, planFile); err != nil || !there {
 		return Plan{}, errors.Join(err, ErrNoPlan)

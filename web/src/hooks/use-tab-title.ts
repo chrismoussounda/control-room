@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { waitingCount } from "@/lib/session-order";
 import { useSessions } from "./use-sessions";
 
-// A background tab shows how many sessions wait for the user.
 export function useTabTitle() {
   const { t } = useTranslation();
   const sessions = useSessions();

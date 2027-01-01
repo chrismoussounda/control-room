@@ -15,7 +15,6 @@ import (
 	"github.com/chrismoussounda/control-room/internal/turns"
 )
 
-// ErrNotClean tells that a result would be of files no commit holds.
 var ErrNotClean = errors.New("commit or put away the changes first: a result is kept for a commit")
 
 const lookEvery = 500 * time.Millisecond
@@ -23,14 +22,11 @@ const lookEvery = 500 * time.Millisecond
 type Runner struct {
 	Results *Results
 	Process turns.Process
-	// Turn waits until the check has room, and gives what frees it.
-	Turn func(ctx context.Context, check Check) (done func(), err error)
-	// Box keeps the command within the memory of the machine; over tells whether it was killed for want of it.
-	Box  func(ctx context.Context, command *exec.Cmd) (over func() bool)
-	Tell func(check Check, result Result)
+	Turn    func(ctx context.Context, check Check) (done func(), err error)
+	Box     func(ctx context.Context, command *exec.Cmd) (over func() bool)
+	Tell    func(check Check, result Result)
 }
 
-// Wanted keeps the checks that the changes from base to commit call for, where the commit has their folder.
 func Wanted(ctx context.Context, root, base, commit string, checks []Check) ([]Check, error) {
 	var wanted []Check
 	for _, check := range checks {
@@ -56,13 +52,10 @@ func Wanted(ctx context.Context, root, base, commit string, checks []Check) ([]C
 	return wanted, nil
 }
 
-// Tree names the content of the last commit.
 func Tree(ctx context.Context, root string) (string, error) {
 	return git.Output(ctx, root, "rev-parse", "HEAD^{tree}")
 }
 
-// Run starts together all the checks that have not passed on the last commit, each when it has room. It
-// tells whether all have passed now.
 func (r Runner) Run(ctx context.Context, root string, checks []Check) (passed bool, err error) {
 	tree, err := cleanTree(ctx, root)
 	if err != nil {
@@ -118,7 +111,6 @@ func (r Runner) one(ctx context.Context, root, tree string, check Check) (State,
 	return result.State, errors.Join(err, r.Results.keep(tree, check, result))
 }
 
-// alone waits for another command, or another part of this one, that runs the same check on the same content.
 func (r Runner) alone(ctx context.Context, tree string, check Check) (release func(), waited bool, err error) {
 	for {
 		release, err := agent.Lock(r.Results.path(tree, check, ""))

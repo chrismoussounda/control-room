@@ -19,7 +19,7 @@ type member struct {
 	value json.RawMessage
 }
 
-// members keeps the order the fields were written in, which a map loses.
+// A map would lose the order the fields were written in.
 func members(object json.RawMessage) []member {
 	decoder := json.NewDecoder(bytes.NewReader(object))
 	if start, err := decoder.Token(); err != nil || start != json.Delim('{') {
@@ -55,7 +55,6 @@ func inputFields(input json.RawMessage, most limits) (fields []Field, cut bool) 
 	return fields, cut
 }
 
-// readable writes a JSON value as "name: value" lines and "- item" lists.
 func readable(value json.RawMessage) string {
 	var text string
 	if string(value) == "null" {
@@ -88,7 +87,6 @@ func readable(value json.RawMessage) string {
 
 func indented(text string) string { return strings.ReplaceAll(text, "\n", "\n  ") }
 
-// addPatch keeps the lines a file edit changed, as Claude Code worked them out.
 func (m *Message) addPatch(result json.RawMessage, most limits) {
 	var edited struct {
 		StructuredPatch []Hunk `json:"structuredPatch"`

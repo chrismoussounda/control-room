@@ -28,16 +28,14 @@ const (
 	// waitedTooLong is EX_TEMPFAIL: the command did not run, and may later.
 	waitedTooLong = 75
 
-	// heldVariable tells the commands of a job what it holds.
 	heldVariable = "REGIE_TURN_NEEDS"
 
 	defaultWait = 30 * time.Minute
-	// timeToEnd is what a command that was stopped has before it is killed.
-	timeToEnd = 5 * time.Second
-	whatLimit = 2000
-	needsHelp = "what only one job can hold, separated by commas, for example phone,port-3000"
-	whatHelp  = "what the job is, for those who wait"
-	waitHelp  = "longest wait"
+	timeToEnd   = 5 * time.Second
+	whatLimit   = 2000
+	needsHelp   = "what only one job can hold, separated by commas, for example phone,port-3000"
+	whatHelp    = "what the job is, for those who wait"
+	waitHelp    = "longest wait"
 )
 
 var errStopped = errors.New("the user stopped this job from Régie: do not start it again without asking them")
@@ -118,7 +116,6 @@ func runInTurn(ctx context.Context, args []string) error {
 	return err
 }
 
-// inBox lets the command run without a box where there can be none, and says so on Linux.
 func inBox(ctx context.Context, command *exec.Cmd, id string, memory uint64) (over func() bool) {
 	over, err := box.Wrap(ctx, command, id, box.Limits{Memory: memory, Spare: turns.Spare, Room: load.Memory})
 	if err == nil {
@@ -130,7 +127,6 @@ func inBox(ctx context.Context, command *exec.Cmd, id string, memory uint64) (ov
 	return func() bool { return false }
 }
 
-// startInTurn returns once the job may run, for as long as this process lives or until done.
 func startInTurn(ctx context.Context, book *turns.Book, job turns.Job, wait time.Duration, tell func(reason string)) (done func(), err error) {
 	done = func() {
 		if err := book.Drop(context.WithoutCancel(ctx), job.ID); err != nil {
@@ -288,7 +284,7 @@ func processOf(pid int) turns.Process {
 	return turns.Process{PID: pid, Start: session.Start(pid)}
 }
 
-// surroundingSession is the Claude session this command runs in: Claude Code gives its pid to all it starts.
+// Claude Code gives its pid to all it starts.
 func surroundingSession() turns.Process {
 	pid, _ := strconv.Atoi(os.Getenv("CLAUDE_PID"))
 	if !session.Alive(pid, "") {

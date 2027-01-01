@@ -12,22 +12,18 @@ import (
 type MessageKind string
 
 const (
-	MessageUser      MessageKind = "user"
-	MessageAssistant MessageKind = "assistant"
-	MessageTool      MessageKind = "tool"
-	MessageResult    MessageKind = "result"
-	MessageTask      MessageKind = "task"
-	// MessagePeer is what another agent sent to the session.
-	MessagePeer       MessageKind = "peer"
-	MessageCompaction MessageKind = "compaction"
-	// MessageThinking has no text; it carries what a response used before its first words.
-	MessageThinking MessageKind = "thinking"
-	// MessageOutput is what a command typed after "!" printed.
+	MessageUser        MessageKind = "user"
+	MessageAssistant   MessageKind = "assistant"
+	MessageTool        MessageKind = "tool"
+	MessageResult      MessageKind = "result"
+	MessageTask        MessageKind = "task"
+	MessagePeer        MessageKind = "peer"
+	MessageCompaction  MessageKind = "compaction"
+	MessageThinking    MessageKind = "thinking"
 	MessageOutput      MessageKind = "output"
 	MessageTurnEnd     MessageKind = "turnEnd"
 	MessageInterrupted MessageKind = "interrupted"
-	// MessagePrompt is a request made by Claude Code itself, whose text is not for the reader.
-	MessagePrompt MessageKind = "prompt"
+	MessagePrompt      MessageKind = "prompt"
 )
 
 const (
@@ -38,8 +34,6 @@ const (
 	summaryLimit = 300
 )
 
-// limits are the most bytes given of a typed or said text, of one text of a tool, and of all
-// that a tool was given or changed.
 type limits struct{ text, tool, input int }
 
 var (
@@ -48,32 +42,27 @@ var (
 )
 
 type Message struct {
-	ID   string      `json:"id"`
-	Kind MessageKind `json:"kind"`
-	At   time.Time   `json:"at"`
-	Text string      `json:"text,omitempty"`
-	// Cut tells that Text or the tool's input was longer.
-	Cut bool `json:"cut,omitempty"`
-	// Whole marks a message asked for alone; if it is Cut all the same, there is no more to ask for.
-	Whole  bool `json:"whole,omitempty"`
-	Images int  `json:"images,omitempty"`
-	// ToolID ties a tool call to its result.
-	ToolID    string     `json:"toolId,omitempty"`
-	Tool      string     `json:"tool,omitempty"`
-	Summary   string     `json:"summary,omitempty"`
-	Questions []Question `json:"questions,omitempty"`
-	Error     bool       `json:"error,omitempty"`
-	Input     []Field    `json:"input,omitempty"`
-	Todos     []Todo     `json:"todos,omitempty"`
-	Patch     []Hunk     `json:"patch,omitempty"`
-	// OpensTurn marks what Claude starts to work on, unlike what is typed while it works.
-	OpensTurn bool `json:"opensTurn,omitempty"`
-	// Response is shared by the messages of one answer of the model, which all repeat its Tokens.
+	ID        string      `json:"id"`
+	Kind      MessageKind `json:"kind"`
+	At        time.Time   `json:"at"`
+	Text      string      `json:"text,omitempty"`
+	Cut       bool        `json:"cut,omitempty"`
+	Whole     bool        `json:"whole,omitempty"`
+	Images    int         `json:"images,omitempty"`
+	ToolID    string      `json:"toolId,omitempty"`
+	Tool      string      `json:"tool,omitempty"`
+	Summary   string      `json:"summary,omitempty"`
+	Questions []Question  `json:"questions,omitempty"`
+	Error     bool        `json:"error,omitempty"`
+	Input     []Field     `json:"input,omitempty"`
+	Todos     []Todo      `json:"todos,omitempty"`
+	Patch     []Hunk      `json:"patch,omitempty"`
+	OpensTurn bool        `json:"opensTurn,omitempty"`
+	// Shared by the messages of one answer of the model, which all repeat its Tokens.
 	Response   string `json:"response,omitempty"`
 	Tokens     int    `json:"tokens,omitempty"`
 	DurationMs int64  `json:"durationMs,omitempty"`
-	// pictures are the sources of the Images, which are only sent when asked for.
-	pictures []json.RawMessage
+	pictures   []json.RawMessage
 }
 
 type Field struct {
@@ -86,7 +75,7 @@ type Todo struct {
 	Status  string `json:"status"`
 }
 
-// Hunk is a run of changed lines, each led by "+", "-" or a space.
+// Each line is led by "+", "-" or a space.
 type Hunk struct {
 	OldStart int      `json:"oldStart"`
 	NewStart int      `json:"newStart"`
@@ -142,7 +131,6 @@ type contentBlock struct {
 	Source    json.RawMessage `json:"source"`
 }
 
-// lineMessages reads the conversation out of one transcript line; most lines hold none.
 func lineMessages(raw []byte, offset int64) []Message {
 	messages := lineMessagesWithPictures(raw, offset, inPage)
 	for i := range messages {
@@ -332,7 +320,7 @@ func toolSummary(input json.RawMessage) string {
 	return ""
 }
 
-// blocks reads a content, which is either a list of blocks or a bare text.
+// A content is either a list of blocks or a bare text.
 func blocks(content json.RawMessage) []contentBlock {
 	var text string
 	if json.Unmarshal(content, &text) == nil {

@@ -18,7 +18,6 @@ const (
 
 var noSessions = json.RawMessage("[]")
 
-// watchSessions keeps the machine's session list as its agent publishes it, for as long as link lives.
 func (h *Hub) watchSessions(machineID string, link *relay.Link) {
 	ctx, cancel := context.WithCancel(h.ctx)
 	defer cancel()
@@ -100,7 +99,6 @@ func (h *Hub) machinesChanged() {
 	h.publish(func(p *page) { p.machinesChanged() })
 }
 
-// dropPages hangs up the pages opened with a login that has just been closed.
 func (h *Hub) dropPages(login []byte) {
 	h.publish(func(p *page) {
 		if bytes.Equal(p.login, login) {

@@ -33,8 +33,7 @@ func memoryRoom() (Room, error) {
 	return withinGroups(room, groups, string(own)), nil
 }
 
-// withinGroups narrows the room of the machine to what the control groups of this program leave it: the
-// limit of a user is set on a group above the one the program runs in.
+// The limit of a user is set on a group above the one the program runs in.
 func withinGroups(room Room, root, own string) Room {
 	for line := range strings.Lines(own) {
 		// Version 2 has a single line, with no controller named.
@@ -62,7 +61,6 @@ func withinGroups(room Room, root, own string) Room {
 	return room
 }
 
-// Used is the memory that the programs of a control group hold, in bytes; zero when there is no such group.
 func Used(group string) uint64 {
 	used, _ := usedBy(filepath.Join(groups, group))
 	return used
@@ -76,7 +74,7 @@ func usedBy(group string) (uint64, bool) {
 	return used - min(used, figures["inactive_file"]+figures["active_file"]), ok
 }
 
-// limitIn reads a file that holds one number; "max" stands for no limit.
+// "max" stands for no limit.
 func limitIn(path string) (uint64, bool) {
 	text, err := os.ReadFile(path) //nolint:gosec // a file of the kernel
 	if err != nil {
@@ -162,8 +160,7 @@ func measure(pid int) (process, bool) {
 	return p, true
 }
 
-// sessionOf reads the two variables it needs out of the program's environment, which holds secrets too:
-// the rest must not leave this function.
+// The environment holds secrets too: nothing else of it may leave this function.
 func sessionOf(pid int) (id string, sessionPID int) {
 	environment, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
 	if err != nil {

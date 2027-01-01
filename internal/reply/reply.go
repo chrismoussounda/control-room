@@ -1,4 +1,3 @@
-// Package reply types what the user answers from the conversation into the terminal of its session.
 package reply
 
 import (
@@ -16,23 +15,16 @@ import (
 )
 
 var (
-	ErrInvalid = errors.New("invalid reply")
-	// ErrNoTerminal tells that the session was opened by hand: nothing can be typed into it.
+	ErrInvalid    = errors.New("invalid reply")
 	ErrNoTerminal = errors.New("this session does not run in a terminal of the agent")
-	// ErrWaiting tells that a question is open: a text would answer it.
-	ErrWaiting = errors.New("the session waits for the answer to a question")
-	// ErrStarting tells that Claude Code does not take a message yet.
-	ErrStarting = errors.New("the session is still starting")
-	// ErrNotAtWork tells that the work to interrupt is over.
-	ErrNotAtWork = errors.New("this work is over")
-	// ErrAnswered tells that the question the choice was meant for is no longer the one shown.
-	ErrAnswered = errors.New("this question is no longer open")
-	// ErrTyped tells that the text is in the terminal but was not entered: sent again, it would be there twice.
-	ErrTyped = errors.New("the message is typed in the terminal but not sent")
-	// ErrNoMode tells that something covers the line of the mode, a menu for one.
+	ErrWaiting    = errors.New("the session waits for the answer to a question")
+	ErrStarting   = errors.New("the session is still starting")
+	ErrNotAtWork  = errors.New("this work is over")
+	ErrAnswered   = errors.New("this question is no longer open")
+	// Sent again, the text would be there twice.
+	ErrTyped  = errors.New("the message is typed in the terminal but not sent")
 	ErrNoMode = errors.New("the session does not show its mode")
-	// ErrStuck tells that the terminal does not take its input.
-	ErrStuck = errors.New("the terminal of this session does not respond")
+	ErrStuck  = errors.New("the terminal of this session does not respond")
 )
 
 // Claude Code takes an Enter that comes with a paste as part of the pasted text.
@@ -70,35 +62,27 @@ const (
 const keySettles = 2 * time.Second
 
 type Service struct {
-	Find func(ctx context.Context, sessionID string) (session.Original, error)
-	Type func(terminalID string, input []byte) error
-	// Screen gives the lines a terminal shows.
+	Find   func(ctx context.Context, sessionID string) (session.Original, error)
+	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
 
-	// Patience is how long a reply may take; zero means the default.
 	Patience time.Duration
 
 	desks sync.Map
 }
 
-// desk is held by one reply at a time.
 type desk struct {
 	turn chan struct{}
-	// owed is how many keys clear what was typed since the session was last at rest: an interrupt puts
-	// back the messages that waited, too.
-	owed int
-	// The last key was pressed at pressedAt, on what the session had shown since pressedFor.
+	// An interrupt puts back the messages that waited, too.
+	owed                  int
 	pressedAt, pressedFor time.Time
 }
 
-// Request is a text, a choice, or a text for the free answer of a question.
 type Request struct {
-	Text   string `json:"text"`
-	Choice string `json:"choice"`
-	// Free is the number of the option of a question that takes a text of the user's own.
-	Free int `json:"free"`
-	// Since is when the session began to wait on the question that is answered, or the work that is interrupted.
-	Since time.Time `json:"since"`
+	Text   string    `json:"text"`
+	Choice string    `json:"choice"`
+	Free   int       `json:"free"`
+	Since  time.Time `json:"since"`
 }
 
 const (
@@ -211,7 +195,6 @@ func (s *Service) answer(ctx context.Context, d *desk, sessionID string, free in
 	return nil
 }
 
-// stillAsked lets what was typed settle, then finds the session on the same question.
 func (s *Service) stillAsked(ctx context.Context, sessionID string, since time.Time) (session.Original, error) {
 	time.Sleep(pasteSettles)
 	if err := ctx.Err(); err != nil {
@@ -261,7 +244,7 @@ func keysToClear(text string) int {
 	return (strings.Count(text, "\n") + utf8.RuneCountInString(text)/narrowScreen + 1) * keysPerLine
 }
 
-// clear empties the field, where an early interrupt puts the message before back.
+// An early interrupt puts the message before back in the field.
 func (s *Service) clear(ctx context.Context, terminalID string, owed int) error {
 	for left := min(max(leastClear, owed), mostClear); left > 0; left -= clearBurst {
 		if err := ctx.Err(); err != nil {
@@ -294,8 +277,7 @@ func (s *Service) held(ctx context.Context, sessionID string) (session.Original,
 	return found, err
 }
 
-// typed drops the control characters: an escape sequence in the text could end the paste early and
-// press keys.
+// An escape sequence in the text could end the paste early and press keys.
 func typed(text string) string {
 	text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text)
 	text = strings.TrimSpace(strings.Map(func(r rune) rune {

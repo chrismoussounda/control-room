@@ -1,4 +1,3 @@
-// Package webui serves the web app from inside the hub's binary.
 package webui
 
 import (
@@ -8,7 +7,7 @@ import (
 	"strings"
 )
 
-// Handler serves the built app; a path that is no file gets the app's page, which routes it itself.
+// A path that is no file gets the app's page, which routes it itself.
 func Handler(files fs.FS) http.Handler {
 	static := http.FileServerFS(files)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

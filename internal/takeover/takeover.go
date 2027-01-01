@@ -1,4 +1,3 @@
-// Package takeover moves a session opened by hand into a terminal of the agent.
 package takeover
 
 import (
@@ -19,7 +18,6 @@ const (
 	askAgain = "This session was moved to another terminal, which dropped the question or the permission you were waiting on. Ask it again now."
 )
 
-// ErrAtWork tells that taking over would cut what the session is doing, or the question it waits on.
 var ErrAtWork = errors.New("the session is at work or waits for an answer")
 
 type Service struct {
@@ -34,13 +32,11 @@ type Service struct {
 }
 
 type Request struct {
-	// Confirmed says that the user accepts to cut what the session is doing.
 	Confirmed bool `json:"confirmed"`
 	Cols      int  `json:"cols"`
 	Rows      int  `json:"rows"`
 }
 
-// Take returns the terminal the session runs in from now on; moved is false when it already ran there.
 func (s *Service) Take(ctx context.Context, sessionID string, req Request) (info terminal.Info, moved bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

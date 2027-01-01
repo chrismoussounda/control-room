@@ -29,12 +29,11 @@ type CheckResults interface {
 }
 
 type checkView struct {
-	Commit string `json:"commit"`
-	Name   string `json:"name"`
-	Light  bool   `json:"light"`
-	// State is empty for a check that has not run.
-	State checks.State `json:"state"`
-	Took  int64        `json:"tookMs"`
+	Commit string       `json:"commit"`
+	Name   string       `json:"name"`
+	Light  bool         `json:"light"`
+	State  checks.State `json:"state"`
+	Took   int64        `json:"tookMs"`
 }
 
 type approvalView struct {

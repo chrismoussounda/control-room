@@ -43,14 +43,12 @@ export function usePictureViewer(pictures: PicturePlace[]) {
       const x = (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth;
       const y = (view.scrollTop + view.clientHeight / 2) / view.scrollHeight;
       flushSync(() => setZoom(next));
-      // What was in the middle stays there.
       view.scrollLeft = x * view.scrollWidth - view.clientWidth / 2;
       view.scrollTop = y * view.scrollHeight - view.clientHeight / 2;
     },
     swipe: {
       onTouchStart({ touches }: TouchEvent) {
         const touch = touches[0];
-        // Once the picture is zoomed in, a finger moves over it.
         const zoomed = zoom > 1 || (window.visualViewport?.scale ?? 1) > 1.01;
         setStart(
           touches.length === 1 && !zoomed

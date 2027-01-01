@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 const armedFor = 4_000;
 
-// For actions that cannot be undone: the first press arms the control, the second one acts.
 export function useTwoPress<Key>() {
   const [armed, setArmed] = useState<Key>();
 

@@ -31,8 +31,6 @@ func (m *Manager) Start(spec Spec) (*Terminal, error) {
 	return m.StartAfter(spec, func() error { return nil })
 }
 
-// StartAfter runs before once everything that can refuse the terminal has agreed, then starts it. An
-// error of before is returned as it is and nothing is started.
 func (m *Manager) StartAfter(spec Spec, before func() error) (*Terminal, error) {
 	m.mu.Lock()
 	full := len(m.terminals)+m.starting >= maxTerminals
@@ -128,7 +126,6 @@ func (m *Manager) CloseAll() {
 	}
 }
 
-// Holding returns the id of the running terminal that pid was started in, however deep, or "".
 func (m *Manager) Holding(pid int) string {
 	roots := map[int]string{}
 	m.mu.Lock()

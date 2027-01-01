@@ -16,7 +16,6 @@ import { terminal } from "./styles";
 import { ToolCall } from "./tool-call";
 
 type Place = {
-  // The session's folder: paths inside it are shown from there.
   folder: string;
   from: ConversationSource;
 };

@@ -11,7 +11,6 @@ export type ToolView = {
   target: string;
   command: string;
   diff: DiffLine[];
-  // The long text a tool was given: a prompt, a file's content.
   text: string;
   fields: { name: string; value: string }[];
   output: string;

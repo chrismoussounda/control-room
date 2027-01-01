@@ -50,7 +50,6 @@ export function PictureViewer({
             ref={viewRef}
             className={cn(
               "relative min-h-0 flex-1",
-              // At its first size, a press beside or on the picture closes it.
               zoom === 1 ? "pointer-events-none" : "overflow-auto",
             )}
           >

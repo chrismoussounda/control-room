@@ -32,8 +32,7 @@ var (
 	goingLive      = []string{"deploy", "redeploy", "--prod", "promote", "rollback", "remove", "rm", "delete", "destroy"}
 )
 
-// reservedForUser tells whether a shell command does what only the user may decide. It is a net under
-// the rules of the sessions and no wall: a script that does it goes through.
+// A net under the rules of the sessions and no wall: a script that does it goes through.
 func reservedForUser(text string, powershell bool) bool {
 	return slices.ContainsFunc(commandsIn(text, powershell), reserved)
 }
@@ -77,7 +76,6 @@ func containsAny(args []string, wanted ...string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool { return slices.Contains(wanted, arg) })
 }
 
-// afterAssignments drops what can stand before a command: shell keywords, NAME=value and $name = .
 func afterAssignments(words []string) []string {
 	for len(words) > 0 {
 		given := assignment.FindString(words[0])
@@ -232,8 +230,7 @@ func ghReserved(args []string) bool {
 	return false
 }
 
-// ghWrites tells a call of the API that changes something: any method but GET, which is also what gh
-// uses as soon as a field is given. GraphQL sends its reads that way too, and names the others.
+// gh leaves GET as soon as a field is given. GraphQL sends its reads that way too, and names the others.
 func ghWrites(args []string) bool {
 	fields := false
 	for i, arg := range args {
@@ -267,7 +264,6 @@ func afterOptions(args []string, withValue ...string) []string {
 	return args
 }
 
-// hasFlag finds a one-letter option, alone or among others as in -xdf, or its long name.
 func hasFlag(args []string, letters, long string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool {
 		if strings.HasPrefix(arg, "--") {

@@ -5,8 +5,7 @@ import (
 	"time"
 )
 
-// Follow calls run with the config of a file, and again with the new one each time the file changes: an
-// agent without a window cannot be told in another way that its machine was enrolled again.
+// An agent without a window cannot be told in another way that its machine was enrolled again.
 func Follow(ctx context.Context, path string, every time.Duration, run func(context.Context, Config) error) error {
 	cfg, err := Load(path)
 	if err != nil {
