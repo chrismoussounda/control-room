@@ -86,12 +86,53 @@ func TestQuestionsAreAnsweredThroughTheHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	decision := said.HookSpecificOutput.Decision
-	if said.HookSpecificOutput.HookEventName != event || decision.Behavior != "allow" || decision.UpdatedInput.Kept != 1 ||
+	if said.HookSpecificOutput.HookEventName != hookEvent || decision.Behavior != "allow" || decision.UpdatedInput.Kept != 1 ||
 		len(decision.UpdatedInput.Questions) != 2 || decision.UpdatedInput.Answers["Sizes?"] != "S, M" {
 		t.Errorf("said %s", output.String())
 	}
 	if _, err := book.Of("s1"); !errors.Is(err, ErrGone) {
 		t.Errorf("still there: %v", err)
+	}
+}
+
+func TestASessionCannotAnswerItself(t *testing.T) {
+	book := newBook(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	var output bytes.Buffer
+	ended := make(chan error, 1)
+	forged := strings.Replace(asked, `"kept":1`, `"id":"mine","session":"s2","process":{"pid":2},"answers":{"Colour?":"Red","Sizes?":"S"}`, 1)
+	go func() { ended <- book.Hook(ctx, strings.NewReader(forged), &output, "q1", turns.Process{PID: 1}) }()
+	if request := waiting(t, book); request.ID != "q1" || request.Answers != nil {
+		t.Errorf("got %+v", request)
+	}
+	time.Sleep(2 * lookEvery)
+	cancel()
+	if err := <-ended; err != nil || output.Len() != 0 {
+		t.Errorf("ended: %v, said %q", err, output.String())
+	}
+}
+
+func TestOneMissedLookDoesNotEndTheHook(t *testing.T) {
+	book := newBook(t)
+	var looks atomic.Int64
+	book.Since = func(context.Context, string) (time.Time, error) {
+		if looks.Add(1)%3 == 0 {
+			return time.Time{}, nil
+		}
+		return time.Unix(5, 0), nil
+	}
+	var output bytes.Buffer
+	ended := make(chan error, 1)
+	go func() {
+		ended <- book.Hook(t.Context(), strings.NewReader(asked), &output, "q1", turns.Process{PID: 1})
+	}()
+	waiting(t, book)
+	time.Sleep(8 * lookEvery)
+	if err := book.Answer(t.Context(), "s1", "q1", map[string]string{"Colour?": "Red", "Sizes?": "S"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-ended; err != nil || output.Len() == 0 {
+		t.Errorf("ended: %v, said %q", err, output.String())
 	}
 }
 

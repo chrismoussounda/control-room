@@ -19,8 +19,9 @@ const (
 	answerLimit = 4000
 	lookEvery   = 300 * time.Millisecond
 	startsBy    = 10 * time.Second
+	movedLooks  = 4
 	tool        = "AskUserQuestion"
-	event       = "PermissionRequest"
+	hookEvent   = "PermissionRequest"
 )
 
 var (
@@ -106,27 +107,28 @@ func complete(asked []Question, answers map[string]string) error {
 }
 
 // Hook waits beside the question shown in the terminal, and gives what answers it: the first of the two counts.
-func (b *Book) Hook(ctx context.Context, input io.Reader, output io.Writer, id string, process turns.Process) error {
+func (b *Book) Hook(ctx context.Context, event io.Reader, output io.Writer, id string, process turns.Process) error {
 	var asked struct {
 		Event   string          `json:"hook_event_name"`
 		Tool    string          `json:"tool_name"`
 		Session string          `json:"session_id"`
 		Input   json.RawMessage `json:"tool_input"`
 	}
-	if err := json.NewDecoder(io.LimitReader(input, inputLimit)).Decode(&asked); err != nil {
+	if err := json.NewDecoder(io.LimitReader(event, inputLimit)).Decode(&asked); err != nil {
 		return fmt.Errorf("read the hook event: %w", err)
 	}
-	if asked.Event != event || asked.Tool != tool {
+	if asked.Event != hookEvent || asked.Tool != tool {
 		return nil
 	}
-	request := Request{ID: id, Session: asked.Session, AskedAt: time.Now().UTC(), Process: process}
-	if err := json.Unmarshal(asked.Input, &request); err != nil || len(request.Questions) == 0 {
-		return errors.Join(errors.New("no question in the hook event"), err)
+	// The session writes this input: nothing else in it may pass for the user's.
+	var input struct {
+		Questions []Question `json:"questions"`
 	}
 	whole := map[string]any{}
-	if err := json.Unmarshal(asked.Input, &whole); err != nil {
-		return err
+	if err := errors.Join(json.Unmarshal(asked.Input, &input), json.Unmarshal(asked.Input, &whole)); err != nil || len(input.Questions) == 0 {
+		return errors.Join(errors.New("no question in the hook event"), err)
 	}
+	request := Request{ID: id, Session: asked.Session, Questions: input.Questions, AskedAt: time.Now().UTC(), Process: process}
 	if err := b.file.Change(ctx, func(list []Request) []Request { return append(b.current(list), request) }); err != nil {
 		return err
 	}
@@ -136,6 +138,7 @@ func (b *Book) Hook(ctx context.Context, input io.Reader, output io.Writer, id s
 		})
 	}()
 	var waits time.Time
+	moved := 0
 	for {
 		answers, err := b.answers(id)
 		if err != nil {
@@ -144,7 +147,7 @@ func (b *Book) Hook(ctx context.Context, input io.Reader, output io.Writer, id s
 		if answers != nil {
 			whole["answers"] = answers
 			return json.NewEncoder(output).Encode(map[string]any{"hookSpecificOutput": map[string]any{
-				"hookEventName": event, "decision": map[string]any{"behavior": "allow", "updatedInput": whole},
+				"hookEventName": hookEvent, "decision": map[string]any{"behavior": "allow", "updatedInput": whole},
 			}})
 		}
 		// Claude Code lets the hook run on after an answer in the terminal.
@@ -152,7 +155,11 @@ func (b *Book) Hook(ctx context.Context, input io.Reader, output io.Writer, id s
 			if waits.IsZero() {
 				waits = since
 			}
-			if !since.Equal(waits) || waits.IsZero() && time.Since(request.AskedAt) > startsBy {
+			// Claude Code rewrites the file that tells it: one look can miss.
+			if moved++; since.Equal(waits) {
+				moved = 0
+			}
+			if moved >= movedLooks || waits.IsZero() && time.Since(request.AskedAt) > startsBy {
 				return nil
 			}
 		}
