@@ -75,6 +75,12 @@ func (k *Keeper) clear() error {
 }
 
 func (k *Keeper) Entries() ([]Entry, error) {
+	entries, err := k.all()
+	return entries[:min(len(entries), journalShown)], err
+}
+
+// The last one comes first.
+func (k *Keeper) all() ([]Entry, error) {
 	entries := []Entry{}
 	content, err := os.ReadFile(k.journal)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -93,9 +99,6 @@ func (k *Keeper) Entries() ([]Entry, error) {
 	}
 	if err := lines.Err(); err != nil {
 		return nil, fmt.Errorf("read the absence journal: %w", err)
-	}
-	if len(entries) > journalShown {
-		entries = entries[len(entries)-journalShown:]
 	}
 	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
 		entries[i], entries[j] = entries[j], entries[i]

@@ -95,7 +95,7 @@ func (k *Keeper) Back(event Event, now time.Time) (answer any, err error) {
 	if event.Name != "UserPromptSubmit" {
 		return nil, nil
 	}
-	entries, err := k.Entries()
+	entries, err := k.all()
 	if err != nil {
 		return nil, err
 	}
