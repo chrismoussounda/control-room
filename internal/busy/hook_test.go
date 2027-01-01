@@ -153,3 +153,42 @@ func TestSessionIsNotSentOnWithoutATrace(t *testing.T) {
 		t.Fatalf("answer %v, error %v: the session would be sent on for ever", answer, err)
 	}
 }
+
+func TestQuestionsComeBackOnce(t *testing.T) {
+	keeper := Beside(filepath.Join(t.TempDir(), "agent.json"))
+	now := time.Now()
+	for _, e := range []Entry{
+		{Kind: KindQuestion, Session: "s1", Detail: "Which colour?\n- Red"},
+		{Kind: KindHeld, Session: "s1", Detail: "git push"},
+		{Kind: KindRelaunch, Session: "s1", Detail: "Shall I push?"},
+		{Kind: KindOutcome, Session: "s1", Detail: "I went on."},
+		{Kind: KindQuestion, Session: "s2", Detail: "Not mine?"},
+	} {
+		if err := keeper.Record(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back := func(name, session string) string {
+		t.Helper()
+		answer, err := keeper.Back(Event{Name: name, Session: session}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, _ := json.Marshal(answer)
+		return string(text)
+	}
+	if got := back("Stop", "s1"); got != "null" {
+		t.Errorf("another event: %s", got)
+	}
+	got := back("UserPromptSubmit", "s1")
+	first, second := strings.Index(got, "Which colour?"), strings.Index(got, "Shall I push?")
+	if first < 0 || second < first || strings.Contains(got, "Not mine") || strings.Contains(got, "went on.\"") || strings.Contains(got, "git push") {
+		t.Errorf("got %s", got)
+	}
+	if got := back("UserPromptSubmit", "s1"); got != "null" {
+		t.Errorf("a second time: %s", got)
+	}
+	if got := back("UserPromptSubmit", "s2"); !strings.Contains(got, "Not mine?") {
+		t.Errorf("the other session: %s", got)
+	}
+}

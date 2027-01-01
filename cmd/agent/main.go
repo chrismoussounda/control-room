@@ -184,14 +184,18 @@ func busyHook(args []string, input io.Reader, output io.Writer) error {
 	}
 	keeper := busy.Beside(*config)
 	state, err := keeper.Read()
-	if err != nil || !state.Busy {
+	if err != nil {
 		return err
 	}
 	event, err := busy.ReadEvent(input)
 	if err != nil {
 		return err
 	}
-	answer, err := keeper.Handle(event, time.Now())
+	handle := keeper.Back
+	if state.Busy {
+		handle = keeper.Handle
+	}
+	answer, err := handle(event, time.Now())
 	if answer == nil {
 		return err
 	}

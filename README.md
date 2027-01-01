@@ -54,7 +54,7 @@ The Machines page turns on notifications for the device it is opened on: the hub
 
 Under each connected machine, the same page gives its free memory and disk, with a warning when less than 10 GB of disk is left, and the sessions whose programs use the most memory, Claude Code itself not counted. The figures are measured on Windows and Linux, where a memory limit set on the user or the service counts as the memory of the machine; other machines show none.
 
-On the same page, **I'm busy** tells every connected machine that you cannot answer. The sessions there go on without you: a question is sent back to the session, which checks the choices, picks one and writes down why; pushes, pull requests, merges, deletions and the like are held until **I'm back**; a session that stops on a question goes on once. This is a net under the rules you give your sessions and no wall: a script that does it goes through. Each absence starts a new list of what was done meanwhile, under the button. Claude Code asks the agent through hooks, in the `settings.json` of every profile folder; they do nothing while you are not busy.
+On the same page, **I'm busy** tells every connected machine that you cannot answer. The sessions there go on without you: a question is sent back to the session, which checks the choices, picks one and writes down why; pushes, pull requests, merges, deletions and the like are held until **I'm back**; a session that stops on a question goes on once. At your first message once you are back, the session is given the questions it had asked meanwhile, to ask them again. This is a net under the rules you give your sessions and no wall: a script that does it goes through. Each absence starts a new list of what was done meanwhile, under the button. Claude Code asks the agent through hooks, in the `settings.json` of every profile folder; they do nothing else while you are not busy.
 
 ```json
 {
@@ -66,6 +66,9 @@ On the same page, **I'm busy** tells every connected machine that you cannot ans
       }
     ],
     "Stop": [
+      { "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe busy-hook" }] }
+    ],
+    "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe busy-hook" }] }
     ]
   }

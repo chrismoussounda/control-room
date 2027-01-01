@@ -19,10 +19,11 @@ const (
 type Kind string
 
 const (
-	KindQuestion Kind = "question"
-	KindHeld     Kind = "held"
-	KindRelaunch Kind = "relaunch"
-	KindOutcome  Kind = "outcome"
+	KindQuestion   Kind = "question"
+	KindHeld       Kind = "held"
+	KindRelaunch   Kind = "relaunch"
+	KindOutcome    Kind = "outcome"
+	KindAskedAgain Kind = "asked_again"
 )
 
 type Entry struct {

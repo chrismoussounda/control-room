@@ -477,6 +477,7 @@ export const fr = {
       held: "Commande retenue",
       relaunch: "Session relancée",
       outcome: "Réponse après relance",
+      asked_again: "Questions reposées",
     },
   },
   notifications: {

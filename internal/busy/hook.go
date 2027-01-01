@@ -5,11 +5,15 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
 
-const inputLimit = 8 << 20
+const (
+	inputLimit = 8 << 20
+	askedKept  = 5
+)
 
 const (
 	chooseYourself = "The user is busy and cannot answer. Do not take the recommended choice on trust: " +
@@ -22,6 +26,9 @@ const (
 		"application and its code, compare them, choose, and write the choice, its reason and its proof in the " +
 		"project's handoff file. If it asks for a push, a pull request, a merge, a deletion or a deployment, that " +
 		"waits for their return: write it there, and go on with the local work that is left. If you asked nothing and nothing is left, just stop. What the user asked not to do stays undone."
+	askAgain = "The user is back. While they were busy you asked them what follows, and went on without their answer. " +
+		"Unless their message or a later one already answers it, ask it again now with AskUserQuestion, even if you have " +
+		"chosen by yourself since: say what you chose, and make each question complete in itself.\n\n"
 )
 
 // Event is what Claude Code hands to a hook, as far as it is of use here: https://code.claude.com/docs/en/hooks
@@ -82,6 +89,41 @@ func (k *Keeper) Handle(event Event, now time.Time) (answer any, err error) {
 		return nil, err
 	}
 	return map[string]string{"decision": "block", "reason": goOn}, nil
+}
+
+func (k *Keeper) Back(event Event, now time.Time) (answer any, err error) {
+	if event.Name != "UserPromptSubmit" {
+		return nil, nil
+	}
+	entries, err := k.Entries()
+	if err != nil {
+		return nil, err
+	}
+	var asked []string
+	for _, entry := range entries {
+		if entry.Session != event.Session {
+			continue
+		}
+		if entry.Kind == KindAskedAgain {
+			break
+		}
+		if entry.Kind == KindQuestion || entry.Kind == KindRelaunch {
+			asked = append(asked, strings.TrimSpace(entry.Detail))
+		}
+	}
+	if len(asked) == 0 {
+		return nil, nil
+	}
+	slices.Reverse(asked)
+	asked = slices.Compact(asked[max(0, len(asked)-askedKept):])
+	// Without its trace, every message of the user would bring the questions back.
+	if err := k.Record(Entry{At: now.UTC(), Kind: KindAskedAgain, Session: event.Session, Cwd: event.Cwd}); err != nil {
+		return nil, err
+	}
+	return map[string]any{"hookSpecificOutput": map[string]string{
+		"hookEventName":     "UserPromptSubmit",
+		"additionalContext": askAgain + strings.Join(asked, "\n\n---\n\n"),
+	}}, nil
 }
 
 func (e Event) questions() string {

@@ -477,6 +477,7 @@ export const en: typeof fr = {
       held: "Command held back",
       relaunch: "Session sent on",
       outcome: "Answer after that",
+      asked_again: "Questions asked again",
     },
   },
   notifications: {
