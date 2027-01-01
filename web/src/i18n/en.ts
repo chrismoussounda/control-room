@@ -205,6 +205,12 @@ export const en: typeof fr = {
     go: "Go",
     leave: "The keyboard writes in the page. Shift+Esc leaves it.",
     enlarge: "Enlarge",
+    reduce: "Reduce",
+    finger: {
+      title: "What a finger does",
+      page: "Scroll the page",
+      view: "Move the view",
+    },
     size: {
       title: "Page size",
       phone: "Phone",

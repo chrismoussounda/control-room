@@ -11,6 +11,7 @@ import { ApiError, browserApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 
 const dragFrom = 12;
+// Used with a shared browser that does not tell the height of its page.
 const dragSpeed = 2;
 const keys =
   /^(Enter|Backspace|Delete|Escape|Tab|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/;
@@ -30,12 +31,21 @@ export function useBrowserControl(
   machine: string,
   space: string,
   yours: boolean,
+  {
+    pageHeight,
+    fingerScrolls,
+  }: { pageHeight?: number; fingerScrolls: boolean },
 ) {
   const queryClient = useQueryClient();
   const [failure, setFailure] = useState<Failure>();
   // Kept here, and not in the field, which goes away when control ends.
   const [draft, setDraft] = useState("");
-  const start = useRef<{ clientX: number; clientY: number }>(undefined);
+  const finger = useRef<{
+    clientX: number;
+    clientY: number;
+    lastY: number;
+    drags: boolean;
+  }>(undefined);
   const act = useMemo(
     () =>
       createActionQueue(
@@ -59,24 +69,37 @@ export function useBrowserControl(
 
   const handlers = {
     onPointerDown(event: PointerEvent) {
-      start.current =
+      const { clientX, clientY } = event;
+      finger.current =
         event.button === 0 && event.isPrimary
-          ? { clientX: event.clientX, clientY: event.clientY }
+          ? { clientX, clientY, lastY: clientY, drags: false }
           : undefined;
+    },
+    onPointerMove(event: PointerEvent) {
+      const from = finger.current;
+      if (!from || event.pointerType !== "touch" || !event.isPrimary) return;
+      from.drags ||= Math.abs(from.clientY - event.clientY) > dragFrom;
+      if (!from.drags || !fingerScrolls) return;
+      const moved = from.lastY - event.clientY;
+      if (moved === 0) return;
+      from.lastY = event.clientY;
+      const { height } = event.currentTarget.getBoundingClientRect();
+      const speed = pageHeight && height ? pageHeight / height : dragSpeed;
+      act({
+        do: "wheel",
+        ...spotOf(from, event.currentTarget),
+        value: moved * speed,
+      });
     },
     // The browser has taken the finger to move the picture.
     onPointerCancel() {
-      start.current = undefined;
+      finger.current = undefined;
     },
     onPointerUp(event: PointerEvent) {
-      const from = start.current;
-      start.current = undefined;
-      if (!from) return;
-      const spot = spotOf(from, event.currentTarget);
-      const moved = from.clientY - event.clientY;
-      if (event.pointerType === "touch" && Math.abs(moved) > dragFrom)
-        act({ do: "wheel", ...spot, value: moved * dragSpeed });
-      else act({ do: "click", ...spot });
+      const from = finger.current;
+      finger.current = undefined;
+      if (!from || from.drags) return;
+      act({ do: "click", ...spotOf(from, event.currentTarget) });
     },
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
       const shortcut = event.ctrlKey || event.metaKey || event.altKey;
