@@ -112,6 +112,13 @@ export const sessionsApi = {
     });
   },
 
+  async toBackground(input: { machine: string; session: string; since: Date }) {
+    await reply(input.machine, input.session, {
+      choice: "background",
+      since: input.since,
+    });
+  },
+
   async sendNow(input: { machine: string; session: string; since: Date }) {
     await reply(input.machine, input.session, {
       choice: "now",

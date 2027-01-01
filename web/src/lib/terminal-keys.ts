@@ -3,6 +3,7 @@ const plain = {
   tab: "\t",
   backTab: "\x1b[Z",
   interrupt: "\x03",
+  background: "\x02",
   enter: "\r",
   "1": "1",
   "2": "2",

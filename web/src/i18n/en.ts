@@ -195,6 +195,11 @@ export const en: typeof fr = {
     interrupted: "Interrupted",
     turnEnd: "Worked for {{duration}}",
     work: {
+      turn: "Turn",
+      background: "Run in the background",
+      leaving: "Moving to the background…",
+      backgroundFailed:
+        "Not moved to the background: the command may have just ended.",
       title: "Work under way",
       words: [
         "Thinking…",
@@ -362,6 +367,7 @@ export const en: typeof fr = {
       tab: "Tab",
       backTab: "Shift+Tab",
       ctrl: "Ctrl for the next key",
+      background: "Run the command in the background",
       interrupt: "Ctrl+C",
       left: "Left",
       up: "Up",

@@ -176,7 +176,7 @@ export function SessionScreen({
         />
       )}
       <SentMessages sent={sent} />
-      {work && <WorkLine work={work} folder={session?.cwd ?? ""} />}
+      {work && <WorkLine work={work} machineId={machineId} session={session} />}
       {messages.failed && !messages.unwritten && (
         <p role="alert" className="pb-4 text-sm text-destructive">
           {t("conversation.failed")}

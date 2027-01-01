@@ -29,7 +29,7 @@ export function TerminalKeyBar({
     <div
       role="toolbar"
       aria-label={t("terminals.keys.title")}
-      className={`${touchBar} grid-cols-9`}
+      className={`${touchBar} grid-cols-10`}
       // A button that takes the focus from the terminal would close the phone's keyboard.
       onMouseDown={(event) => event.preventDefault()}
     >
@@ -66,6 +66,15 @@ export function TerminalKeyBar({
         onClick={() => press("interrupt")}
       >
         ^C
+      </button>
+      <button
+        type="button"
+        className={touchKey}
+        aria-label={t("terminals.keys.background")}
+        disabled={disabled}
+        onClick={() => press("background")}
+      >
+        ^B
       </button>
       {arrows.map(([key, Icon]) => (
         <button

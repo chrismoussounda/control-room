@@ -1084,6 +1084,42 @@ it("shows what a busy session is doing, since when and with how many tokens", as
   expect(screen.queryByText("No result yet")).not.toBeInTheDocument();
 });
 
+it("tells how long the command runs and sends it to the background", async () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const page = toolPage(
+    { kind: "user", text: "Go", at: ago(125_000), opensTurn: true },
+    {
+      kind: "tool",
+      at: ago(31_000),
+      toolId: "1",
+      tool: "Bash",
+      input: [{ name: "command", value: "sleep 200" }],
+    },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page), {
+    statusSince: ago(125_000),
+    terminalId: "t1",
+  });
+  const sent: unknown[] = [];
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/reply", async ({ request }) => {
+      sent.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  const work = await screen.findByRole("group", { name: "Work under way" });
+  await waitFor(() => expect(work).toHaveTextContent(/sleep 200\s*3\ds/));
+  expect(work).toHaveTextContent(/Turn 2m \ds/);
+  await userEvent.click(
+    within(work).getByRole("button", { name: "Run in the background" }),
+  );
+  await waitFor(() =>
+    expect(sent).toEqual([expect.objectContaining({ choice: "background" })]),
+  );
+});
+
 it("ends a turn with its length and shows no work once the session is idle", async () => {
   const page = toolPage(
     { kind: "user", text: "Go", opensTurn: true },

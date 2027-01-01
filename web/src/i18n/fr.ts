@@ -195,6 +195,11 @@ export const fr = {
     interrupted: "Interrompu",
     turnEnd: "Travail terminé en {{duration}}",
     work: {
+      turn: "Tour",
+      background: "Mettre en arrière-plan",
+      leaving: "Mise en arrière-plan…",
+      backgroundFailed:
+        "Pas mis en arrière-plan : la commande vient peut-être de finir.",
       title: "Travail en cours",
       words: [
         "Réfléchit…",
@@ -363,6 +368,7 @@ export const fr = {
       tab: "Tab",
       backTab: "Maj+Tab",
       ctrl: "Ctrl pour la touche suivante",
+      background: "Mettre la commande en arrière-plan",
       interrupt: "Ctrl+C",
       left: "Gauche",
       up: "Haut",
