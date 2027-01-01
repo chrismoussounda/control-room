@@ -2,9 +2,11 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
@@ -39,10 +41,38 @@ func TestAMessageLeavesByTheHubThatKnowsTheMachine(t *testing.T) {
 	if err := send(refuses, takes); err == nil || err.Error() != "closed" {
 		t.Errorf("a refusal is not asked again elsewhere: %v", err)
 	}
+	away := filepath.Join(t.TempDir(), "agent.json")
+	if err := agent.Save(away, agent.Config{Hub: "http://127.0.0.1:1", MachineID: "1", Token: "d"}); err != nil {
+		t.Fatal(err)
+	}
+	old := config("e", "404 page not found", http.StatusNotFound)
+	if err := send(away, old, takes); err != nil {
+		t.Errorf("the first hubs do not answer: %v", err)
+	}
+	broken := config("f", "<html>", http.StatusBadGateway)
+	if err := send(broken, takes); err == nil {
+		t.Error("a message that may have arrived was sent again")
+	}
+	if err := send(away, stranger); !errors.Is(err, errHubAway) {
+		t.Errorf("one hub is away: %v", err)
+	}
 	if err := send(none, stranger); !errors.Is(err, message.ErrUnknownMachine) {
 		t.Errorf("nobody knows it: %v", err)
 	}
 	if err := send(none); !errors.Is(err, agent.ErrNotEnrolled) {
 		t.Errorf("no hub: %v", err)
+	}
+}
+
+func TestProjectsOfAnEmptyListAreNotAllShown(t *testing.T) {
+	for args, want := range map[string]int{"": 0, "-only=": 1, "-only= ,": 1, "-only=shop": 1} {
+		flags := flag.NewFlagSet("x", flag.ContinueOnError)
+		finder := projectFlags(flags)
+		if err := flags.Parse(strings.Split(args, "|")[:min(1, len(args))]); err != nil {
+			t.Fatal(err)
+		}
+		if got := finder().Only; len(got) != want {
+			t.Errorf("%q: %q", args, got)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -109,56 +111,90 @@ func sendHere(ctx context.Context, lister session.Lister, book *message.Book, se
 func sendFar(ctx context.Context, configs []string, machine string, in message.Incoming) error {
 	err := agent.ErrNotEnrolled
 	for _, config := range configs {
-		tried := sendThrough(ctx, config, machine, in)
-		if errors.Is(tried, agent.ErrNotEnrolled) {
+		if _, missing := agent.Load(config); errors.Is(missing, agent.ErrNotEnrolled) {
 			continue
 		}
-		if err = tried; !errors.Is(err, message.ErrUnknownMachine) {
-			return err
+		// The other machine counts only what comes to it.
+		book, entry := message.Beside(config), message.Entry{At: time.Now().UTC(), From: in.From, Name: in.Name, Machine: machine, To: in.To}
+		if full, err := book.Full(entry); err != nil || full {
+			return errors.Join(err, message.ErrTooMany)
+		}
+		to, tried := sendThrough(ctx, config, machine, in)
+		if tried == nil {
+			entry.Typed, entry.To = in.To, cmp.Or(to, in.To)
+			return book.Note(ctx, entry)
+		}
+		if !errors.Is(tried, message.ErrUnknownMachine) && !errors.Is(tried, errHubAway) {
+			return tried
+		}
+		// A hub that does not answer says more than one that does not know the machine.
+		if !errors.Is(err, errHubAway) {
+			err = tried
 		}
 	}
 	return err
 }
 
-func sendThrough(ctx context.Context, config, machine string, in message.Incoming) error {
+var errHubAway = errors.New("reach the hub")
+
+// A hub that is asleep must leave time to ask the next one, and its silence be told from a lost answer.
+var hubClient = &http.Client{Transport: &http.Transport{
+	Proxy:               http.ProxyFromEnvironment,
+	DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+	TLSHandshakeTimeout: 5 * time.Second,
+}}
+
+func sendThrough(ctx context.Context, config, machine string, in message.Incoming) (to string, err error) {
 	cfg, err := agent.Load(config)
 	if err != nil {
-		return err
+		return "", err
 	}
 	address, err := cfg.MessageURL(machine)
 	if err != nil {
-		return err
+		return "", err
 	}
 	body, err := json.Marshal(in)
 	if err != nil {
-		return err
+		return "", err
 	}
 	ctx, cancel := context.WithTimeout(ctx, messageWait)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.Token)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := hubClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("reach the hub: %w", err)
+		// Later than the dialling, the message may have arrived: another hub would bring it twice.
+		if dialling := new(net.OpError); errors.As(err, &dialling) && dialling.Op == "dial" {
+			return "", fmt.Errorf("%w: %w", errHubAway, err)
+		}
+		return "", fmt.Errorf("pass the message to the hub: %w", err)
 	}
 	defer resp.Body.Close() //nolint:errcheck
 	if resp.StatusCode == http.StatusNoContent {
-		return nil
+		return "", nil
 	}
-	var refusal struct {
+	var answer struct {
+		To    string `json:"to"`
 		Error string `json:"error"`
 	}
-	if json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&refusal) != nil || refusal.Error == "" {
-		return fmt.Errorf("the hub answered %s", resp.Status)
+	unread := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&answer)
+	switch {
+	case resp.StatusCode == http.StatusOK:
+		return answer.To, nil
+	// An older hub does not know the route.
+	case resp.StatusCode == http.StatusNotFound && (unread != nil || answer.Error == ""):
+		return "", fmt.Errorf("%w: it answered %s", errHubAway, resp.Status)
+	case unread != nil || answer.Error == "":
+		return "", fmt.Errorf("the hub answered %s", resp.Status)
 	}
-	if refusal.Error == message.ErrUnknownMachine.Error() {
-		return message.ErrUnknownMachine
+	if answer.Error == message.ErrUnknownMachine.Error() {
+		return "", message.ErrUnknownMachine
 	}
-	return errors.New(refusal.Error)
+	return "", errors.New(answer.Error)
 }
 
 func openProject(ctx context.Context, configs []string, open, shut string, output io.Writer) error {

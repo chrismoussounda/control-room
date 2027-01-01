@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,8 @@ type Entry struct {
 	Name    string    `json:"name"`
 	Machine string    `json:"machine,omitempty"`
 	To      string    `json:"to"`
+	// Typed is the name the sender gave, when To was found from it.
+	Typed string `json:"typed,omitempty"`
 }
 
 type Book struct {
@@ -42,13 +45,7 @@ func Beside(config string) *Book {
 func (b *Book) Count(ctx context.Context, e Entry) error {
 	full := false
 	err := b.entries.Change(ctx, func(list []Entry) []Entry {
-		recent := 0
-		for _, old := range list {
-			if e.At.Sub(old.At) < window && (old.From == e.From && old.To == e.To || old.From == e.To && old.To == e.From) {
-				recent++
-			}
-		}
-		if full = recent >= perWindow; full {
+		if full = recent(list, e) >= perWindow; full {
 			return list
 		}
 		list = append(list, e)
@@ -58,6 +55,36 @@ func (b *Book) Count(ctx context.Context, e Entry) error {
 		return ErrTooMany
 	}
 	return err
+}
+
+// Full tells without counting, for a message that may not arrive.
+func (b *Book) Full(e Entry) (bool, error) {
+	list, err := b.entries.Read()
+	for _, old := range slices.Backward(list) {
+		if old.From == e.From && old.Machine == e.Machine && old.Typed == e.To && e.To != "" {
+			e.To = old.To
+			break
+		}
+	}
+	return recent(list, e) >= perWindow, err
+}
+
+// Note counts a message that has arrived, whatever the limit.
+func (b *Book) Note(ctx context.Context, e Entry) error {
+	return b.entries.Change(ctx, func(list []Entry) []Entry {
+		list = append(list, e)
+		return list[max(0, len(list)-entryKept):]
+	})
+}
+
+func recent(list []Entry, e Entry) int {
+	count := 0
+	for _, old := range list {
+		if e.At.Sub(old.At) < window && (old.From == e.From && old.To == e.To || old.From == e.To && old.To == e.From) {
+			count++
+		}
+	}
+	return count
 }
 
 func (b *Book) Open(ctx context.Context, folder string) error {

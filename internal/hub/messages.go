@@ -34,13 +34,20 @@ func (h *Hub) machineOf(w http.ResponseWriter, r *http.Request) (store.Machine, 
 	return machine, true
 }
 
+// A text of 100 KB can be much longer once written as JSON.
+const messageLimit = 1 << 20
+
 func (h *Hub) passMessage(w http.ResponseWriter, r *http.Request) {
 	sender, ok := h.machineOf(w, r)
 	if !ok {
 		return
 	}
 	var in message.Incoming
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, relayRequestLimit)).Decode(&in); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, messageLimit)).Decode(&in); err != nil {
+		if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "the message is too long")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "the body is not a message")
 		return
 	}

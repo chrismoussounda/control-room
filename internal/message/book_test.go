@@ -33,6 +33,25 @@ func TestAnExchangeIsStoppedWhicheverSideWrites(t *testing.T) {
 	}
 }
 
+func TestANameIsKnownByTheSessionItReached(t *testing.T) {
+	book := Beside(filepath.Join(t.TempDir(), "agent.json"))
+	now := time.Now()
+	for i := range perWindow + 1 {
+		e := Entry{At: now, From: "a", To: "id", Typed: "api", Machine: "cloud"}
+		if i%2 == 0 {
+			e = Entry{At: now, From: "id", To: "a", Machine: "cloud"}
+		}
+		if err := book.Note(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for to, want := range map[string]bool{"api": true, "id": true, "other": false} {
+		if full, err := book.Full(Entry{At: now, From: "a", To: to, Machine: "cloud"}); err != nil || full != want {
+			t.Errorf("%s: %v, %v", to, full, err)
+		}
+	}
+}
+
 func TestOnlyOpenProjectsTakeMessages(t *testing.T) {
 	root := t.TempDir()
 	folder := func(name string) string {
@@ -57,7 +76,8 @@ func TestOnlyOpenProjectsTakeMessages(t *testing.T) {
 		Answer: func(string, string) string { return "" },
 	}
 	take := func(to, from string) error {
-		return gate.Take(t.Context(), Incoming{ID: "m", From: from, MachineID: "1", To: to, Text: "x"})
+		_, err := gate.Take(t.Context(), Incoming{ID: "m", From: from, MachineID: "1", To: to, Text: "x"})
+		return err
 	}
 
 	if err := take("in", "a"); !errors.Is(err, ErrClosed) || sent != 0 {

@@ -32,29 +32,29 @@ type Gate struct {
 }
 
 // Take trusts the machine, which the hub writes, and nothing else the other machine says.
-func (g Gate) Take(ctx context.Context, in Incoming) error {
+func (g Gate) Take(ctx context.Context, in Incoming) (sessionID string, err error) {
 	sessions, err := g.Sessions(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	to, err := session.Named(sessions, in.To)
 	if err != nil {
-		return err
+		return "", err
 	}
 	open, err := g.Book.IsOpen(to.Cwd)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !open {
-		return ErrClosed
+		return "", ErrClosed
 	}
 	if !plain(in.From) || !plain(in.ID) || !plain(in.MachineID) {
-		return ErrInvalid
+		return "", ErrInvalid
 	}
 	if err := g.Book.Count(ctx, Entry{At: time.Now().UTC(), From: in.From, Name: in.Name, Machine: in.Machine, To: to.ID}); err != nil {
-		return err
+		return "", err
 	}
-	return g.Service.Send(ctx, to.ID, Message{
+	return to.ID, g.Service.Send(ctx, to.ID, Message{
 		ID: in.ID, From: in.From, Name: in.Name + " (" + in.Machine + ")", Bypass: in.Bypass, Text: in.Text,
 		Answer: g.Answer(in.MachineID, in.From),
 	})
