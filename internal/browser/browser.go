@@ -1,5 +1,4 @@
-// Package browser reaches the shared browser of this machine, which every Claude session works in. Its
-// token stays here: the hub and the pages are only given pictures and take actions.
+// The token stays here: the hub and the pages are only given pictures and take actions.
 package browser
 
 import (
@@ -27,13 +26,11 @@ const (
 )
 
 var (
-	ErrOff  = errors.New("the shared browser is not running")
-	ErrGone = errors.New("no such space")
-	// ErrNotYours answers an action while a Claude session, and not the user, has control.
+	ErrOff      = errors.New("the shared browser is not running")
+	ErrGone     = errors.New("no such space")
 	ErrNotYours = errors.New("take control first")
 )
 
-// Space is one browser window of a session, as the shared browser tells it.
 type Space struct {
 	ID      string `json:"id"`
 	Project string `json:"project"`
@@ -46,7 +43,7 @@ type Space struct {
 	Height int `json:"height,omitempty"`
 }
 
-// Action is what the user does in a space; X and Y go from 0 to 1 across the picture.
+// X and Y go from 0 to 1 across the picture.
 type Action struct {
 	Do     string   `json:"do"`
 	X      *float64 `json:"x,omitempty"`
@@ -105,7 +102,6 @@ func (s *Shared) Act(ctx context.Context, space string, action Action) error {
 	return resp.Body.Close()
 }
 
-// ask gives the answer of the shared browser when it is a good one.
 func (s *Shared) ask(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
 	token, err := os.ReadFile(s.tokenFile)
 	if errors.Is(err, os.ErrNotExist) {

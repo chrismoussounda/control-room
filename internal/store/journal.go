@@ -41,7 +41,6 @@ func (s *Store) Record(ctx context.Context, e Entry) error {
 	return nil
 }
 
-// Journal returns the newest entries first.
 func (s *Store) Journal(ctx context.Context, limit int) ([]Entry, error) {
 	rows, err := s.db.QueryContext(ctx,
 		"SELECT id, at, kind, machine, detail FROM journal ORDER BY id DESC LIMIT ?", limit)

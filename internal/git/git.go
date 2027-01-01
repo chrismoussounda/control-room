@@ -1,4 +1,3 @@
-// Package git runs git for the agent, which has no console of its own.
 package git
 
 import (

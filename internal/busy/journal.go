@@ -22,11 +22,9 @@ const (
 	KindQuestion Kind = "question"
 	KindHeld     Kind = "held"
 	KindRelaunch Kind = "relaunch"
-	// KindOutcome is what a session said at the end of the turn it was relaunched for.
-	KindOutcome Kind = "outcome"
+	KindOutcome  Kind = "outcome"
 )
 
-// Entry is one thing a hook did in the user's place.
 type Entry struct {
 	At      time.Time `json:"at"`
 	Kind    Kind      `json:"kind"`
@@ -35,7 +33,7 @@ type Entry struct {
 	Detail  string    `json:"detail"`
 }
 
-// Record adds one line in a single write, since the hooks of several sessions may write at once.
+// A single write, since the hooks of several sessions may write at once.
 func (k *Keeper) Record(entry Entry) error {
 	if text := []rune(entry.Detail); len(text) > detailLimit {
 		entry.Detail = string(text[:detailLimit]) + "…"
@@ -55,7 +53,6 @@ func (k *Keeper) Record(entry Entry) error {
 	return nil
 }
 
-// sentOn tells whether the hook sent the session on and has not heard its answer yet.
 func (k *Keeper) sentOn(session string) (bool, error) {
 	entries, err := k.Entries()
 	if err != nil {
@@ -69,7 +66,6 @@ func (k *Keeper) sentOn(session string) (bool, error) {
 	return false, nil
 }
 
-// clear starts the journal of a new absence.
 func (k *Keeper) clear() error {
 	if err := os.Truncate(k.journal, 0); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("clear the absence journal: %w", err)
@@ -77,7 +73,6 @@ func (k *Keeper) clear() error {
 	return nil
 }
 
-// Entries gives the last ones, the latest first. A line that cannot be read is left out.
 func (k *Keeper) Entries() ([]Entry, error) {
 	entries := []Entry{}
 	content, err := os.ReadFile(k.journal)

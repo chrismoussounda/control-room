@@ -27,22 +27,19 @@ const (
 const WaitingForInput = "input needed"
 
 type Session struct {
-	Profile       string    `json:"profile"`
-	PID           int       `json:"pid"`
-	ID            string    `json:"id"`
-	Name          string    `json:"name"`
-	Cwd           string    `json:"cwd"`
-	Status        Status    `json:"status"`
-	WaitingFor    string    `json:"waitingFor,omitempty"`
-	StartedAt     time.Time `json:"startedAt"`
-	StatusSince   time.Time `json:"statusSince"`
-	ContextTokens int       `json:"contextTokens"`
-	// TerminalID is the agent's terminal the session runs in; empty for a session opened by hand.
-	TerminalID string `json:"terminalId,omitempty"`
-	// Asks are the requests for the user's yes that wait, while the session itself goes on.
-	Asks []Ask `json:"asks,omitempty"`
-	// Checkout is nil for a session outside of a repository.
-	Checkout *git.Checkout `json:"checkout,omitempty"`
+	Profile       string        `json:"profile"`
+	PID           int           `json:"pid"`
+	ID            string        `json:"id"`
+	Name          string        `json:"name"`
+	Cwd           string        `json:"cwd"`
+	Status        Status        `json:"status"`
+	WaitingFor    string        `json:"waitingFor,omitempty"`
+	StartedAt     time.Time     `json:"startedAt"`
+	StatusSince   time.Time     `json:"statusSince"`
+	ContextTokens int           `json:"contextTokens"`
+	TerminalID    string        `json:"terminalId,omitempty"`
+	Asks          []Ask         `json:"asks,omitempty"`
+	Checkout      *git.Checkout `json:"checkout,omitempty"`
 }
 
 type Ask struct {
@@ -54,14 +51,11 @@ type Ask struct {
 }
 
 type Lister struct {
-	Home string
-	// Domain is this machine's pid namespace; when empty, sessions of every namespace are checked here.
-	Domain string
-	Alive  func(pid int, procStart string) bool
-	// TerminalOf names the terminal a process runs in; nil when the lister has no terminals.
+	Home       string
+	Domain     string
+	Alive      func(pid int, procStart string) bool
 	TerminalOf func(pid int) string
-	// Asks gives the requests that wait, by the pid of their session; nil when nothing keeps them.
-	Asks func() map[int][]Ask
+	Asks       func() map[int][]Ask
 }
 
 type record struct {
@@ -120,7 +114,6 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 	return sessions, nil
 }
 
-// open reads the records of the sessions whose process still runs.
 func (l Lister) open(ctx context.Context) ([]openRecord, error) {
 	profileDirs, err := l.profileDirs()
 	if err != nil {
@@ -165,8 +158,7 @@ func (l Lister) open(ctx context.Context) ([]openRecord, error) {
 	return open, nil
 }
 
-// Working counts the sessions at work under each profile. When profiles share their folders and nothing
-// tells which one spends, the session counts for all of them.
+// When profiles share their folders and nothing tells which one spends, the session counts for all of them.
 func (l Lister) Working(ctx context.Context) (map[string]int, error) {
 	open, err := l.open(ctx)
 	if err != nil {
@@ -209,8 +201,8 @@ func profileName(profileDir string) string {
 	return strings.TrimPrefix(filepath.Base(profileDir), ".")
 }
 
-// Profiles lists what a session can be started under, which is more than profileDirs: a profile with no
-// session yet, or with a sessions folder linked to another profile's, is still one.
+// More than profileDirs: a profile with no session yet, or with a sessions folder linked to another
+// profile's, is still one.
 func (l Lister) Profiles() ([]string, error) {
 	entries, err := os.ReadDir(l.Home)
 	if err != nil {

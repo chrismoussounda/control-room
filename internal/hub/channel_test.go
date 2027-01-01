@@ -15,7 +15,6 @@ import (
 	"github.com/chrismoussounda/control-room/internal/auth"
 )
 
-// liveAgent stands in for an agent with one session list it can change and terminals that echo.
 type liveAgent struct {
 	lists chan string
 }
@@ -120,8 +119,6 @@ func (p *testPage) sendBytes(channel uint32, data string) {
 	}
 }
 
-// next returns the first frame that want accepts; text frames are given as they came, binary ones
-// as "<channel>:<bytes>".
 func (p *testPage) next(what string, want func(frame string) bool) string {
 	p.t.Helper()
 	for {

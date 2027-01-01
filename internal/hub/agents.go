@@ -121,8 +121,7 @@ func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// attach makes link the machine's link; an agent that comes back before its old link is seen as
-// dead takes its place.
+// An agent can come back before its old link is seen as dead.
 func (h *Hub) attach(machineID string, link *relay.Link) bool {
 	h.mu.Lock()
 	if _, known := h.machines[machineID]; !known {

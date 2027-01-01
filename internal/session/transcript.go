@@ -26,28 +26,22 @@ const (
 
 var ErrNoTranscript = errors.New("no transcript for this session")
 
-// Page is a run of whole transcript lines, from byte From to byte To.
 type Page struct {
-	// Transcript names the file: a session resumed in another folder goes on in another one, where the
-	// offsets of the first mean nothing.
-	Transcript string `json:"transcript"`
-	From       int64  `json:"from"`
-	To         int64  `json:"to"`
-	// Reset tells that the asked position is gone and that this is the newest page instead.
-	Reset    bool      `json:"reset"`
-	Messages []Message `json:"messages"`
-	// Turn is the turn already under way where the page starts.
-	Turn *Turn `json:"turn,omitempty"`
+	// A session resumed in another folder goes on in another file, where the offsets of the first mean nothing.
+	Transcript string    `json:"transcript"`
+	From       int64     `json:"from"`
+	To         int64     `json:"to"`
+	Reset      bool      `json:"reset"`
+	Messages   []Message `json:"messages"`
+	Turn       *Turn     `json:"turn,omitempty"`
 }
 
 type Turn struct {
 	StartedAt time.Time `json:"startedAt"`
 	Tokens    int       `json:"tokens"`
-	// Response is the last one counted in Tokens; the page may go on with it.
-	Response string `json:"response,omitempty"`
+	Response  string    `json:"response,omitempty"`
 }
 
-// Position is a place in a transcript, as given by an earlier page.
 type Position struct {
 	Transcript string
 	Offset     int64
@@ -131,7 +125,7 @@ func (l Lister) transcriptPath(sessionID string) (string, error) {
 type transcript struct {
 	file *os.File
 	name string
-	// end is where the last whole line stops: Claude Code may be writing the one after it.
+	// Claude Code may be writing the line after the last whole one.
 	end int64
 }
 
@@ -147,7 +141,6 @@ func (t transcript) holds(at Position) bool {
 	return err == nil && before[0] == '\n'
 }
 
-// line gives the whole line that starts there.
 func (t transcript) line(from int64) ([]byte, error) {
 	line, err := bufio.NewReaderSize(io.NewSectionReader(t.file, from, min(t.end-from, pageScan)), lineSearchChunk).ReadBytes('\n')
 	if errors.Is(err, io.EOF) {
@@ -209,7 +202,6 @@ func (t transcript) backward(to int64) (Page, error) {
 	return page, err
 }
 
-// turnUnderWay reads back from a page's start to where the turn that the page cuts began.
 func turnUnderWay(lines *backwardLines, from int64) (*Turn, error) {
 	var turn *Turn
 	counted := map[string]bool{}
@@ -250,7 +242,6 @@ type backwardLines struct {
 	held  []byte
 }
 
-// next returns the line that ends where the previous one began; the first ends at start.
 func (b *backwardLines) next() (line []byte, offset int64, err error) {
 	for {
 		if i := bytes.LastIndexByte(b.held, '\n'); i >= 0 {

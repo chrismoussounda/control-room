@@ -13,7 +13,6 @@ import (
 
 var since = time.UnixMilli(1500).UTC()
 
-// service shows the session in each state in turn, then stays on the last one.
 func service(typed *[]string, states ...session.Original) *Service {
 	return &Service{
 		Find: func(context.Context, string) (session.Original, error) {

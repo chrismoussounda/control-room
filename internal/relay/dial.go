@@ -20,7 +20,6 @@ const (
 
 var ErrRejected = errors.New("the hub does not know this machine")
 
-// Accept turns the hub's side of an agent connection into a byte stream.
 func Accept(ctx context.Context, w http.ResponseWriter, r *http.Request) (net.Conn, error) {
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
@@ -36,18 +35,14 @@ func stream(ctx context.Context, conn *websocket.Conn) net.Conn {
 }
 
 type Agent struct {
-	// URL is the hub's WebSocket address for agents.
 	URL     string
 	Token   string
 	Handler http.Handler
-	// Linked is told each time the link comes up or drops.
-	Linked func(up bool)
-	// Failed is told why the hub could not be reached, and when the next try is.
-	Failed func(err error, retry time.Duration)
-	wait   func(context.Context, time.Duration) error
+	Linked  func(up bool)
+	Failed  func(err error, retry time.Duration)
+	wait    func(context.Context, time.Duration) error
 }
 
-// Run keeps the link to the hub up until ctx ends or the hub rejects the token.
 func (a Agent) Run(ctx context.Context) error {
 	wait := a.wait
 	if wait == nil {

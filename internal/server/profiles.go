@@ -14,8 +14,7 @@ type profilesAnswer struct {
 	Profiles []string                 `json:"profiles"`
 	Limits   map[string]limits.Limits `json:"limits"`
 	Best     string                   `json:"best,omitempty"`
-	// Working counts the sessions at work, which weigh on the choice of the best one.
-	Working map[string]int `json:"working,omitempty"`
+	Working  map[string]int           `json:"working,omitempty"`
 	// SignedOut can still be opened: that is how one signs in.
 	SignedOut []string `json:"signedOut,omitempty"`
 }
@@ -49,7 +48,6 @@ func signedOut(ctx context.Context, deps Deps, profiles []string) []string {
 	return out
 }
 
-// BestProfile names the profile with the most room, or nothing when none can be told from the others.
 func BestProfile(ctx context.Context, deps Deps) (string, error) {
 	profiles, err := deps.Profiles()
 	if err != nil {

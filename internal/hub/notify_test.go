@@ -53,7 +53,6 @@ const (
 	atWork       = `{"id":"b","pid":2,"name":"shop","status":"busy","statusSince":"2026-12-26T09:01:00Z"}`
 )
 
-// linkedMachine gives a machine the hub takes for linked, with no agent behind it.
 func linkedMachine(f *fixture) (id string, says func(sessions string)) {
 	link := &relay.Link{}
 	f.hub.mu.Lock()

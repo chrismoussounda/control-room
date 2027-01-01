@@ -4,7 +4,6 @@ export type DiffFile = {
   name: string;
   added: number;
   removed: number;
-  // What git says of the file itself: new, renamed, other rights, not text.
   notes: string[];
   lines: DiffLine[];
 };

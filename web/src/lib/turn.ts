@@ -9,7 +9,6 @@ export type Work = {
   call?: Message;
 };
 
-// Claude goes on after these.
 const midTurn = ["tool", "result", "thinking"];
 
 export function turnUnderWay({

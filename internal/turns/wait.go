@@ -15,7 +15,6 @@ const (
 
 var ErrWaitedTooLong = errors.New("no room for this job in the time it was given")
 
-// Wait returns once the job has started. It tells why it waits, at first and then every minute.
 func (b *Book) Wait(ctx context.Context, job Job, holder Process, limit time.Duration, tell func(reason string)) error {
 	var told time.Time
 	failures := 0

@@ -25,7 +25,6 @@ type fixture struct {
 	hub   *Hub
 	codes *auth.Codes
 	url   string
-	// login is sent with every request of do; a test that plays a stranger sets it to nil.
 	login *http.Cookie
 }
 
@@ -78,7 +77,6 @@ func (f *fixture) enrol(name string) agent.Config {
 	return cfg
 }
 
-// connect runs an agent with the given API until the test ends or stop is called.
 func (f *fixture) connect(cfg agent.Config, api http.Handler) (stop func() error) {
 	f.t.Helper()
 	url, err := cfg.ConnectURL()

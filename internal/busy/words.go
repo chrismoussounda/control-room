@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-// commandsIn splits a shell text into its simple commands, each as its words without their quotes. It
-// knows as much of Bash and PowerShell as it takes to tell a command from a text that speaks of one.
+// Knows as much of Bash and PowerShell as it takes to tell a command from a text that speaks of one.
 func commandsIn(text string, powershell bool) [][]string {
 	r := &reader{text: []rune(strings.ReplaceAll(text, "\r\n", "\n")), powershell: powershell, escape: '\\', missing: map[string]bool{}}
 	if powershell {
@@ -22,9 +21,8 @@ type reader struct {
 	powershell bool
 	escape     rune
 	commands   [][]string
-	// line is where the commands of the present line start among all of them.
-	line     int
-	heredocs []string
+	line       int
+	heredocs   []string
 	// missing holds the ends that are nowhere ahead, so that they are looked for only once.
 	missing map[string]bool
 	current
@@ -34,11 +32,9 @@ type current struct {
 	word    []rune
 	inWord  bool
 	command []string
-	// toFile tells that the next word is the target of a redirection.
-	toFile bool
+	toFile  bool
 }
 
-// run reads to the end of the text, or of the $(...) it is in.
 func (r *reader) run(nested bool) {
 	depth := 0
 	for r.at < len(r.text) {
@@ -110,7 +106,6 @@ func (r *reader) isBlock() bool {
 	return r.powershell || !r.inWord && (r.at+1 == len(r.text) || strings.ContainsRune(" \t\n;)", r.text[r.at+1]))
 }
 
-// skipTo takes everything up to that end as part of the word.
 func (r *reader) skipTo(end string) bool {
 	if r.missing[end] {
 		return false
@@ -127,7 +122,6 @@ func (r *reader) skipTo(end string) bool {
 	return false
 }
 
-// redirection leaves out the operator, the number before it and the file after it.
 func (r *reader) redirection() {
 	if strings.Trim(string(r.word), "0123456789*") == "" {
 		r.word, r.inWord = nil, false
@@ -194,7 +188,6 @@ func (r *reader) quoted(quote rune, escapes bool) {
 	}
 }
 
-// substitution reads the commands of a $(...) inside a quoted text, then goes back to that text.
 func (r *reader) substitution() {
 	outer, heredocs := r.current, r.heredocs
 	r.current, r.heredocs = current{}, nil

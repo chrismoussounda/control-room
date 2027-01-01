@@ -24,7 +24,6 @@ var (
 	ErrTooManyTries = errors.New("too many wrong codes, wait a minute")
 )
 
-// Codes issues and spends the one-time codes that let a machine or a new device in.
 type Codes struct {
 	store *store.Store
 	now   func() time.Time

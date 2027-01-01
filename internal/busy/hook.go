@@ -51,8 +51,7 @@ func ReadEvent(input io.Reader) (Event, error) {
 	return event, nil
 }
 
-// Handle gives what the hook prints while the user is busy, nil to let the session go its way, and keeps
-// what it did for their return. An answer can come with an error: it stands even if its trace is lost.
+// An answer can come with an error: it stands even if its trace is lost.
 func (k *Keeper) Handle(event Event, now time.Time) (answer any, err error) {
 	record := func(kind Kind, detail string) error {
 		return k.Record(Entry{At: now.UTC(), Kind: kind, Session: event.Session, Cwd: event.Cwd, Detail: detail})

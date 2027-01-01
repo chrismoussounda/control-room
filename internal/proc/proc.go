@@ -1,4 +1,3 @@
-// Package proc reads what Linux tells about a program under /proc.
 package proc
 
 import (

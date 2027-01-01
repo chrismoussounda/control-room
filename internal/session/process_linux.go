@@ -20,7 +20,6 @@ func Alive(pid int, procStart string) bool {
 	return procStart == "" || strconv.FormatUint(stat.Start, 10) == procStart
 }
 
-// Start is the procStart that Alive compares, empty when the process cannot be read.
 func Start(pid int) string {
 	stat, err := proc.Read(pid)
 	if err != nil {

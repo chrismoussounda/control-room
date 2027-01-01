@@ -1,5 +1,4 @@
-// Package relay carries the agent's HTTP API over one connection that the agent opens towards the hub,
-// so that a machine never listens for the hub.
+// The agent opens the connection, so that a machine never listens for the hub.
 package relay
 
 import (
@@ -20,7 +19,6 @@ func config() *yamux.Config {
 	return cfg
 }
 
-// Serve answers on conn the requests the other end sends, until conn drops or ctx ends.
 func Serve(ctx context.Context, conn net.Conn, handler http.Handler) error {
 	session, err := yamux.Server(conn, config())
 	if err != nil {
@@ -41,8 +39,7 @@ func Serve(ctx context.Context, conn net.Conn, handler http.Handler) error {
 	return fmt.Errorf("serve the relay session: %w", err)
 }
 
-// linkConn ends a read in progress when it is closed, as a net.Conn must: yamux only closes its own
-// half and leaves the read waiting for the other end, which may never answer.
+// yamux only closes its own half and leaves the read waiting for the other end, which may never answer.
 type linkConn struct{ net.Conn }
 
 func (c linkConn) Close() error {
@@ -50,7 +47,6 @@ func (c linkConn) Close() error {
 	return c.Conn.Close()
 }
 
-// Link is the hub's end: an HTTP client whose every request travels on the agent's connection.
 type Link struct {
 	session *yamux.Session
 	client  *http.Client

@@ -31,7 +31,6 @@ func Alive(pid int, procStart string) bool {
 	return startOf(handle) == procStart
 }
 
-// Start is the procStart that Alive compares, empty when the process cannot be read.
 func Start(pid int) string {
 	if pid <= 0 || int64(pid) > math.MaxUint32 {
 		return ""

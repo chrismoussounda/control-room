@@ -14,15 +14,12 @@ const (
 	leastRoom = 10
 )
 
-// Candidate is a profile a session could be started under.
 type Candidate struct {
 	Profile string
 	Limits  Limits
-	// Working counts its sessions at work now.
 	Working int
 }
 
-// Best names the profile with the most room, or none when no limit is known or all are nearly spent.
 func Best(candidates []Candidate, now time.Time) string {
 	best, most := "", math.Inf(-1)
 	for _, c := range slices.SortedStableFunc(slices.Values(candidates), byWork) {
@@ -35,7 +32,7 @@ func Best(candidates []Candidate, now time.Time) string {
 
 func byWork(a, b Candidate) int { return a.Working - b.Working }
 
-// room ranks the profile among the others; only the real figures close it, never the sessions at work.
+// Only the real figures close a profile, never the sessions at work.
 func (c Candidate) room(now time.Time) (points float64, open bool) {
 	for _, w := range []*Window{c.Limits.FiveHour, c.Limits.SevenDay} {
 		if w != nil && 100-w.Used <= leastRoom {
@@ -53,8 +50,7 @@ func (c Candidate) room(now time.Time) (points float64, open bool) {
 	return points, open
 }
 
-// weekRoom weighs what is left by the time left to spend it: half of the week's use left is little on
-// the first day and plenty on the last.
+// Half of the week's use left is little on the first day and plenty on the last.
 func weekRoom(w Window, now time.Time) float64 {
 	left := 100 - w.Used
 	ahead := w.ResetsAt.Sub(now)

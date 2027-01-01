@@ -1,4 +1,3 @@
-// Package busy keeps whether the user is away from the sessions of this machine.
 package busy
 
 import (
@@ -19,14 +18,14 @@ type State struct {
 	Since *time.Time `json:"since,omitempty"`
 }
 
-// Keeper holds the state in a file, because hooks read it from processes of their own.
+// In a file, because hooks read it from processes of their own.
 type Keeper struct {
 	path    string
 	journal string
 	mu      sync.Mutex
 }
 
-// Beside names its files after the config, as the lock and the log are: agents can share a folder.
+// Named after the config: agents can share a folder.
 func Beside(config string) *Keeper {
 	return &Keeper{path: config + ".busy", journal: config + ".absence"}
 }
@@ -46,7 +45,6 @@ func (k *Keeper) Read() (State, error) {
 	return state, nil
 }
 
-// Set leaves everything as it is when the state does not change; a new absence starts a new journal.
 func (k *Keeper) Set(busy bool, now time.Time) (State, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()

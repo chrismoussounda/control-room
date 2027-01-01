@@ -6,7 +6,6 @@ type Placed = { machine: string; session: Session };
 export interface SharedWork {
   kind: "folder" | "branch";
   others: Placed[];
-  // Both sides are at work, not only one.
   clash: boolean;
 }
 

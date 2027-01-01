@@ -14,8 +14,7 @@ type word struct {
 	quoted bool
 }
 
-// programs gives the programs a line starts, each with its arguments, but those that agent run or agent turn
-// already looks after. What is in quotes is only named, as in a commit message, unless a shell is to run it.
+// What is in quotes is only named, as in a commit message, unless a shell is to run it.
 func programs(line string, escape rune) []string {
 	var found []string
 	for _, words := range split(line, escape) {
@@ -46,7 +45,6 @@ func programs(line string, escape rune) []string {
 	return found
 }
 
-// split cuts a line into its commands and those into words, without the quotes and the comments.
 func split(line string, escape rune) [][]word {
 	var commands [][]word
 	var words []word

@@ -2,7 +2,6 @@ package hub
 
 import "sync"
 
-// inputQueue holds what a page typed or pasted until the terminal takes it, up to limit bytes.
 type inputQueue struct {
 	ready chan struct{}
 

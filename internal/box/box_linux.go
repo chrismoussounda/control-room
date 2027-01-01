@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// slice holds all the boxes. A dash in its name would put it inside another one.
+	// A dash in the name would put it inside another slice.
 	slice    = "regiejobs.slice"
 	runtime  = "XDG_RUNTIME_DIR"
 	askLimit = 10 * time.Second
@@ -91,7 +91,7 @@ func ask(ctx context.Context, program string, args ...string) error {
 	return nil
 }
 
-// withRuntime tells where the systemd of the user listens: a service or a cron job may not know.
+// A service or a cron job may not know where the systemd of the user listens.
 func withRuntime(environment []string) []string {
 	if os.Getenv(runtime) != "" {
 		return environment

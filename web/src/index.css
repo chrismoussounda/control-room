@@ -51,7 +51,6 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light is the stage manager's running sheet: paper, ink, one vermilion pencil. */
 :root {
   --background: #f7f4ee;
   --foreground: #1f1d1a;
@@ -80,7 +79,6 @@
   color-scheme: light;
 }
 
-/* Dark is the control room at night: anthracite and one amber cue light. */
 .dark {
   --background: #14161a;
   --foreground: #e8e6e1;

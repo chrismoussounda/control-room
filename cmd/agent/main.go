@@ -206,7 +206,6 @@ func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
 	return false, nil
 }
 
-// The returned stop closes every terminal the API started.
 func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(), err error) {
 	lister, err := newLister()
 	if err != nil {

@@ -18,25 +18,22 @@ const (
 	stopPatience = 7 * time.Second
 )
 
-// ErrNeverFits tells that waiting would be of no use.
 var ErrNeverFits = errors.New("this machine has not that much memory")
 
-// Book keeps the jobs in a file, because each one waits in a process of its own.
+// In a file, because each job waits in a process of its own.
 type Book struct {
 	file   sharedlist.File[Job]
 	Alive  func(pid int, procStart string) bool
 	Memory func() (load.Room, error)
-	// End kills the process of a job that does not stop by itself.
-	End func(ctx context.Context, pid int, procStart string) error
+	End    func(ctx context.Context, pid int, procStart string) error
 }
 
-// Beside names its file after the config, as the busy state is.
 func Beside(config string) *Book {
 	return &Book{file: sharedlist.File[Job]{Path: config + ".turns"}}
 }
 
-// Take starts the job if it can and tells why not otherwise. The caller asks again until it can: the job
-// keeps its place in the list while the process that asks lives. Once started, it lives as long as holder.
+// The job keeps its place in the list while the process that asks lives. Once started, it lives as long
+// as holder.
 func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time) (reason string, err error) {
 	memory, err := b.Memory()
 	if errors.Is(err, errors.ErrUnsupported) {
@@ -68,7 +65,6 @@ func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time)
 	return reason, err
 }
 
-// Start lists a job that starts whatever the room left, so that the others count with it.
 func (b *Book) Start(ctx context.Context, job Job, holder Process, now time.Time) error {
 	started := now.UTC()
 	job.AskedAt, job.StartedAt, job.Process = started, &started, holder
@@ -78,7 +74,6 @@ func (b *Book) Start(ctx context.Context, job Job, holder Process, now time.Time
 	})
 }
 
-// First puts a job before the others that wait. It tells false when that job no longer waits.
 func (b *Book) First(ctx context.Context, id string) (found bool, err error) {
 	err = b.change(ctx, func(jobs []Job) []Job {
 		at := slices.IndexFunc(jobs, func(job Job) bool { return job.ID == id && job.StartedAt == nil })
@@ -97,7 +92,6 @@ func (b *Book) First(ctx context.Context, id string) (found bool, err error) {
 	return found, err
 }
 
-// Stop ends a job that runs, and returns once it has ended. It tells false when there is none to stop.
 func (b *Book) Stop(ctx context.Context, id string) (found bool, err error) {
 	var holder Process
 	err = b.change(ctx, func(jobs []Job) []Job {
@@ -119,7 +113,6 @@ func (b *Book) Stop(ctx context.Context, id string) (found bool, err error) {
 	return true, b.End(ctx, holder.PID, holder.Start)
 }
 
-// Stopped waits until the user stops the job, and tells false when ctx ends before.
 func (b *Book) Stopped(ctx context.Context, id string) bool {
 	for {
 		select {
@@ -141,7 +134,6 @@ func (b *Book) Drop(ctx context.Context, id string) error {
 	})
 }
 
-// Release frees the needs a process holds, all of them when none is named, and gives those it freed.
 func (b *Book) Release(ctx context.Context, holder Process, needs ...string) (freed []string, err error) {
 	err = b.change(ctx, func(jobs []Job) []Job {
 		left := []Job{}
@@ -167,7 +159,6 @@ func (b *Book) Release(ctx context.Context, holder Process, needs ...string) (fr
 	return freed, err
 }
 
-// Jobs lists those whose process still runs, in the order they came.
 func (b *Book) Jobs() ([]Job, error) {
 	jobs, err := b.file.Read()
 	if err != nil {

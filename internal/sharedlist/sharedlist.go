@@ -1,4 +1,3 @@
-// Package sharedlist keeps a list in a file that several processes of a machine read and change.
 package sharedlist
 
 import (

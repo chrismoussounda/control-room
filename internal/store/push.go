@@ -12,7 +12,6 @@ type Subscription struct {
 	Auth     string
 }
 
-// Setting returns the value kept under name, after keeping value there if there was none.
 func (s *Store) Setting(ctx context.Context, name, value string) (string, error) {
 	if _, err := s.db.ExecContext(ctx,
 		"INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT DO NOTHING", name, value); err != nil {
@@ -25,7 +24,6 @@ func (s *Store) Setting(ctx context.Context, name, value string) (string, error)
 	return kept, nil
 }
 
-// PutSubscription ties the subscription to a login: it goes when the login does. A login has one.
 func (s *Store) PutSubscription(ctx context.Context, sub Subscription, login []byte) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -61,7 +59,6 @@ func (s *Store) RemoveSubscription(ctx context.Context, endpoint string) error {
 	return nil
 }
 
-// Subscriptions leaves out those of a login that has expired.
 func (s *Store) Subscriptions(ctx context.Context, now time.Time) ([]Subscription, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT endpoint, p256dh, auth FROM push_subscriptions
 		JOIN logins ON token_hash = login WHERE expires_at > ? ORDER BY endpoint`, now.Unix())

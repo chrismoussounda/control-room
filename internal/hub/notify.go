@@ -27,13 +27,11 @@ type Notifier interface {
 	Send(ctx context.Context, message push.Message)
 }
 
-// sessionKey names what waits: a session, or with no pid a request one has made.
 type sessionKey struct {
 	id  string
 	pid int
 }
 
-// news is what a device hears of if it still waits after a moment.
 type news struct {
 	key     sessionKey
 	since   time.Time
@@ -41,8 +39,7 @@ type news struct {
 }
 
 type question struct {
-	since time.Time
-	// missingSince is when the lists stopped holding the session; zero while they do.
+	since        time.Time
 	missingSince time.Time
 }
 
@@ -87,8 +84,7 @@ func (h *Hub) subscribe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// noteWaiting plans a notification for each session or request that has begun to wait since the machine's last
-// list. The first list of a machine is only the starting point: its questions may be hours old.
+// The first list of a machine is only the starting point: its questions may be hours old.
 func (h *Hub) noteWaiting(machineID string, list json.RawMessage) {
 	if h.notifier == nil {
 		return

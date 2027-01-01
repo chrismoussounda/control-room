@@ -7,17 +7,14 @@ import (
 	"strings"
 )
 
-// Checkout is the working folder that a folder belongs to.
 type Checkout struct {
-	Root string `json:"root"`
-	// Branch is empty when none is checked out.
+	Root   string `json:"root"`
 	Branch string `json:"branch,omitempty"`
-	// Repository is the end of the origin's address, such as owner/name: the address itself can hold a
-	// password, and its host can be an alias of one machine.
+	// Not the whole address: it can hold a password, and its host can be an alias of one machine.
 	Repository string `json:"repository,omitempty"`
 }
 
-// CheckoutOf reads git's files instead of running git: it is asked for every open session, every few seconds.
+// Reads git's files instead of running git: asked for every open session, every few seconds.
 func CheckoutOf(folder string) *Checkout {
 	if !filepath.IsAbs(folder) {
 		return nil

@@ -1,4 +1,3 @@
-// Package approvals keeps what the sessions of a machine ask the user before they do it.
 package approvals
 
 import (
@@ -34,12 +33,10 @@ type Request struct {
 	Body    string `json:"body,omitempty"`
 	Command string `json:"command,omitempty"`
 	// Checks is what the session says it ran, not a proof.
-	Checks string `json:"checks,omitempty"`
-	// Wants are the checks of the project for this work, whose results are read when the user looks.
-	Wants []checks.Want `json:"wants,omitempty"`
+	Checks string        `json:"checks,omitempty"`
+	Wants  []checks.Want `json:"wants,omitempty"`
 	// Process is the one that waits for the answer; the request ends with it.
 	Process turns.Process `json:"process"`
-	// Session is the Claude session it was asked from, if any.
 	Session turns.Process `json:"session"`
 	AskedAt time.Time     `json:"askedAt"`
 	Answer  *Answer       `json:"answer,omitempty"`
@@ -54,11 +51,9 @@ type Answer struct {
 type Book struct {
 	file  sharedlist.File[Request]
 	Alive func(pid int, procStart string) bool
-	// Head gives the commit a branch is at.
-	Head func(ctx context.Context, folder, branch string) (string, error)
+	Head  func(ctx context.Context, folder, branch string) (string, error)
 }
 
-// Beside names its file after the config, as the jobs are.
 func Beside(config string) *Book {
 	return &Book{file: sharedlist.File[Request]{Path: config + ".approvals"}}
 }
@@ -67,7 +62,6 @@ func (b *Book) Ask(ctx context.Context, request Request) error {
 	return b.change(ctx, func(requests []Request) []Request { return append(requests, request) })
 }
 
-// Waiting lists the requests without an answer, the oldest first.
 func (b *Book) Waiting() ([]Request, error) {
 	requests, err := b.all()
 	return slices.DeleteFunc(requests, func(request Request) bool { return request.Answer != nil }), err
@@ -87,7 +81,6 @@ func (b *Book) Find(id string) (Request, error) {
 	return requests[at], nil
 }
 
-// Answer returns the request it answered.
 func (b *Book) Answer(ctx context.Context, id string, answer Answer) (Request, error) {
 	request, err := b.Find(id)
 	if err != nil {
@@ -119,7 +112,6 @@ func (b *Book) Answer(ctx context.Context, id string, answer Answer) (Request, e
 	return request, err
 }
 
-// Wait returns the answer, and takes the request out of the list however it ends.
 func (b *Book) Wait(ctx context.Context, id string) (answer Answer, err error) {
 	defer func() { err = errors.Join(err, b.drop(context.WithoutCancel(ctx), id)) }()
 	var checked time.Time

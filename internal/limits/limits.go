@@ -1,4 +1,3 @@
-// Package limits keeps how much of its usage limits each Claude profile has spent.
 package limits
 
 import (
@@ -24,7 +23,7 @@ var waysIn = []string{
 	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
 }
 
-// Window is one usage limit: Used is a percentage, back to zero at ResetsAt.
+// Used is a percentage, back to zero at ResetsAt.
 type Window struct {
 	Used     float64   `json:"used"`
 	ResetsAt time.Time `json:"resetsAt"`
@@ -35,11 +34,11 @@ type Limits struct {
 	SevenDay *Window `json:"sevenDay,omitempty"`
 }
 
-// kept is the content of the file: limits belong to an account, and a profile can be signed in to another.
+// Limits belong to an account, and a profile can be signed in to another.
 type kept struct {
 	Account string `json:"account"`
 	Limits
-	// Left is what the account before this one had: a session opened under it goes on telling those figures.
+	// A session opened under the account before goes on telling its figures.
 	Left *kept `json:"left,omitempty"`
 }
 
@@ -55,7 +54,6 @@ func (k kept) of(account string) kept {
 	return next
 }
 
-// fresh drops a window that is still the one of the account before.
 func (k kept) fresh(learnt, left *Window) *Window {
 	if learnt == nil || left == nil || !learnt.ResetsAt.Equal(left.ResetsAt) {
 		return learnt
@@ -73,7 +71,6 @@ func sameUser(a, b string) bool {
 	return a == b
 }
 
-// Status is what Claude Code hands to a status line, as far as it is of use here.
 type Status struct {
 	Model   string
 	Context float64
@@ -114,8 +111,7 @@ func ReadStatus(input io.Reader) (Status, error) {
 	}, nil
 }
 
-// StatusLine keeps what a session tells of its profile's limits, and gives the line it shows. Claude Code
-// blanks the line of a command that fails, so limits that cannot be kept are not a failure.
+// Claude Code blanks the line of a command that fails, so limits that cannot be kept are not a failure.
 func StatusLine(profileDir string, input io.Reader, now time.Time) (string, error) {
 	status, err := ReadStatus(input)
 	if err != nil {
@@ -156,7 +152,6 @@ func used(w *Window) float64 {
 	return w.Used
 }
 
-// Keep adds what a session has just learnt to what its profile's other sessions told.
 func Keep(profileDir string, learnt Limits) error {
 	account, err := accountOf(profileDir)
 	if err != nil || account == "" {
@@ -195,8 +190,6 @@ func Keep(profileDir string, learnt Limits) error {
 	return nil
 }
 
-// Read gives the limits of a profile as they are at that time; a window never seen is nil, as is every
-// window of a profile that is signed out.
 func Read(profileDir string, now time.Time) (Limits, error) {
 	account, err := accountOf(profileDir)
 	if err != nil || account == "" {
@@ -238,7 +231,6 @@ func SignedIn(profileDir string) (bool, error) {
 	return settings.KeyHelper != "" || slices.ContainsFunc(waysIn, func(name string) bool { return settings.Env[name] != "" }), nil
 }
 
-// accountOf names the account a profile is signed in to and its plan, or nothing when it is signed out.
 func accountOf(profileDir string) (string, error) {
 	inside, beside := filepath.Join(profileDir, ".claude.json"), profileDir+".json"
 	paths := []string{inside}

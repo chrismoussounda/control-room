@@ -1,4 +1,3 @@
-// Package autostart starts a program each time its user signs in.
 package autostart
 
 import (
@@ -14,15 +13,12 @@ var (
 	ErrTooLong     = errors.New("the start command is too long for Windows, use shorter paths")
 )
 
-// Program is a program and the way it is started.
 type Program struct {
-	// Name is the entry under which the system keeps it.
 	Name string
 	Exe  string
 	Args []string
 }
 
-// Current is the running program, started again with these arguments.
 func Current(name string, args ...string) (Program, error) {
 	exe, err := os.Executable()
 	if err != nil {

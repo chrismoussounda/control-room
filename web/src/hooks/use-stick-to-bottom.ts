@@ -11,8 +11,6 @@ const nearBottom = 80;
 
 const pageHeight = () => document.documentElement.scrollHeight;
 
-// Follows a page that grows downwards while the reader is at its end, and keeps the reader's place
-// when it grows upwards or in the middle.
 export function useStickToBottom(
   first: string | undefined,
   last: unknown,

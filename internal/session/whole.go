@@ -9,7 +9,6 @@ import (
 
 var ErrNoMessage = errors.New("no such message in this session")
 
-// WholeMessage gives a message that a page holds Cut, with all of its text.
 func (l Lister) WholeMessage(sessionID, transcriptName, messageID string) (Message, error) {
 	return readTranscript(l, sessionID, func(t transcript) (Message, error) {
 		message, err := t.message(transcriptName, messageID, whole)

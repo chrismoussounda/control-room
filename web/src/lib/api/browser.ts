@@ -23,7 +23,6 @@ export const browserApi = {
     }
   },
 
-  // Waits for a picture newer than the last one shown; none after some seconds without a change.
   async picture(
     machine: string,
     space: string,

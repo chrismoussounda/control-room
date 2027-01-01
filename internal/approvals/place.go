@@ -27,15 +27,12 @@ const (
 	Admin Action = "admin"
 )
 
-// Place is where the work of a request is.
 type Place struct {
-	Folder string `json:"folder"`
-	Branch string `json:"branch"`
-	Commit string `json:"commit"`
-	// Base is what the work is compared with, BaseCommit where it was when asked.
-	Base       string `json:"base"`
-	BaseCommit string `json:"baseCommit"`
-	// RemoteCommit is where the remote has the branch, for a push that is not the first.
+	Folder       string `json:"folder"`
+	Branch       string `json:"branch"`
+	Commit       string `json:"commit"`
+	Base         string `json:"base"`
+	BaseCommit   string `json:"baseCommit"`
 	RemoteCommit string `json:"remoteCommit,omitempty"`
 }
 
@@ -54,8 +51,7 @@ type Commit struct {
 
 type Diff struct {
 	Text string `json:"text"`
-	// Cut tells that the diff was longer.
-	Cut bool `json:"cut,omitempty"`
+	Cut  bool   `json:"cut,omitempty"`
 }
 
 // Look reads the checked out branch. Without a base, a push is compared with what the remote already has
@@ -107,7 +103,6 @@ func Look(ctx context.Context, folder string, action Action, base string) (Place
 	return Place{}, fmt.Errorf("nothing to compare %s with: name it with -base", place.Branch)
 }
 
-// Head gives nothing for a branch that is no longer there, or has no commit yet.
 func Head(ctx context.Context, folder, branch string) (string, error) {
 	commit, err := git.CommitOf(ctx, folder, "refs/heads/"+branch)
 	if errors.Is(err, git.ErrNoCommit) {

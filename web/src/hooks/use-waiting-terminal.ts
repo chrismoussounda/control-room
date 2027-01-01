@@ -1,6 +1,5 @@
 import { useChannelStore } from "@/stores/channel";
 
-// Names the question the terminal's session waits on: another question has another name.
 export function useWaitingTerminal(
   machineId: string,
   id: string,

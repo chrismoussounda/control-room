@@ -28,8 +28,7 @@ func NewFeed() *Feed {
 	return &Feed{subscribers: map[chan []Session]struct{}{}}
 }
 
-// Run refreshes the list when a session file changes and on every tick: a process that dies and a
-// context that grows leave the session files untouched.
+// A process that dies and a context that grows leave the session files untouched.
 func (f *Feed) Run(ctx context.Context, source Source, every time.Duration) {
 	changed := make(chan struct{}, 1)
 	if watcher, err := fsnotify.NewWatcher(); err == nil {
