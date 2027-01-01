@@ -67,7 +67,6 @@ type Service struct {
 	Find   func(ctx context.Context, sessionID string) (session.Original, error)
 	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
-	Grow   func(terminalID string, cols, rows int) error
 
 	Patience time.Duration
 
@@ -160,10 +159,8 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	} else if !held.StatusSince.Equal(since) || !s.accepts(held, choice) {
 		return ErrAnswered
 	}
-	if ofWork {
-		if err := s.leaveAside(ctx, held); err != nil {
-			return err
-		}
+	if err := s.leaveAside(ctx, held); err != nil {
+		return err
 	}
 	if choice == sendNow || choice == background {
 		return s.Type(held.TerminalID, []byte(choice))

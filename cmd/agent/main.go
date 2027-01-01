@@ -13,11 +13,13 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
 	"github.com/chrismoussounda/control-room/internal/approvals"
+	"github.com/chrismoussounda/control-room/internal/aside"
 	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/browser"
@@ -56,6 +58,16 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	var err error
+	if strings.HasSuffix(flag.Arg(0), "-hook") && os.Getenv(aside.Marker) != "" {
+		if flag.Arg(0) == "aside-hook" {
+			err = json.NewEncoder(os.Stdout).Encode(aside.Refusal())
+		}
+		stop()
+		if err != nil {
+			os.Exit(2)
+		}
+		return
+	}
 	switch flag.Arg(0) {
 	case "sessions":
 		err = printSessions(ctx)
@@ -254,13 +266,14 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 			return load.Read(lister.Home, open)
 		},
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
-		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Grow: terminals.Grow},
+		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen},
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),
 		Turns:     openBook(config),
 		Approvals: requests,
 		Questions: asked,
+		Aside:     sideQuestions(lister, launcher.Spec),
 		Checks:    openResults(config),
 		Browser:   browser.New(),
 		Commands:  &commands.Book{Sessions: lister.List, Spec: launcher.Spec, Ask: commands.AskClaude},

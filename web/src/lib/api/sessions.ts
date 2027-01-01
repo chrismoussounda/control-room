@@ -5,7 +5,7 @@ import {
   type MessagePage,
 } from "@/lib/message-schema";
 import { askedSchema, type Asked } from "@/lib/asked-schema";
-import { asideSchema, type Aside } from "@/lib/aside-schema";
+import { asideSchema, type AsideExchange } from "@/lib/aside-schema";
 import { commandsResponseSchema, type Command } from "@/lib/command-schema";
 import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
@@ -155,13 +155,12 @@ export const sessionsApi = {
     await call(asidePath(input), post({ question: input.question }));
   },
 
-  async aside(input: { machine: string; session: string }): Promise<Aside> {
+  async asides(input: {
+    machine: string;
+    session: string;
+  }): Promise<AsideExchange[]> {
     const response = await call(asidePath(input));
-    return asideSchema.parse(await response.json());
-  },
-
-  async closeAside(input: { machine: string; session: string }) {
-    await call(asidePath(input), { method: "DELETE" });
+    return asideSchema.parse(await response.json()).exchanges;
   },
 
   async commands(input: {

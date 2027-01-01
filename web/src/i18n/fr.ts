@@ -153,8 +153,8 @@ export const fr = {
       about:
         "Claude répond avec ce qu'il a déjà lu et fait, sans outil. Rien n'entre dans la conversation.",
       answering: "Claude répond…",
-      stopped: "Cette réponse a été arrêtée.",
-      failed: "La réponse n'a pas pu être lue. Regardez dans le terminal.",
+      failed: "Claude n'a pas pu répondre. Posez la question à nouveau.",
+      held: "Pas posée : Claude répond encore à la question d'avant, ou rien n'a encore été dit ici.",
     },
     questions: {
       title: "Questions de Claude",

@@ -87,14 +87,6 @@ func (m *Manager) Screen(id string) ([]string, error) {
 	return t.Screen(), nil
 }
 
-func (m *Manager) Grow(id string, cols, rows int) error {
-	t, err := m.Get(id)
-	if err != nil {
-		return err
-	}
-	return t.Grow(cols, rows)
-}
-
 func (m *Manager) List() []Info {
 	m.mu.Lock()
 	infos := make([]Info, 0, len(m.terminals))

@@ -274,25 +274,28 @@ it("asks a side question apart from the conversation", async () => {
   });
   const asked: unknown[] = [];
   let looks = 0;
-  let closed = 0;
+  let exchanges: Record<string, string>[] = [];
   server.use(
     http.get("*/api/machines/m1/sessions/a/commands", () =>
       HttpResponse.json({ commands: [] }),
     ),
     http.post("*/api/machines/m1/sessions/a/aside", async ({ request }) => {
       asked.push(await request.json());
-      return new HttpResponse(null, { status: 204 });
+      const one = { id: "x", question: "How many?" };
+      exchanges = [{ ...one, state: "answering", answer: "" }];
+      return HttpResponse.json(exchanges[0]);
     }),
-    http.get("*/api/machines/m1/sessions/a/aside", () =>
-      HttpResponse.json(
-        ++looks < 2
-          ? { state: "answering", answer: "" }
-          : { state: "done", answer: "It is **42**." },
-      ),
-    ),
-    http.delete("*/api/machines/m1/sessions/a/aside", () => {
-      closed++;
-      return new HttpResponse(null, { status: 204 });
+    http.get("*/api/machines/m1/sessions/a/aside", () => {
+      if (exchanges.length > 0 && ++looks > 1)
+        exchanges = [
+          {
+            id: "x",
+            question: "How many?",
+            state: "done",
+            answer: "It is **42**.",
+          },
+        ];
+      return HttpResponse.json({ exchanges });
     }),
   );
   renderApp("/machines/m1/sessions/a");
@@ -311,9 +314,22 @@ it("asks a side question apart from the conversation", async () => {
   await userEvent.click(
     within(panel).getByRole("button", { name: "Close the side questions" }),
   );
-  await waitFor(() => expect(closed).toBe(1));
   await userEvent.click(screen.getByRole("button", { name: "Side question" }));
   expect(await screen.findByText("How many?")).toBeInTheDocument();
+});
+
+it("offers a side question on a session opened by hand", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "busy",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Side question" }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Side questions" }),
+  ).toBeVisible();
 });
 
 it("shows each question with its answer", async () => {

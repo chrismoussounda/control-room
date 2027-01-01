@@ -3,6 +3,7 @@ import { ArrowDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAside } from "@/hooks/use-aside";
 import { useAsked } from "@/hooks/use-asked";
 import { useOpenDialog } from "@/hooks/use-open-dialog";
 import { useSession } from "@/hooks/use-session";
@@ -14,6 +15,7 @@ import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
+import { AsidePanel } from "./aside-panel";
 import { MessageList } from "./message-list";
 import { OpenDialog } from "./open-dialog";
 import { PageHead } from "@/components/layout/page-head";
@@ -41,6 +43,7 @@ export function SessionScreen({
   const { dialog, ...answering } = useOpenDialog(machineId, session);
   const form = useAsked(machineId, session);
   const { asked } = form;
+  const aside = useAside(machineId, id);
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const sent = useSentMessages(
     machineId,
@@ -59,6 +62,9 @@ export function SessionScreen({
   const unseenRequest =
     waiting && requestIsUnseen(messages.conversation, messages.entries);
   const terminalId = session?.terminalId ?? takeOver.startingIn;
+  const hasReplyBar = Boolean(
+    session?.terminalId && session.status && !dialog && !asked,
+  );
 
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
@@ -223,8 +229,9 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && session.status && !dialog && !asked && (
+        {session?.terminalId && hasReplyBar && (
           <ReplyBar
+            aside={aside}
             machineId={machineId}
             session={session}
             terminalId={session.terminalId}
@@ -237,6 +244,16 @@ export function SessionScreen({
           />
         )}
       </div>
+      {session && !hasReplyBar && (
+        <button
+          type="button"
+          className="min-h-11 self-end text-sm text-muted-foreground underline underline-offset-4"
+          onClick={aside.show}
+        >
+          {t("conversation.aside.open")}
+        </button>
+      )}
+      <AsidePanel aside={aside} />
     </section>
   );
 }

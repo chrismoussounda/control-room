@@ -155,8 +155,8 @@ export const en: typeof fr = {
       about:
         "Claude answers from what it has read and done so far, without tools. Nothing goes into the conversation.",
       answering: "Claude is answering…",
-      stopped: "This answer was stopped.",
-      failed: "The answer could not be read. Look in the terminal.",
+      failed: "Claude could not answer. Ask the question again.",
+      held: "Not asked: Claude still answers the one before, or nothing has been said here yet.",
     },
     questions: {
       title: "Claude's questions",

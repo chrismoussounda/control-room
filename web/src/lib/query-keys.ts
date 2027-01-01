@@ -27,6 +27,8 @@ export const queryKeys = {
     ["mode", machine, session] as const,
   asked: (machine: string, session: string, since: number) =>
     ["asked", machine, session, since] as const,
+  asides: (machine: string, session: string) =>
+    ["asides", machine, session] as const,
   commands: (machine: string, session: string) =>
     ["commands", machine, session] as const,
   dialog: (machine: string, session: string, since: number) =>

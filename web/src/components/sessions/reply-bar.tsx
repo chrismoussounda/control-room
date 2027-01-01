@@ -4,14 +4,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QuickReplies } from "@/components/terminals/quick-replies";
 import { Button } from "@/components/ui/button";
-import { useAside } from "@/hooks/use-aside";
+import type { useAside } from "@/hooks/use-aside";
 import { useInterrupt } from "@/hooks/use-interrupt";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
 import { asideTyped } from "@/lib/aside-schema";
 import type { Question } from "@/lib/message-schema";
 import type { Session } from "@/lib/session-schema";
-import { AsidePanel } from "./aside-panel";
 import { CommandMenu } from "./command-menu";
 import { FreeAnswer } from "./free-answer";
 import { ModeButton } from "./mode-button";
@@ -22,22 +21,22 @@ export function ReplyBar({
   session,
   terminalId,
   question,
+  aside,
 }: {
   machineId: string;
   session: Session;
   terminalId: string;
   question: Question | undefined;
+  aside: ReturnType<typeof useAside>;
 }) {
   const { t } = useTranslation();
   const phone = usePhoneLayout();
   const reply = useReply(machineId, session);
   const interrupt = useInterrupt(machineId, session);
-  const aside = useAside(machineId, session.id);
   const send = (options?: { now: boolean }) => {
     const question = asideTyped(reply.draft);
     if (question === undefined) return reply.send(options);
-    reply.write("");
-    aside.ask(question);
+    if (aside.ask(question)) reply.write("");
   };
   const failure = reply.failure ?? interrupt.failure;
   const waiting = session.status === "waiting";
@@ -144,7 +143,6 @@ export function ReplyBar({
           </button>
         </div>
       )}
-      <AsidePanel aside={aside} />
       {reply.queued && (
         <div className="flex items-center justify-between gap-3 pb-2 text-sm">
           <p role="status" className="text-muted-foreground">
