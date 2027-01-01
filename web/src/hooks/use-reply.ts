@@ -31,9 +31,21 @@ export function useReply(machine: string, session: Session) {
   const changeSent = useSentStore((state) => state.change);
   const [queued, setQueued] = useState(false);
 
+  const hurry = useMutation({
+    mutationFn: (since: Date) =>
+      sessionsApi.sendNow({ machine, session: session.id, since }),
+    // Refused means that the work has ended: the messages have gone out by themselves.
+    onSettled: (_, error) => {
+      if (!error || failureOf(error) === "changed") setQueued(false);
+    },
+  });
   const say = useMutation({
-    mutationFn: (input: { id: number; text: string; atWork: boolean }) =>
-      sessionsApi.say({ machine, session: session.id, text: input.text }),
+    mutationFn: (input: {
+      id: number;
+      text: string;
+      atWork: boolean;
+      now: boolean;
+    }) => sessionsApi.say({ machine, session: session.id, text: input.text }),
     onMutate: ({ id, text }) => {
       const held = queryClient.getQueryData<Held>(
         queryKeys.messages(machine, session.id),
@@ -49,7 +61,7 @@ export function useReply(machine: string, session: Session) {
         },
       ]);
     },
-    onSuccess: ({ entered }, { id, atWork }) => {
+    onSuccess: ({ entered }, { id, atWork, now }) => {
       changeSent(key, (sent) =>
         entered
           ? sent.map((one) =>
@@ -58,6 +70,7 @@ export function useReply(machine: string, session: Session) {
           : sent.filter((one) => one.id !== id),
       );
       setQueued(entered && atWork);
+      if (entered && atWork && now) hurry.mutate(session.statusSince);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.messages(machine, session.id),
       });
@@ -100,7 +113,7 @@ export function useReply(machine: string, session: Session) {
       answer.reset();
       if (!say.isPending) say.reset();
     },
-    send() {
+    send({ now = false } = {}) {
       if (!canSend) return;
       choose.reset();
       answer.reset();
@@ -109,18 +122,24 @@ export function useReply(machine: string, session: Session) {
         id: Date.now(),
         text: draft,
         atWork: session.status === "busy",
+        now,
       });
     },
     canSend,
     isSending: say.isPending,
     queued: queued && session.status === "busy",
+    sendNow: () => hurry.mutate(session.statusSince),
+    isHurrying: hurry.isPending,
     failure:
       say.data?.entered === false || answer.data?.entered === false
         ? "typed"
         : (failureOf(say.error) ??
           (anotherQuestion
             ? undefined
-            : failureOf(choose.error ?? answer.error))),
+            : failureOf(choose.error ?? answer.error)) ??
+          (failureOf(hurry.error) === "changed"
+            ? undefined
+            : failureOf(hurry.error))),
     answer(text: string, free: number) {
       say.reset();
       choose.reset();

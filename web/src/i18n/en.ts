@@ -102,6 +102,16 @@ export const en: typeof fr = {
       "This session is at work: taking over cuts what it is doing, then Claude goes on.",
     cutsQuestion:
       "This session waits for your answer: taking over drops its question, then Claude asks it again.",
+    mode: {
+      title: "Mode:",
+      next: "Go to the next mode",
+      manual: "asks for everything",
+      edits: "accepts edits",
+      plan: "plan only",
+      auto: "auto",
+      bypass: "asks for nothing",
+      failed: "The mode could not be changed.",
+    },
     reply: {
       title: "Reply",
       message: "Message to Claude",
@@ -115,6 +125,7 @@ export const en: typeof fr = {
       interrupt: "Interrupt",
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",
+      now: "Send now",
       failure: {
         changed:
           "Not sent: the session has just moved on. Read it again first.",

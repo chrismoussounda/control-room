@@ -15,6 +15,8 @@ export const queryKeys = {
   load: (machine: string) => ["load", machine] as const,
   machines: ["machines"] as const,
   push: ["push"] as const,
+  mode: (machine: string, session: string) =>
+    ["mode", machine, session] as const,
   messages: (machine: string, session: string) =>
     ["messages", machine, session] as const,
   terminals: (machine: string) => ["terminals", machine] as const,

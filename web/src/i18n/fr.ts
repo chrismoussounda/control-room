@@ -101,6 +101,16 @@ export const fr = {
       "Cette session travaille : prendre la main coupe ce qui est en cours, puis Claude continue.",
     cutsQuestion:
       "Cette session attend une réponse : prendre la main annule sa question, puis Claude la repose.",
+    mode: {
+      title: "Mode :",
+      next: "Passer au mode suivant",
+      manual: "demande pour tout",
+      edits: "accepte les modifications",
+      plan: "plan seulement",
+      auto: "auto",
+      bypass: "ne demande rien",
+      failed: "Le mode n'a pas pu être changé.",
+    },
     reply: {
       title: "Répondre",
       message: "Message à Claude",
@@ -114,6 +124,7 @@ export const fr = {
       interrupt: "Interrompre",
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",
+      now: "Envoyer maintenant",
       failure: {
         changed: "Pas envoyé : la session vient d'avancer. Relisez-la d'abord.",
         typed:
