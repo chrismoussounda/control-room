@@ -158,6 +158,7 @@ export function SessionScreen({
           folder={session?.cwd ?? ""}
           from={messages.from}
           workingSince={work?.since}
+          hasOlder={messages.hasOlder}
         />
       )}
       <SentMessages sent={sent} />

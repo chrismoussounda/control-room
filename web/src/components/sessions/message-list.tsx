@@ -5,9 +5,12 @@ import { CopyPanel } from "@/components/layout/copy-button";
 import type { ConversationSource } from "@/lib/api";
 import type { ConversationEntry } from "@/lib/conversation";
 import { useDurationLabel } from "@/hooks/use-duration-label";
+import { OpenPicture, usePictureViewer } from "@/hooks/use-picture-viewer";
 import { clockTime } from "@/lib/format";
+import { picturesOf } from "@/lib/pictures";
 import { MessageMarkdown } from "./message-markdown";
 import { Cut } from "./message-notes";
+import { PictureViewer } from "./picture-viewer";
 import { Pictures } from "./pictures";
 import { terminal } from "./styles";
 import { ToolCall } from "./tool-call";
@@ -23,26 +26,41 @@ export function MessageList({
   folder,
   from,
   workingSince,
-}: Place & { entries: ConversationEntry[]; workingSince?: Date }) {
+  hasOlder,
+}: Place & {
+  entries: ConversationEntry[];
+  workingSince?: Date;
+  hasOlder: boolean;
+}) {
   const { t } = useTranslation();
+  const pictures = picturesOf(entries);
+  const viewer = usePictureViewer(pictures);
   return (
-    <ol aria-label={t("conversation.title")} className="grid gap-3 py-4">
-      {entries.map(({ message, result }) => (
-        <li key={message.id} className="min-w-0">
-          <Entry
-            message={message}
-            result={result}
-            folder={folder}
-            from={from}
-            running={
-              !result &&
-              workingSince !== undefined &&
-              message.at >= workingSince
-            }
-          />
-        </li>
-      ))}
-    </ol>
+    <OpenPicture value={viewer.open}>
+      <ol aria-label={t("conversation.title")} className="grid gap-3 py-4">
+        {entries.map(({ message, result }) => (
+          <li key={message.id} className="min-w-0">
+            <Entry
+              message={message}
+              result={result}
+              folder={folder}
+              from={from}
+              running={
+                !result &&
+                workingSince !== undefined &&
+                message.at >= workingSince
+              }
+            />
+          </li>
+        ))}
+      </ol>
+      <PictureViewer
+        viewer={viewer}
+        total={pictures.length}
+        hasOlder={hasOlder}
+        from={from}
+      />
+    </OpenPicture>
   );
 }
 
