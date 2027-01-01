@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
 import { OpenDialog } from "./open-dialog";
+import { PageHead } from "@/components/layout/page-head";
 import { QuestionForm } from "./question-form";
 import { ReplyBar } from "./reply-bar";
 import { SentMessages } from "./sent-messages";
@@ -61,28 +62,28 @@ export function SessionScreen({
 
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
-      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-baseline gap-x-4 border-b border-rule bg-background px-4 md:mx-0 md:px-0">
-        <Link to="/" className={cn(control, "text-muted-foreground")}>
-          {t("terminals.back")}
-        </Link>
-        <h1 className="order-last min-w-0 basis-full truncate pb-2 font-heading text-lg font-semibold md:order-none md:flex-1 md:basis-0 md:pb-0">
-          {session?.name || t("conversation.one")}
-        </h1>
-        <p
-          role="status"
-          className={cn(
-            "ml-auto text-sm md:ml-0",
-            waiting ? "font-semibold text-primary" : "text-muted-foreground",
-          )}
-        >
-          {takeOver.startingIn
-            ? t("conversation.takingOver")
-            : session
-              ? statusLabel(session.status)
-              : offline
-                ? t("conversation.offline")
-                : ended && t("conversation.ended")}
-        </p>
+      <PageHead
+        back={t("terminals.back")}
+        oneLine
+        title={session?.name || t("conversation.one")}
+        note={
+          <p
+            role="status"
+            className={cn(
+              "truncate text-sm",
+              waiting ? "font-semibold text-primary" : "text-muted-foreground",
+            )}
+          >
+            {takeOver.startingIn
+              ? t("conversation.takingOver")
+              : session
+                ? statusLabel(session.status)
+                : offline
+                  ? t("conversation.offline")
+                  : ended && t("conversation.ended")}
+          </p>
+        }
+      >
         {terminalId && (
           <Link
             to="/machines/$machineId/terminals/$id"
@@ -115,11 +116,14 @@ export function SessionScreen({
         {session && (
           <SharedWork
             notes={sharedWork(machineId, session)}
-            className="order-last basis-full pb-2"
+            className="basis-full pb-2 pl-3"
           />
         )}
         {(takeOver.armed || takeOver.failure) && (
-          <p role="alert" className="basis-full pb-2 text-sm text-destructive">
+          <p
+            role="alert"
+            className="basis-full pb-2 pl-3 text-sm text-destructive"
+          >
             {t(
               takeOver.failure && !takeOver.armed
                 ? `conversation.takeOverFailure.${takeOver.failure}`
@@ -129,7 +133,7 @@ export function SessionScreen({
             )}
           </p>
         )}
-      </div>
+      </PageHead>
 
       {messages.hasOlder && (
         <Button

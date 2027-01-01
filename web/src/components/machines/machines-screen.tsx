@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { PageHead } from "@/components/layout/page-head";
 import { SectionHeading } from "@/components/layout/section-heading";
 import { AbsenceList } from "./absence-list";
 import { BusyPanel } from "./busy-panel";
@@ -13,9 +12,6 @@ export function MachinesScreen() {
 
   return (
     <div className="pb-10">
-      <PageHead to="/" back={t("terminals.back")}>
-        {t("machines.title")}
-      </PageHead>
       <section aria-labelledby="busy-title">
         <SectionHeading id="busy-title" title={t("busy.title")} />
         <BusyPanel />

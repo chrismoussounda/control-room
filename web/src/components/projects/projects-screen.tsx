@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { PageHead } from "@/components/layout/page-head";
+import { SectionHeading } from "@/components/layout/section-heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/use-now";
 import { useProjects } from "@/hooks/use-projects";
@@ -16,14 +16,11 @@ export function ProjectsScreen() {
   return (
     <div className="pb-10">
       <section aria-labelledby="projects-title">
-        <PageHead
+        <SectionHeading
           id="projects-title"
-          to="/"
-          back={t("terminals.back")}
+          title={t("projects.title")}
           count={isPending ? undefined : projects.length}
-        >
-          {t("projects.title")}
-        </PageHead>
+        />
         {isPending && (
           <div
             role="status"

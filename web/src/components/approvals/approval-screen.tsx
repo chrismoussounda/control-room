@@ -41,16 +41,19 @@ export function ApprovalScreen({
 
   return (
     <div className="pb-10">
-      <PageHead to="/" back={t("terminals.back")}>
-        {approval && (
-          <>
-            <span className="text-primary">
-              {t(`approvals.actions.${approval.action}`)}
-            </span>{" "}
-            {approval.title}
-          </>
-        )}
-      </PageHead>
+      <PageHead
+        back={t("terminals.back")}
+        title={
+          approval && (
+            <>
+              <span className="text-primary">
+                {t(`approvals.actions.${approval.action}`)}
+              </span>{" "}
+              {approval.title}
+            </>
+          )
+        }
+      />
       {isPending && (
         <div role="status" aria-label={t("approvals.loading")} className="pt-6">
           <Skeleton className="h-12 w-full rounded-none" />

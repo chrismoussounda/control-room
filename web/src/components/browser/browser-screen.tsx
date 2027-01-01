@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PageHead } from "@/components/layout/page-head";
 import { Button } from "@/components/ui/button";
 import { useBrowserControl } from "@/hooks/use-browser-control";
 import { useBrowserPicture } from "@/hooks/use-browser-picture";
@@ -42,20 +42,17 @@ export function BrowserScreen({
 
   return (
     <section className="flex flex-1 flex-col">
-      <div className="flex flex-wrap items-baseline gap-x-4 border-b border-rule">
-        <Link
-          to="/"
-          className="min-h-11 py-3 text-sm text-muted-foreground underline underline-offset-4"
-        >
-          {t("browser.back")}
-        </Link>
-        <h1 className="min-w-0 font-heading text-lg font-semibold break-words">
-          {title}
-        </h1>
-        <p role="status" className="ml-auto text-sm text-muted-foreground">
-          {t(`browser.state.${state}`)}
-        </p>
-      </div>
+      <PageHead
+        back={t("browser.back")}
+        oneLine
+        sticky={false}
+        title={title}
+        note={
+          <p role="status" className="truncate text-sm text-muted-foreground">
+            {t(`browser.state.${state}`)}
+          </p>
+        }
+      />
       {space && state !== "gone" && (
         <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 border-b border-rule bg-background px-4 py-2 md:mx-0 md:px-0">
           <p className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">

@@ -34,9 +34,7 @@ export function ProjectScreen({
 
   return (
     <div className="pb-10">
-      <PageHead to="/projects" back={t("projects.back")}>
-        {name}
-      </PageHead>
+      <PageHead title={name} parent="/projects" back={t("projects.back")} />
       {places.length > 1 && (
         <nav
           aria-label={t("projects.places")}

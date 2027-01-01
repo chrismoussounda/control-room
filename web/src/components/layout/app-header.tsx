@@ -8,6 +8,11 @@ import { useHubStatus } from "@/hooks/use-hub-status";
 import { usePageFrame } from "@/hooks/use-page-frame";
 import { cn } from "@/lib/utils";
 
+const tab = cn(
+  control,
+  "inline-flex items-center aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
+);
+
 export function AppHeader() {
   const { t } = useTranslation();
   const status = useHubStatus();
@@ -18,10 +23,10 @@ export function AppHeader() {
 
   const links = signedIn && (
     <>
-      <Link to="/projects" className={cn(control, "inline-flex items-center")}>
+      <Link to="/projects" activeOptions={{ exact: true }} className={tab}>
         {t("projects.title")}
       </Link>
-      <Link to="/machines" className={cn(control, "inline-flex items-center")}>
+      <Link to="/machines" activeOptions={{ exact: true }} className={tab}>
         {t("machines.title")}
       </Link>
     </>
