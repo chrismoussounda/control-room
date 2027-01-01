@@ -55,11 +55,16 @@ type Terminal struct {
 
 	lastOutput atomic.Int64
 
-	sizeMu sync.Mutex
-	closed bool
+	sizeMu     sync.Mutex
+	closed     bool
+	cols, rows int
 
-	mu          sync.Mutex
-	replay      []byte
+	screen screen
+
+	mu     sync.Mutex
+	replay []byte
+	// written counts all the output, the part the replay has dropped too.
+	written     int64
 	dropped     modeTracker
 	subscribers map[chan []byte]struct{}
 	cutOff      map[chan []byte]struct{}
@@ -118,6 +123,8 @@ func start(id string, spec Spec, before func() error) (*Terminal, error) {
 		startedAt:   time.Now().UTC(),
 		pty:         p,
 		cmd:         cmd,
+		cols:        cols,
+		rows:        rows,
 		subscribers: map[chan []byte]struct{}{},
 		cutOff:      map[chan []byte]struct{}{},
 		done:        make(chan struct{}),
@@ -186,6 +193,7 @@ func (t *Terminal) drainOutput(read <-chan struct{}) {
 func (t *Terminal) publish(chunk []byte) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.written += int64(len(chunk))
 	t.replay = append(t.replay, chunk...)
 	if extra := len(t.replay) - replayLimit; extra > 0 {
 		// Starting at a line keeps the replay from opening in the middle of a character or an escape sequence.
@@ -354,6 +362,7 @@ func (t *Terminal) Resize(cols, rows int) error {
 	if err := t.pty.Resize(cols, rows); err != nil {
 		return fmt.Errorf("resize the terminal: %w", err)
 	}
+	t.cols, t.rows = cols, rows
 	return nil
 }
 
