@@ -4,11 +4,13 @@ import {
   type Message,
   type MessagePage,
 } from "@/lib/message-schema";
+import { askedSchema, type Asked } from "@/lib/asked-schema";
 import { asideSchema, type Aside } from "@/lib/aside-schema";
 import { commandsResponseSchema, type Command } from "@/lib/command-schema";
 import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
+import { ApiError } from "./errors";
 import { call, machinePath, post } from "./http";
 
 export type MessagePosition = { transcript: string } & (
@@ -32,6 +34,9 @@ const reply = (machine: string, session: string, body: unknown) =>
 
 const modePath = (input: { machine: string; session: string }) =>
   `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/mode`;
+
+const questionsPath = (input: { machine: string; session: string }) =>
+  `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/questions`;
 
 const asidePath = (input: { machine: string; session: string }) =>
   `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/aside`;
@@ -112,6 +117,31 @@ export const sessionsApi = {
       choice: "now",
       since: input.since,
     });
+  },
+
+  async asked(input: {
+    machine: string;
+    session: string;
+  }): Promise<Asked | null> {
+    try {
+      const response = await call(questionsPath(input));
+      return askedSchema.parse(await response.json());
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  async answerAsked(input: {
+    machine: string;
+    session: string;
+    id: string;
+    answers: Record<string, string>;
+  }) {
+    await call(
+      `${questionsPath(input)}/${encodeURIComponent(input.id)}`,
+      post({ answers: input.answers }),
+    );
   },
 
   async ask(input: { machine: string; session: string; question: string }) {

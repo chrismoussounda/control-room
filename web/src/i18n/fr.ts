@@ -156,6 +156,16 @@ export const fr = {
       stopped: "Cette réponse a été arrêtée.",
       failed: "La réponse n'a pas pu être lue. Regardez dans le terminal.",
     },
+    questions: {
+      title: "Questions de Claude",
+      noAnswer: "Sans réponse",
+      several: "Plusieurs réponses possibles",
+      own: "Ou avec vos mots",
+      send: "Envoyer la réponse",
+      sendAll: "Envoyer les réponses",
+      sending: "Envoi…",
+      failed: "Pas envoyé : la question a peut-être déjà reçu une réponse.",
+    },
     commands: {
       title: "Commandes",
       loading: "Lecture des commandes…",

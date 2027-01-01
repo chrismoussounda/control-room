@@ -78,6 +78,25 @@ Put the hooks in only once the agent has the `busy-hook` command: an older one r
 
 `hub enrol` and `hub passkey` print a one-time code from the console, for a machine or for a new device, when no signed-in page is at hand.
 
+## Answer questions from the conversation
+
+With this hook in the `settings.json` of every profile folder, the questions of a session show in its conversation with all their choices, also for a session opened by hand:
+
+```json
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe question-hook", "timeout": 86400 }]
+      }
+    ]
+  }
+}
+```
+
+The question stays in the terminal too, and the first answer counts. Put the hook in only once the agent has the command.
+
 ## Heavy jobs
 
 Builds and test suites of several sessions can run together as long as the machine's memory allows. Start them through the agent:

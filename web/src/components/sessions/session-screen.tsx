@@ -3,6 +3,7 @@ import { ArrowDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAsked } from "@/hooks/use-asked";
 import { useOpenDialog } from "@/hooks/use-open-dialog";
 import { useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
 import { OpenDialog } from "./open-dialog";
+import { QuestionForm } from "./question-form";
 import { ReplyBar } from "./reply-bar";
 import { SentMessages } from "./sent-messages";
 import { SharedWork } from "./shared-work";
@@ -36,6 +38,8 @@ export function SessionScreen({
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
   const { dialog, ...answering } = useOpenDialog(machineId, session);
+  const form = useAsked(machineId, session);
+  const { asked } = form;
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const sent = useSentMessages(
     machineId,
@@ -47,7 +51,7 @@ export function SessionScreen({
     messages.entries[0]?.message.id,
     messages.conversation?.to,
     messages.entries,
-    `${Boolean(work) || session?.status} ${session?.terminalId} ${sent.length} ${Boolean(dialog)}`,
+    `${Boolean(work) || session?.status} ${session?.terminalId} ${sent.length} ${Boolean(dialog)} ${asked?.id}`,
   );
   const takeOver = useTakeOver(machineId, id, session);
   const waiting = session?.status === "waiting";
@@ -157,7 +161,14 @@ export function SessionScreen({
         </p>
       ) : (
         <MessageList
-          entries={messages.entries}
+          entries={
+            asked
+              ? messages.entries.filter(
+                  ({ message, result }) =>
+                    result || message.questions.length === 0,
+                )
+              : messages.entries
+          }
           folder={session?.cwd ?? ""}
           from={messages.from}
           workingSince={work?.since}
@@ -172,20 +183,24 @@ export function SessionScreen({
         </p>
       )}
       {dialog && <OpenDialog dialog={dialog} {...answering} />}
-      {!dialog && waiting && (session.waitingFor || unseenRequest) && (
-        <div className="mb-4 border-l-2 border-primary pl-3 break-words">
-          <p className="font-semibold">{session.waitingFor}</p>
-          {unseenRequest && (
-            <p className="text-sm">
-              {t(
-                session.terminalId
-                  ? "conversation.unseenInTerminal"
-                  : "conversation.unseen",
-              )}
-            </p>
-          )}
-        </div>
-      )}
+      {asked && <QuestionForm key={asked.id} asked={asked} form={form} />}
+      {!dialog &&
+        !asked &&
+        waiting &&
+        (session.waitingFor || unseenRequest) && (
+          <div className="mb-4 border-l-2 border-primary pl-3 break-words">
+            <p className="font-semibold">{session.waitingFor}</p>
+            {unseenRequest && (
+              <p className="text-sm">
+                {t(
+                  session.terminalId
+                    ? "conversation.unseenInTerminal"
+                    : "conversation.unseen",
+                )}
+              </p>
+            )}
+          </div>
+        )}
       <div
         ref={barRef}
         className={cn(
@@ -204,7 +219,7 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && session.status && !dialog && (
+        {session?.terminalId && session.status && !dialog && !asked && (
           <ReplyBar
             machineId={machineId}
             session={session}

@@ -158,6 +158,16 @@ export const en: typeof fr = {
       stopped: "This answer was stopped.",
       failed: "The answer could not be read. Look in the terminal.",
     },
+    questions: {
+      title: "Claude's questions",
+      noAnswer: "No answer",
+      several: "Several answers are possible",
+      own: "Or in your own words",
+      send: "Send the answer",
+      sendAll: "Send the answers",
+      sending: "Sending…",
+      failed: "Not sent: the question may have been answered elsewhere.",
+    },
     commands: {
       title: "Commands",
       loading: "Reading the commands…",

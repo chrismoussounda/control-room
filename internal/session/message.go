@@ -53,11 +53,13 @@ type Message struct {
 	Tool      string      `json:"tool,omitempty"`
 	Summary   string      `json:"summary,omitempty"`
 	Questions []Question  `json:"questions,omitempty"`
-	Error     bool        `json:"error,omitempty"`
-	Input     []Field     `json:"input,omitempty"`
-	Todos     []Todo      `json:"todos,omitempty"`
-	Patch     []Hunk      `json:"patch,omitempty"`
-	OpensTurn bool        `json:"opensTurn,omitempty"`
+	// By the text of its question.
+	Answers   map[string]string `json:"answers,omitempty"`
+	Error     bool              `json:"error,omitempty"`
+	Input     []Field           `json:"input,omitempty"`
+	Todos     []Todo            `json:"todos,omitempty"`
+	Patch     []Hunk            `json:"patch,omitempty"`
+	OpensTurn bool              `json:"opensTurn,omitempty"`
 	// Shared by the messages of one answer of the model, which all repeat its Tokens.
 	Response   string `json:"response,omitempty"`
 	Tokens     int    `json:"tokens,omitempty"`
@@ -160,6 +162,7 @@ func lineMessagesWithPictures(raw []byte, offset int64, most limits) []Message {
 			switch messages[i].Kind {
 			case MessageResult:
 				messages[i].addPatch(line.ToolUseResult, most)
+				messages[i].Answers = answersIn(line.ToolUseResult)
 			case MessageUser:
 				messages[i].OpensTurn = startsWork || !isCommand(line.Message.Content)
 			case MessageTask, MessagePeer:
@@ -361,4 +364,20 @@ func shorten(text string, limit int) (short string, cut bool) {
 		limit--
 	}
 	return text[:limit], true
+}
+
+func answersIn(result json.RawMessage) map[string]string {
+	var answered struct {
+		Questions []json.RawMessage `json:"questions"`
+		Answers   map[string]string `json:"answers"`
+	}
+	if json.Unmarshal(result, &answered) != nil || len(answered.Questions) == 0 || len(answered.Answers) == 0 {
+		return nil
+	}
+	answers := make(map[string]string, len(answered.Answers))
+	for question, answer := range answered.Answers {
+		question, _ = shorten(question, toolLimit)
+		answers[question], _ = shorten(answer, toolLimit)
+	}
+	return answers
 }

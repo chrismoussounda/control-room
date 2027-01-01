@@ -19,6 +19,7 @@ export const messageSchema = z.object({
   tool: z.string().optional(),
   summary: z.string().default(""),
   questions: z.array(questionSchema).default([]),
+  answers: z.record(z.string(), z.string()).default({}),
   error: z.boolean().default(false),
   input: z.array(z.object({ name: z.string(), value: z.string() })).default([]),
   todos: z

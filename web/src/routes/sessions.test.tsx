@@ -316,6 +316,91 @@ it("asks a side question apart from the conversation", async () => {
   expect(await screen.findByText("How many?")).toBeInTheDocument();
 });
 
+it("shows each question with its answer", async () => {
+  sessionAnswers((query) =>
+    query.has("after")
+      ? nothingNew
+      : {
+          ...latest,
+          messages: [
+            {
+              id: "50-0",
+              kind: "tool",
+              at,
+              toolId: "1",
+              tool: "AskUserQuestion",
+              questions: [{ question: "Which one?", options: ["Red", "Blue"] }],
+            },
+            {
+              id: "60-0",
+              kind: "result",
+              at,
+              toolId: "1",
+              text: "Your questions have been answered",
+              answers: { "Which one?": "Blue, dark" },
+            },
+          ],
+        },
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  expect(await screen.findByText("Blue, dark")).toBeInTheDocument();
+  expect(screen.getByText("Which one?")).toBeInTheDocument();
+  expect(screen.queryByText("Red")).toBeNull();
+  expect(screen.queryByText(/have been answered/)).toBeNull();
+});
+
+it("answers several questions at once without the terminal", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "waiting",
+    waitingFor: "input needed",
+  });
+  const sent: unknown[] = [];
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/questions", () =>
+      HttpResponse.json({
+        id: "q1",
+        questions: [
+          {
+            question: "Which colour?",
+            options: [{ label: "Red", description: "Warm" }, { label: "Blue" }],
+          },
+          {
+            question: "Which sizes?",
+            multiSelect: true,
+            options: [{ label: "S" }, { label: "M" }, { label: "L" }],
+          },
+        ],
+      }),
+    ),
+    http.post(
+      "*/api/machines/m1/sessions/a/questions/q1",
+      async ({ request }) => {
+        sent.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  const form = await screen.findByRole("form", { name: "Claude's questions" });
+  const button = within(form).getByRole("button", { name: "Send the answers" });
+  await userEvent.click(within(form).getByRole("button", { name: /^L/ }));
+  await userEvent.click(within(form).getByRole("button", { name: /^S$/ }));
+  expect(button).toBeDisabled();
+  await userEvent.click(within(form).getByRole("button", { name: /^Red/ }));
+  await userEvent.type(
+    within(form).getByRole("textbox", { name: /Which colour/ }),
+    "Green",
+  );
+  await userEvent.click(button);
+  await waitFor(() =>
+    expect(sent).toEqual([
+      { answers: { "Which colour?": "Green", "Which sizes?": "S, L" } },
+    ]),
+  );
+});
+
 it("offers the commands while one is typed", async () => {
   sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
     status: "idle",
