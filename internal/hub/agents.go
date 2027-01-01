@@ -37,6 +37,7 @@ type enrolResponse struct {
 func (h *Hub) agentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/agents/enrol", h.enrol)
 	mux.HandleFunc("GET /api/agents/connect", h.connect)
+	mux.HandleFunc("POST /api/agents/messages/{machine}", h.passMessage)
 }
 
 func (h *Hub) enrol(w http.ResponseWriter, r *http.Request) {
@@ -86,19 +87,8 @@ func (h *Hub) enrol(w http.ResponseWriter, r *http.Request) {
 func (h *Hub) connect(w http.ResponseWriter, r *http.Request) {
 	h.linked.Add(1)
 	defer h.linked.Done()
-	token, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !found {
-		writeError(w, http.StatusUnauthorized, "a machine token is required")
-		return
-	}
-	machine, err := h.store.MachineByToken(r.Context(), auth.HashToken(token))
-	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusUnauthorized, "unknown machine token")
-		return
-	}
-	if err != nil {
-		slog.ErrorContext(r.Context(), "find the machine of a token", "error", err)
-		writeError(w, http.StatusInternalServerError, "could not check the machine token")
+	machine, ok := h.machineOf(w, r)
+	if !ok {
 		return
 	}
 	conn, err := relay.Accept(h.ctx, w, r)

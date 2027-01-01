@@ -41,6 +41,7 @@ type Deps struct {
 	Checks    CheckResults
 	Browser   SharedBrowser
 	Commands  CommandBook
+	Incoming  MessageTaker
 }
 
 func New(deps Deps) http.Handler {
@@ -81,6 +82,7 @@ func API(deps Deps) http.Handler {
 	questionRoutes(mux, deps)
 	browserRoutes(mux, deps)
 	commandRoutes(mux, deps)
+	incomingRoutes(mux, deps)
 	return mux
 }
 

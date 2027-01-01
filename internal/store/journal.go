@@ -16,6 +16,7 @@ const (
 	KindSessionTaken    = "session_taken"
 	KindApprovalYes     = "approval_yes"
 	KindApprovalNo      = "approval_no"
+	KindMessageSent     = "message_sent"
 
 	journalKept = 5000
 )

@@ -505,6 +505,7 @@ export const en: typeof fr = {
       terminal_closed: "Terminal closed",
       session_taken: "Session taken over",
       approval_yes: "Request accepted",
+      message_sent: "Message between sessions",
       approval_no: "Request refused",
     },
   },

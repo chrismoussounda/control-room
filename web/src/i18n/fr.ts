@@ -505,6 +505,7 @@ export const fr = {
       terminal_closed: "Terminal fermé",
       session_taken: "Session reprise en main",
       approval_yes: "Demande acceptée",
+      message_sent: "Message entre sessions",
       approval_no: "Demande refusée",
     },
   },

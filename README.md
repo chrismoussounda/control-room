@@ -166,6 +166,18 @@ bin/agent message -file note.md "name or id of the session"
 
 `agent sessions` lists the open sessions. The message goes in the inbox Claude Code opens for each session: a session at rest wakes up, one at work reads it between two steps. The command ends with an error when the conversation does not show the message within five seconds. A message is never the user's yes, and a session that asks for no permissions has its messages held until the user accepts them.
 
+A session of another machine linked to the same hub is reached as `machine/session`. The machine that receives decides, and nothing is open at first:
+
+```sh
+bin/agent message -open path/to/project
+bin/agent message "cloud/name of the session" "The build is ready"
+bin/agent message -close path/to/project
+```
+
+On a machine linked to several hubs, whose settings are in folders `regie`, `regie-vps` and so on, the command finds by itself the hub that knows the other machine.
+
+Two sessions can exchange 20 messages in ten minutes, both ways counted. The hub's journal keeps who wrote to whom, never the text.
+
 Claude Code documents the inbox but not the form of its messages, so a new version can break this command.
 
 ## Check a branch

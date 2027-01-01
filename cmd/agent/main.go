@@ -261,6 +261,7 @@ func newDeps(ctx context.Context, config string) (deps server.Deps, stop func(),
 		Checks:    openResults(config),
 		Browser:   browser.New(),
 		Commands:  &commands.Book{Sessions: lister.List, Spec: launcher.Spec, Ask: commands.AskClaude},
+		Incoming:  messageGate(lister, config),
 	}, terminals.CloseAll, nil
 }
 
