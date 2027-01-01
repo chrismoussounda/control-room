@@ -46,7 +46,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|question-hook|ask|check|best-profile|message> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|question-hook|rules-hook|ask|check|best-profile|message> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -73,6 +73,8 @@ func main() {
 		err = busyHook(flag.Args()[1:], os.Stdin, os.Stdout)
 	case "run":
 		err = runInTurn(ctx, flag.Args()[1:])
+	case "rules-hook":
+		err = rulesHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "question-hook":
 		err = questionHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "turn-hook":

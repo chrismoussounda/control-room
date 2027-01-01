@@ -168,7 +168,8 @@ func (r *reader) quoted(quote rune, escapes bool) {
 		case c == quote:
 			r.at++
 			return
-		case c == r.escape && escapes && r.at+1 < len(r.text):
+		// Bash keeps the backslash of "C:\Users".
+		case c == r.escape && escapes && r.at+1 < len(r.text) && (r.powershell || quote != '"' || strings.ContainsRune("$`\"\\\n", r.text[r.at+1])):
 			r.at++
 			r.add(r.text[r.at])
 		case quote == '"' && r.sees("$(") && !r.sees("$(("):

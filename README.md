@@ -115,6 +115,38 @@ With this hook in the `settings.json` of every profile folder, the questions of 
 
 The question stays in the terminal too, and the first answer counts. Put the hook in only once the agent has the command.
 
+## Rules of a project
+
+`rules.json`, beside the config of the agent, lists the rules each repository follows:
+
+```json
+{
+  "projects": {
+    "owner/repository": {
+      "rules": ["one-open-pull-request", "no-force-push", "no-ai-trailer"],
+      "block": false
+    }
+  }
+}
+```
+
+With this hook in the `settings.json` of every profile folder, each command is checked before it runs. The session and the user are warned, or the command is refused when `block` is true:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe rules-hook" }]
+      }
+    ]
+  }
+}
+```
+
+A repository that is not in the list is left alone.
+
 ## Heavy jobs
 
 Builds and test suites of several sessions can run together as long as the machine's memory allows. Start them through the agent:
