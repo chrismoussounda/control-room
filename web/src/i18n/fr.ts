@@ -203,6 +203,12 @@ export const fr = {
     go: "Aller",
     leave: "Le clavier écrit dans la page. Maj+Échap pour en sortir.",
     enlarge: "Agrandir",
+    reduce: "Réduire",
+    finger: {
+      title: "Ce que fait le doigt",
+      page: "Défiler la page",
+      view: "Bouger la vue",
+    },
     size: {
       title: "Taille de la page",
       phone: "Téléphone",

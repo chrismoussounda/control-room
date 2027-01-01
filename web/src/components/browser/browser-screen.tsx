@@ -8,6 +8,7 @@ import { useBrowserSpace, useSpaceLabel } from "@/hooks/use-browser-spaces";
 import { cn } from "@/lib/utils";
 import { BrowserKeys } from "./browser-keys";
 import { BrowserSize } from "./browser-size";
+import { BrowserView } from "./browser-view";
 
 export function BrowserScreen({
   machineId,
@@ -20,6 +21,7 @@ export function BrowserScreen({
   const space = useBrowserSpace(machineId, id);
   const label = useSpaceLabel();
   const { picture, state } = useBrowserPicture(machineId, id);
+  const [movesView, setMovesView] = useState(false);
   const yours = (space?.yours ?? false) && state !== "gone";
   const {
     act,
@@ -31,7 +33,10 @@ export function BrowserScreen({
     wheel,
     handlers,
     failure,
-  } = useBrowserControl(machineId, id, yours);
+  } = useBrowserControl(machineId, id, yours, {
+    pageHeight: space?.height,
+    fingerScrolls: !movesView,
+  });
   const [large, setLarge] = useState(false);
   const title = space ? label(space).title : t("browser.one");
 
@@ -52,7 +57,7 @@ export function BrowserScreen({
         </p>
       </div>
       {space && state !== "gone" && (
-        <div className="flex items-center gap-3 py-2">
+        <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 border-b border-rule bg-background px-4 py-2 md:mx-0 md:px-0">
           <p className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">
             {space.url}
           </p>
@@ -64,6 +69,16 @@ export function BrowserScreen({
           >
             {yours ? t("browser.give") : t("browser.take")}
           </Button>
+          <BrowserView
+            large={large}
+            // Enlarged, the page is wider than the screen: the finger first has to move over it.
+            enlarge={(next) => {
+              setLarge(next);
+              setMovesView(next);
+            }}
+            movesView={movesView}
+            setMovesView={yours ? setMovesView : undefined}
+          />
         </div>
       )}
       {failure && (
@@ -76,7 +91,9 @@ export function BrowserScreen({
           <div
             className={cn(
               "-mx-4 overflow-x-auto md:mx-0",
-              yours && "outline-2 outline-primary",
+              // Leaves room around it for a finger to scroll the app itself.
+              yours &&
+                "max-h-[65svh] overflow-y-auto outline-2 outline-primary md:max-h-none md:overflow-y-visible",
             )}
           >
             <img
@@ -89,20 +106,13 @@ export function BrowserScreen({
               className={cn(
                 "max-w-none select-none md:w-auto md:max-w-full",
                 large ? "w-[250%]" : "w-full",
-                // Sideways, a finger moves the enlarged picture; up and down, it scrolls the page inside.
-                yours && "cursor-crosshair touch-pan-x",
+                yours && "cursor-crosshair",
+                // Sideways, a finger still moves the enlarged picture.
+                yours && !movesView && "touch-pan-x",
               )}
               {...handlers}
             />
           </div>
-          <button
-            type="button"
-            aria-pressed={large}
-            className="min-h-11 self-end text-sm underline underline-offset-4 md:hidden"
-            onClick={() => setLarge(!large)}
-          >
-            {t("browser.enlarge")}
-          </button>
         </>
       )}
       {yours && space?.width && space.height && (

@@ -30,11 +30,11 @@ export function BrowserPanel() {
               <Link
                 to="/machines/$machineId/browser/$id"
                 params={{ machineId: space.machine.id, id: space.id }}
-                className="min-w-0 flex-1 py-3 font-semibold break-words underline-offset-4 hover:underline"
+                className="min-w-0 flex-1 basis-48 py-3 font-semibold break-words underline-offset-4 hover:underline"
               >
                 {title}
               </Link>
-              <span className="min-w-0 truncate font-mono text-sm text-muted-foreground">
+              <span className="max-w-full min-w-0 truncate font-mono text-sm text-muted-foreground">
                 {site}
               </span>
               {several && (

@@ -159,11 +159,10 @@ it("scrolls the page with a finger and types with the keyboard", async () => {
     clientY: 90,
     isPrimary: true,
   });
-  fireEvent.pointerUp(picture, {
-    clientX: 100,
-    clientY: 40,
-    pointerType: "touch",
-  });
+  const touch = { clientX: 100, pointerType: "touch", isPrimary: true };
+  fireEvent.pointerMove(picture, { ...touch, clientY: 85 });
+  fireEvent.pointerMove(picture, { ...touch, clientY: 40 });
+  fireEvent.pointerUp(picture, { ...touch, clientY: 40 });
   fireEvent.pointerDown(picture, {
     clientX: 100,
     clientY: 90,
@@ -192,6 +191,31 @@ it("scrolls the page with a finger and types with the keyboard", async () => {
     { do: "key", value: "Shift+Tab" },
   ]);
   expect(actions[0]).toMatchObject({ x: 0.5, y: 0.9 });
+});
+
+it("lets a finger move the enlarged view instead of the page", async () => {
+  const actions = browserAnswers({ ...space, yours: true });
+  const user = userEvent.setup();
+  renderApp("/machines/m1/browser/s1");
+  const picture = await screen.findByRole("img");
+  const page = await screen.findByRole("button", { name: "Scroll the page" });
+  const view = screen.getByRole("button", { name: "Move the view" });
+  expect(page).toHaveAttribute("aria-pressed", "true");
+  expect(picture).toHaveClass("touch-pan-x");
+
+  await user.click(screen.getByRole("button", { name: "Enlarge" }));
+  expect(view).toHaveAttribute("aria-pressed", "true");
+  expect(picture).not.toHaveClass("touch-pan-x");
+  const touch = { clientX: 100, pointerType: "touch", isPrimary: true };
+  fireEvent.pointerDown(picture, { ...touch, clientY: 90 });
+  fireEvent.pointerMove(picture, { ...touch, clientY: 40 });
+  fireEvent.pointerUp(picture, { ...touch, clientY: 40 });
+  expect(actions).toEqual([]);
+
+  await user.click(page);
+  expect(picture).toHaveClass("touch-pan-x");
+  await user.click(screen.getByRole("button", { name: "Reduce" }));
+  expect(page).toHaveAttribute("aria-pressed", "true");
 });
 
 it("says when the session has taken control back, and when the space closes", async () => {
