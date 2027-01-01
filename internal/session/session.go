@@ -26,6 +26,9 @@ const (
 // WaitingForInput is what Claude Code says of a question, as opposed to a permission.
 const WaitingForInput = "input needed"
 
+// Claude Code also says it of a dialog of its own, such as the one on an old conversation.
+const WaitingForDialog = "dialog open"
+
 type Session struct {
 	Profile       string        `json:"profile"`
 	PID           int           `json:"pid"`

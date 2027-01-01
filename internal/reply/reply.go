@@ -153,7 +153,7 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
 			return ErrNotAtWork
 		}
-	} else if held.Status != session.StatusWaiting || held.WaitingFor != session.WaitingForInput || !held.StatusSince.Equal(since) {
+	} else if !held.StatusSince.Equal(since) || !s.accepts(held, choice) {
 		return ErrAnswered
 	}
 	if choice == sendNow {

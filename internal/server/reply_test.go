@@ -71,3 +71,24 @@ func TestModeEndpoint(t *testing.T) {
 		}
 	}
 }
+
+func (f fakeReplier) Dialog(context.Context, string) (reply.Dialog, error) {
+	return reply.Dialog{Text: "Resume?", Options: []reply.Option{{Label: "Resume"}}}, f.err
+}
+
+func TestDialogEndpoint(t *testing.T) {
+	for _, tt := range []struct {
+		err    error
+		status int
+		want   string
+	}{
+		{nil, http.StatusOK, `"options":[{"label":"Resume"}]`},
+		{reply.ErrNoDialog, http.StatusConflict, "no dialog"},
+	} {
+		rec := httptest.NewRecorder()
+		API(Deps{Reply: fakeReplier{tt.err}}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/sessions/abc/dialog", nil))
+		if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.want) {
+			t.Errorf("status %d, body %s", rec.Code, rec.Body)
+		}
+	}
+}

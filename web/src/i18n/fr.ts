@@ -145,6 +145,8 @@ export const fr = {
       offline: "Cette machine est hors ligne.",
       agent: "La machine n'a pas pu reprendre la session.",
     },
+    dialogFailed:
+      "Ce choix n'a pas été envoyé. Ouvrez le terminal pour répondre.",
     unseen:
       "Claude Code n'a pas encore écrit sa demande dans la conversation : elle se lit dans la fenêtre où la session est ouverte.",
     unseenInTerminal:

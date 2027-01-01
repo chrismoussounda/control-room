@@ -147,6 +147,7 @@ export const en: typeof fr = {
       offline: "This machine is offline.",
       agent: "The machine could not take over the session.",
     },
+    dialogFailed: "This choice was not sent. Open the terminal to answer.",
     unseen:
       "Claude Code has not written its request to the conversation yet: read it in the window where the session is open.",
     unseenInTerminal:

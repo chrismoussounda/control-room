@@ -4,6 +4,7 @@ import {
   type Message,
   type MessagePage,
 } from "@/lib/message-schema";
+import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
 import { call, machinePath, post } from "./http";
@@ -18,7 +19,8 @@ export type ConversationSource = {
   transcript: string;
 };
 
-export type QuickChoice = "1" | "2" | "3" | "4" | "enter";
+export const quickChoices = ["1", "2", "3", "4"] as const;
+export type QuickChoice = (typeof quickChoices)[number] | "enter";
 
 const reply = (machine: string, session: string, body: unknown) =>
   call(
@@ -105,6 +107,16 @@ export const sessionsApi = {
       choice: "now",
       since: input.since,
     });
+  },
+
+  async dialog(input: {
+    machine: string;
+    session: string;
+  }): Promise<OpenDialog> {
+    const response = await call(
+      `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/dialog`,
+    );
+    return openDialogSchema.parse(await response.json());
   },
 
   async mode(input: { machine: string; session: string }): Promise<Mode> {

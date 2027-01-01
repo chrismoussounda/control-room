@@ -223,6 +223,50 @@ it("shows the question a session waits on, and leads to its terminal", async () 
   );
 });
 
+it("answers the dialog Claude Code opens on an old conversation", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "waiting",
+    waitingFor: "dialog open",
+    terminalId: "t1",
+  });
+  const sent: unknown[] = [];
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/dialog", () =>
+      HttpResponse.json({
+        text: "Resume this conversation?",
+        options: [
+          { label: "Resume" },
+          { label: "Start a new conversation", about: "Claude can look it up" },
+        ],
+        since: session.statusSince,
+      }),
+    ),
+    http.post("*/api/machines/m1/sessions/a/reply", async ({ request }) => {
+      sent.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  expect(
+    await screen.findByText("Resume this conversation?"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("dialog open")).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: "See the choices in the terminal" }),
+  ).toBeNull();
+  const second = screen.getByRole("button", {
+    name: /^Start a new conversation/,
+  });
+  await userEvent.click(second);
+  await waitFor(() =>
+    expect(sent).toEqual([
+      { choice: "2", since: new Date(session.statusSince).toISOString() },
+    ]),
+  );
+  expect(second).toBeDisabled();
+});
+
 it("says where to read a question that is not in the conversation yet", async () => {
   sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
     status: "waiting",

@@ -3,6 +3,7 @@ import { ArrowDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOpenDialog } from "@/hooks/use-open-dialog";
 import { useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
 import { useSentMessages } from "@/hooks/use-sent-messages";
@@ -13,6 +14,7 @@ import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { MessageList } from "./message-list";
+import { OpenDialog } from "./open-dialog";
 import { ReplyBar } from "./reply-bar";
 import { SentMessages } from "./sent-messages";
 import { SharedWork } from "./shared-work";
@@ -33,6 +35,7 @@ export function SessionScreen({
   const sharedWork = useSharedWork();
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
+  const { dialog, ...answering } = useOpenDialog(machineId, session);
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const sent = useSentMessages(
     machineId,
@@ -44,7 +47,7 @@ export function SessionScreen({
     messages.entries[0]?.message.id,
     messages.conversation?.to,
     messages.entries,
-    `${Boolean(work) || session?.status} ${session?.terminalId} ${sent.length}`,
+    `${Boolean(work) || session?.status} ${session?.terminalId} ${sent.length} ${Boolean(dialog)}`,
   );
   const takeOver = useTakeOver(machineId, id, session);
   const waiting = session?.status === "waiting";
@@ -168,7 +171,8 @@ export function SessionScreen({
           {t("conversation.failed")}
         </p>
       )}
-      {waiting && (session.waitingFor || unseenRequest) && (
+      {dialog && <OpenDialog dialog={dialog} {...answering} />}
+      {!dialog && waiting && (session.waitingFor || unseenRequest) && (
         <div className="mb-4 border-l-2 border-primary pl-3 break-words">
           <p className="font-semibold">{session.waitingFor}</p>
           {unseenRequest && (
@@ -200,7 +204,7 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && session.status && (
+        {session?.terminalId && session.status && !dialog && (
           <ReplyBar
             machineId={machineId}
             session={session}

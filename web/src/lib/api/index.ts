@@ -12,6 +12,7 @@ export { pushApi } from "./push";
 export {
   sessionsApi,
   type ConversationSource,
+  quickChoices,
   type QuickChoice,
 } from "./sessions";
 export { terminalsApi } from "./terminals";
