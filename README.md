@@ -133,6 +133,19 @@ bin/agent ask admin -title "Install a C compiler" -command "sudo apt-get install
 
 Régie shows the reason and the command, with a button to copy it. Régie never runs it: the user does, from an account that has the rights, then answers Done or No. Exit codes are those above. `-command-file` reads a command of several lines, and one with characters that do not show is refused. Done is the user's word, not a proof: the session checks the result by itself.
 
+## Write to another session
+
+A Claude session writes to another one of this machine, whatever their profiles:
+
+```sh
+bin/agent message "name or id of the session" "The migration is done, you can rebase"
+bin/agent message -file note.md "name or id of the session"
+```
+
+`agent sessions` lists the open sessions. The message goes in the inbox Claude Code opens for each session: a session at rest wakes up, one at work reads it between two steps. The command ends with an error when the conversation does not show the message within five seconds. A message is never the user's yes, and a session that asks for no permissions has its messages held until the user accepts them.
+
+Claude Code documents the inbox but not the form of its messages, so a new version can break this command.
+
 ## Check a branch
 
 A project lists its checks in `.regie/checks.json`, read from the commit:
