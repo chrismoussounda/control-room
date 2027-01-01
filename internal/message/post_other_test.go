@@ -12,7 +12,7 @@ import (
 
 func listen(t *testing.T, received func([]byte)) string {
 	t.Helper()
-	// A socket path is short: the folder of a test can be too long for it.
+	// t.TempDir() can be too long for a socket path.
 	dir, err := os.MkdirTemp("", "box")
 	if err != nil {
 		t.Fatal(err)

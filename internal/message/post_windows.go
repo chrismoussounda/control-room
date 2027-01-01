@@ -15,7 +15,7 @@ import (
 const pipes = `\\.\pipe\`
 
 func post(ctx context.Context, inbox session.Inbox, data []byte) error {
-	// Any other path would be a file to overwrite, or another machine.
+	// Another path could overwrite a file or reach another machine.
 	if !strings.HasPrefix(inbox.Path, pipes) {
 		return session.ErrNoInbox
 	}

@@ -27,7 +27,7 @@ func listen(t *testing.T, received func([]byte)) string {
 	pipe := os.NewFile(uintptr(handle), path)
 	go func() {
 		defer func() { _ = pipe.Close() }()
-		// The sender can have come, and even left, before this line: what it wrote is still there.
+		// ERROR_NO_DATA: the sender has already closed, and its data can still be read.
 		err := windows.ConnectNamedPipe(handle, nil)
 		if err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) && !errors.Is(err, windows.ERROR_NO_DATA) {
 			return

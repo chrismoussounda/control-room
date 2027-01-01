@@ -13,7 +13,6 @@ import (
 	"github.com/chrismoussounda/control-room/internal/session"
 )
 
-// openSession shows in its conversation what comes with the right key, as Claude Code does.
 func openSession(t *testing.T, key string) Service {
 	t.Helper()
 	transcript := filepath.Join(t.TempDir(), "s.jsonl")

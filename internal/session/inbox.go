@@ -13,10 +13,8 @@ import (
 	"strings"
 )
 
-// ErrNoInbox tells that a session takes no messages: Claude Code opened none for it.
 var ErrNoInbox = errors.New("this session has no inbox")
 
-// Inbox is where a session takes the messages of others. The key stays on this machine.
 type Inbox struct {
 	Path string
 	Key  string
@@ -42,7 +40,7 @@ func (l Lister) Inbox(ctx context.Context, sessionID string) (Inbox, error) {
 	return Inbox{Path: found.Inbox, Key: inboxKey(filepath.Join(found.profileDir, "sessions"), found.record)}, nil
 }
 
-// inboxKey is empty when there is none: only Windows always asks for it.
+// Claude Code requires the key on Windows only.
 func inboxKey(sessionsDir string, r record) string {
 	files, err := os.ReadDir(sessionsDir)
 	if err != nil {
@@ -63,7 +61,7 @@ func inboxKey(sessionsDir string, r record) string {
 		if json.Unmarshal(data, &key) != nil || key.Token == "" {
 			continue
 		}
-		// Windows reuses pids: an older process can have left its key.
+		// Windows reuses pids.
 		if key.ProcStart != "" && r.ProcStart != "" && key.ProcStart != r.ProcStart {
 			continue
 		}
@@ -72,7 +70,6 @@ func inboxKey(sessionsDir string, r record) string {
 	return ""
 }
 
-// Transcript is the conversation file of an open session, empty when it has none yet.
 func (l Lister) Transcript(ctx context.Context, sessionID string) (string, error) {
 	open, err := l.open(ctx)
 	if err != nil {
@@ -88,7 +85,6 @@ func (l Lister) Transcript(ctx context.Context, sessionID string) (string, error
 
 const modeTail = 4 << 20
 
-// Bypasses tells whether a session was last seen going on without asking for permissions.
 func Bypasses(transcript string) bool {
 	file, err := os.Open(transcript) //nolint:gosec // the path comes from Transcript
 	if err != nil {
@@ -120,7 +116,6 @@ func Bypasses(transcript string) bool {
 	return false
 }
 
-// Named finds a session by its id or its name.
 func Named(sessions []Session, nameOrID string) (Session, error) {
 	var found []Session
 	for _, s := range sessions {

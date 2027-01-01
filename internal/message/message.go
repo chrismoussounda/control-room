@@ -1,4 +1,3 @@
-// Package message writes from one Claude session to another, whatever their profiles.
 package message
 
 import (
@@ -22,30 +21,24 @@ const (
 )
 
 var (
-	ErrInvalid = errors.New("this is not a message")
-	// ErrUnconfirmed tells that the message left and that the session does not show it: it may hold it
-	// for the user's yes, or refuse it.
+	ErrInvalid     = errors.New("this is not a message")
 	ErrUnconfirmed = errors.New("sent, but the session has not taken it: it may wait there for the user's yes")
 )
 
 type Message struct {
-	ID string
-	// From is the id of the session that writes, Name what the other one sees.
+	ID   string
 	From string
 	Name string
-	// Bypass tells that the sender works without asking for permissions: Claude Code then asks the user
-	// before it hands the message over.
+	// Claude Code holds the messages of a sender that bypasses permissions until the user accepts them.
 	Bypass bool
 	Text   string
-	// Answer is the command that answers, for the one who reads.
 	Answer string
 }
 
 type Service struct {
 	Inbox      func(ctx context.Context, sessionID string) (session.Inbox, error)
 	Transcript func(ctx context.Context, sessionID string) (string, error)
-	// Patience is how long the session has to show the message; zero for the usual time.
-	Patience time.Duration
+	Patience   time.Duration
 }
 
 func (s Service) Send(ctx context.Context, to string, m Message) error {
@@ -71,7 +64,7 @@ func address(m Message) string { return "regie:" + m.From + "/" + m.ID }
 
 var unsafeInName = strings.NewReplacer(`"`, "", "<", "", ">", "", "\n", " ", "\r", " ")
 
-// frames are the lines Claude Code 2.1.358 exchanges between sessions. Only the first is documented.
+// Seen in Claude Code 2.1.358; its docs only give the auth line.
 func frames(key string, m Message) []byte {
 	mode := ""
 	if m.Bypass {
@@ -96,7 +89,7 @@ func frames(key string, m Message) []byte {
 	return out.Bytes()
 }
 
-// confirm waits for the message in the conversation: the inbox answers nothing, even to a wrong key.
+// The inbox never answers, even to a wrong key.
 func (s Service) confirm(ctx context.Context, to, transcript string, from int64, mark string) error {
 	wait := s.Patience
 	if wait == 0 {
