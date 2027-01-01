@@ -338,7 +338,16 @@ func enrol(ctx context.Context, args []string) error {
 func projectFlags(flags *flag.FlagSet) func() projects.Finder {
 	root := flags.String("projects", "", "folder that holds your projects, to show their handoff, branch and pull requests; none without it")
 	only := flags.String("only", "", "names of the only projects to show, separated by commas")
-	return func() projects.Finder { return projects.Finder{Root: *root, Only: projects.Names(*only)} }
+	return func() projects.Finder {
+		names := projects.Names(*only)
+		flags.Visit(func(given *flag.Flag) {
+			// Given without a name, by a variable that is not set for example, it must not show everything.
+			if given.Name == "only" && len(names) == 0 {
+				names = []string{""}
+			}
+		})
+		return projects.Finder{Root: *root, Only: names}
+	}
 }
 
 func connectFlags() (flags *flag.FlagSet, config *string, quiet *bool, finder func() projects.Finder) {
