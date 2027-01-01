@@ -114,6 +114,7 @@ export const fr = {
       interrupt: "Interrompre",
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",
+      now: "Envoyer maintenant",
       failure: {
         changed: "Pas envoyé : la session vient d'avancer. Relisez-la d'abord.",
         typed:

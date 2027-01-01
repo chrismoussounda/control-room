@@ -115,6 +115,7 @@ export const en: typeof fr = {
       interrupt: "Interrupt",
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",
+      now: "Send now",
       failure: {
         changed:
           "Not sent: the session has just moved on. Read it again first.",

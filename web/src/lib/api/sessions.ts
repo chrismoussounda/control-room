@@ -96,6 +96,14 @@ export const sessionsApi = {
     });
   },
 
+  // What the user has sent while Claude works goes out without waiting for a pause.
+  async sendNow(input: { machine: string; session: string; since: Date }) {
+    await reply(input.machine, input.session, {
+      choice: "now",
+      since: input.since,
+    });
+  },
+
   async takeOver(input: {
     machine: string;
     session: string;

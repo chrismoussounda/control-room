@@ -88,11 +88,13 @@ export function ReplyBar({
             onKeyDown={(event) => {
               // A phone's keyboard has no Shift+Enter: there, Enter is a new line.
               if (phone || event.key !== "Enter" || event.shiftKey) return;
+              const now = event.ctrlKey || event.metaKey;
               // Safari ends the composition before the Enter that accepts a word: only 229 marks it.
               if (event.nativeEvent.isComposing || event.keyCode === 229)
                 return;
               event.preventDefault();
-              reply.send();
+              if (now && reply.queued && !reply.canSend) reply.sendNow();
+              else reply.send({ now });
             }}
           />
           {interrupt.offered && (
@@ -111,9 +113,19 @@ export function ReplyBar({
         </form>
       )}
       {reply.queued && (
-        <p role="status" className="pb-2 text-sm text-muted-foreground">
-          {t("conversation.reply.queued")}
-        </p>
+        <div className="flex items-center justify-between gap-3 pb-2 text-sm">
+          <p role="status" className="text-muted-foreground">
+            {t("conversation.reply.queued")}
+          </p>
+          <button
+            type="button"
+            className="min-h-11 shrink-0 font-semibold underline underline-offset-4 disabled:opacity-50"
+            disabled={reply.isHurrying}
+            onClick={reply.sendNow}
+          >
+            {t("conversation.reply.now")}
+          </button>
+        </div>
       )}
     </>
   );

@@ -44,9 +44,12 @@ const enter = "\r"
 const (
 	escape    = "\x1b"
 	interrupt = "interrupt"
+	now       = "now"
+	// Ctrl+X Ctrl+S: Ctrl+Enter reaches a program in few terminals.
+	sendNow = "\x18\x13"
 )
 
-var choices = map[string]string{"1": "1", "2": "2", "3": "3", "4": "4", "enter": enter, interrupt: escape}
+var choices = map[string]string{"1": "1", "2": "2", "3": "3", "4": "4", "enter": enter, interrupt: escape, now: sendNow}
 
 const (
 	// Ctrl+U takes one line, then the line break before it.
@@ -145,13 +148,16 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	if err != nil {
 		return err
 	}
-	if choice == escape {
+	if choice == escape || choice == sendNow {
 		// On a session at rest, Escape twice opens the rewind menu.
 		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
 			return ErrNotAtWork
 		}
 	} else if held.Status != session.StatusWaiting || held.WaitingFor != session.WaitingForInput || !held.StatusSince.Equal(since) {
 		return ErrAnswered
+	}
+	if choice == sendNow {
+		return s.Type(held.TerminalID, []byte(choice))
 	}
 	// A second key, from another page, would reach what comes after this one.
 	if held.StatusSince.Equal(d.pressedFor) && time.Since(d.pressedAt) < keySettles {
