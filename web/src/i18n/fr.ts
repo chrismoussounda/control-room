@@ -290,6 +290,26 @@ export const fr = {
     minutes: "{{minutes}} min {{seconds}} s",
     hours: "{{hours}} h {{minutes}} min",
   },
+  changes: {
+    title: "Changements non enregistrés",
+    short: "Changements",
+    of: "{{project}} · non enregistrés",
+    again: "Relire",
+    reading: "Lecture…",
+    loading: "Lecture des changements",
+    failed: "Les changements de ce projet n'ont pas pu être lus.",
+    diffFailed: "Ces changements n'ont pas pu être lus.",
+    none: "Tout est enregistré dans un commit.",
+    noRepository: "Ce projet n'a pas de dépôt Git.",
+    files_one: "{{count}} fichier",
+    files_other: "{{count}} fichiers",
+    unread: "n'a pas pu être lu à temps",
+    cut: "Trop de changements : la suite n'est pas montrée.",
+    hidden_one:
+      "{{count}} fichier n'est pas montré : il peut contenir un secret.",
+    hidden_other:
+      "{{count}} fichiers ne sont pas montrés : ils peuvent contenir un secret.",
+  },
   files: {
     title: "Fichiers",
     send: "Envoyer",

@@ -69,6 +69,7 @@ bin/agent connect -projects C:/work
 - **Past conversations** lists the last 20 held in its folder, on the machine shown. Open one to read it, or **Resume** it in a terminal of the agent, on the profile with the most room among those that hold it.
   - A long conversation (half of the `-handoff` tokens of the [status line](hooks.md#limits-of-each-profile), or 100k without it) first offers to **write the handoff**, which costs less than going on with it. While its cache lasts, it opens on the profile that ran it.
   - When no profile has room left, nothing is opened.
+- **Changes not committed** shows, for each folder of the project and each worktree cut from it, the files that no commit holds, with their lines. Files that may hold a secret are counted, not shown.
 - **Files** reads, downloads or sends a file of up to 7 MB. It never replaces one, and names that usually hold secrets, such as `.env` or `*.key`, are not shown.
 - `-only shop,notes` shows these projects and no other.
 

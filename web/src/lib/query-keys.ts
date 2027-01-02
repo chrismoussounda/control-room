@@ -23,6 +23,10 @@ export const queryKeys = {
     ["files", folder] as const,
   file: (file: { machine: string; project: string; at: string }) =>
     ["file", file] as const,
+  changes: (machine: string, project: string) =>
+    ["changes", machine, project] as const,
+  changesDiff: (place: { machine: string; project: string; at: string }) =>
+    ["changes", place.machine, place.project, place.at] as const,
   pulls: (machine: string) => ["pulls", machine] as const,
   push: ["push"] as const,
   mode: (machine: string, session: string) =>
