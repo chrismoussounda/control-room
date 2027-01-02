@@ -93,6 +93,9 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 			h.record(r, store.KindTerminalClosed, r.PathValue("machine"), h.closed(r.PathValue("machine"), r.PathValue("terminal")))
 		}
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/subagents", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/subagents")
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/messages", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/messages?"+r.URL.Query().Encode())
 	})
