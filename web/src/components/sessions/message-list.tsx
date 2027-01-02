@@ -150,7 +150,7 @@ const Entry = memo(function Entry({
               aria-hidden
               className="size-4 shrink-0 group-open:rotate-90"
             />
-            {t("conversation.peer")}
+            {t(from.subagent ? "subagents.fromSession" : "conversation.peer")}
           </summary>
           <div className="border-l-2 pl-3 break-words whitespace-pre-wrap">
             {message.text}

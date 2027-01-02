@@ -9,6 +9,10 @@ import { asideSchema, type AsideExchange } from "@/lib/aside-schema";
 import { commandsResponseSchema, type Command } from "@/lib/command-schema";
 import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
+import {
+  subagentsResponseSchema,
+  type SubagentReport,
+} from "@/lib/subagent-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
 import { usageSchema, type Usage } from "@/lib/usage-schema";
 import { ApiError } from "./errors";
@@ -21,8 +25,15 @@ export type MessagePosition = { transcript: string } & (
 export type ConversationSource = {
   machine: string;
   session: string;
+  subagent?: string;
   transcript: string;
 };
+
+const ofSubagent = (subagent: string | undefined): Record<string, string> =>
+  subagent ? { subagent } : {};
+
+const sourceQuery = ({ transcript, subagent }: ConversationSource) =>
+  new URLSearchParams({ transcript, ...ofSubagent(subagent) });
 
 export const quickChoices = ["1", "2", "3", "4"] as const;
 export type QuickChoice = (typeof quickChoices)[number] | "enter";
@@ -44,20 +55,18 @@ const asidePath = (input: { machine: string; session: string }) =>
 
 export const sessionsApi = {
   pictureUrl(from: ConversationSource, message: string, index: number): string {
-    return `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/images/${encodeURIComponent(message)}/${index}?${new URLSearchParams({ transcript: from.transcript })}`;
+    return `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/images/${encodeURIComponent(message)}/${index}?${sourceQuery(from)}`;
   },
 
   async messages(input: {
     machine: string;
     session: string;
+    subagent?: string;
     at?: MessagePosition;
   }): Promise<MessagePage> {
-    const query = new URLSearchParams(
-      Object.entries(input.at ?? {}).map(([name, value]) => [
-        name,
-        String(value),
-      ]),
-    );
+    const query = new URLSearchParams(ofSubagent(input.subagent));
+    for (const [name, value] of Object.entries(input.at ?? {}))
+      query.set(name, String(value));
     const response = await call(
       `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/messages?${query}`,
     );
@@ -66,15 +75,21 @@ export const sessionsApi = {
 
   async wholeMessage(from: ConversationSource, id: string): Promise<Message> {
     const response = await call(
-      `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/messages/${encodeURIComponent(id)}?${new URLSearchParams({ transcript: from.transcript })}`,
+      `${machinePath(from.machine)}/sessions/${encodeURIComponent(from.session)}/messages/${encodeURIComponent(id)}?${sourceQuery(from)}`,
     );
     return messageSchema.parse(await response.json());
   },
 
   // The agent answers 202 when a question opened before it could press Enter on the typed text.
-  async say(input: { machine: string; session: string; text: string }) {
+  async say(input: {
+    machine: string;
+    session: string;
+    subagent?: string;
+    text: string;
+  }) {
     const response = await reply(input.machine, input.session, {
       text: input.text,
+      ...ofSubagent(input.subagent),
     });
     return { entered: response.status !== 202 };
   },
@@ -195,6 +210,22 @@ export const sessionsApi = {
       return usageSchema.parse(await response.json());
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  async subagents(input: {
+    machine: string;
+    session: string;
+  }): Promise<SubagentReport[]> {
+    try {
+      const response = await call(
+        `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/subagents`,
+      );
+      return subagentsResponseSchema.parse(await response.json()).subagents;
+    } catch (error) {
+      // An agent of before does not know the route.
+      if (error instanceof ApiError && error.status === 404) return [];
       throw error;
     }
   },

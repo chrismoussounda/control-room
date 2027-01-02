@@ -9,6 +9,7 @@ import {
 } from "@/lib/conversation";
 import { queryKeys } from "@/lib/query-keys";
 import { findSession } from "@/lib/session-order";
+import { subagentAddress } from "@/lib/subagent-place";
 import { useChannelStore } from "@/stores/channel";
 import { useSentStore } from "@/stores/sent-messages";
 
@@ -23,9 +24,13 @@ export type Held = {
   readDuring?: number;
 };
 
-export function useSessionMessages(machine: string, session: string) {
+export function useSessionMessages(
+  machine: string,
+  session: string,
+  subagent = "",
+) {
   const queryClient = useQueryClient();
-  const queryKey = queryKeys.messages(machine, session);
+  const queryKey = queryKeys.messages(machine, session, subagent);
   const held = () => queryClient.getQueryData<Held>(queryKey)?.conversation;
 
   // A query without data forgets its error at each new try, which would make the page blink: how the
@@ -42,6 +47,7 @@ export function useSessionMessages(machine: string, session: string) {
         const page = await sessionsApi.messages({
           machine,
           session,
+          subagent,
           at: from && { transcript: from.transcript, after: from.to },
         });
         // An older page may have come in meanwhile.
@@ -63,7 +69,8 @@ export function useSessionMessages(machine: string, session: string) {
       }
     },
     refetchInterval: () => {
-      const sent = useSentStore.getState().sent[`${machine}/${session}`] ?? [];
+      const talk = subagent ? subagentAddress({ session, subagent }) : session;
+      const sent = useSentStore.getState().sent[`${machine}/${talk}`] ?? [];
       return sent.some(({ sentAt }) => Date.now() - sentAt < awaitedFor)
         ? awaitingEvery
         : refreshEvery;
@@ -75,6 +82,7 @@ export function useSessionMessages(machine: string, session: string) {
       sessionsApi.messages({
         machine,
         session,
+        subagent,
         at: { transcript, before: from },
       }),
     onSuccess: (page) =>
@@ -93,8 +101,8 @@ export function useSessionMessages(machine: string, session: string) {
 
   const transcript = conversation?.transcript ?? "";
   const from = useMemo(
-    () => ({ machine, session, transcript }),
-    [machine, session, transcript],
+    () => ({ machine, session, subagent, transcript }),
+    [machine, session, subagent, transcript],
   );
 
   return {

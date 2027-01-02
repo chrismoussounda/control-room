@@ -265,6 +265,26 @@ export const fr = {
     peer: "Message d'un autre agent",
     compaction: "La conversation a été résumée jusqu'ici",
   },
+  subagents: {
+    title: "Sous-agents",
+    one: "Sous-agent",
+    running_one: "{{count}} au travail",
+    running_other: "{{count}} au travail",
+    more_one: "et {{count}} autre",
+    more_other: "et {{count}} autres",
+    state: { running: "Au travail", finished: "Terminé", stopped: "Arrêté" },
+    fromSession: "Message de la session",
+    message: "Message à ce sous-agent",
+    empty: "Ce sous-agent n'a encore rien écrit.",
+    waiting: "La session attend votre réponse : ouvrez-la",
+    through: "La session transmet votre message, à son tour.",
+    failure: {
+      changed:
+        "Pas envoyé : la session pose une question, son terminal est trop petit, ou un autre sous-agent a la même description. Regardez la session.",
+      typed:
+        "Écrit dans le terminal mais pas envoyé : ce sous-agent vient peut-être de finir. Regardez le terminal.",
+    },
+  },
   duration: {
     seconds: "{{seconds}} s",
     minutes: "{{minutes}} min {{seconds}} s",

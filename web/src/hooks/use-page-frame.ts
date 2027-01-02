@@ -13,6 +13,6 @@ export function usePageFrame() {
     phone,
     onDesk: wide && isDeskPath(path),
     picker: !phone || path === "/" || path === "/projects",
-    footer: phone && !/\/(terminals|sessions|browser)\//.test(path),
+    footer: phone && !/\/(terminals|sessions|subagents|browser)\//.test(path),
   };
 }

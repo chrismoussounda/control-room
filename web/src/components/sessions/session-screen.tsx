@@ -9,6 +9,7 @@ import { useSentMessages } from "@/hooks/use-sent-messages";
 import { useSharedWork } from "@/hooks/use-shared-work";
 import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import { useSubagents } from "@/hooks/use-subagents";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { useWaitingLabel } from "@/hooks/use-waiting-label";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { PageHead } from "@/components/layout/page-head";
 import { QuestionForm } from "./question-form";
 import { ReplyBar } from "./reply-bar";
 import { SentMessages } from "./sent-messages";
+import { SubagentList } from "./subagent-list";
 import { SharedWork } from "./shared-work";
 import { WorkLine } from "./work-line";
 
@@ -42,6 +44,7 @@ export function SessionScreen({
   const sharedWork = useSharedWork();
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
+  const { subagents } = useSubagents(machineId, id, session);
   const { dialog, ...answering } = useOpenDialog(machineId, session);
   const form = useAsked(machineId, session);
   const { asked } = form;
@@ -133,6 +136,11 @@ export function SessionScreen({
             className="basis-full pb-2 group-data-back/head:pl-3"
           />
         )}
+        <SubagentList
+          machineId={machineId}
+          session={id}
+          subagents={subagents}
+        />
         {(takeOver.armed || takeOver.failure) && (
           <p
             role="alert"

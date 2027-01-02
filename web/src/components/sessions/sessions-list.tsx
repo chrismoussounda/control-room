@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { SectionHeading } from "@/components/layout/section-heading";
 import type { useSessionGroups } from "@/hooks/use-session-groups";
 import { cn } from "@/lib/utils";
+import { RunningSubagents } from "./running-subagents";
 import { SessionMark } from "./session-mark";
 import { SharedWork } from "./shared-work";
 
@@ -104,6 +105,10 @@ export function SessionsList({
               <SharedWork
                 notes={row.shared}
                 className="col-span-2 col-start-2"
+              />
+              <RunningSubagents
+                subagents={row.subagents}
+                className="col-span-full col-start-2"
               />
             </li>
           ))}
