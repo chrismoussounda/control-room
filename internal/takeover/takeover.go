@@ -27,8 +27,10 @@ type Service struct {
 		Spec(req terminal.Request) (terminal.Spec, error)
 	}
 	Terminals *terminal.Manager
+	Past      func(ctx context.Context, folder, sessionID string) (session.Past, error)
 
-	mu sync.Mutex
+	mu      sync.Mutex
+	resumed map[string]string
 }
 
 type Request struct {

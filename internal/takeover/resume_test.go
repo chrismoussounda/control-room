@@ -1,0 +1,44 @@
+package takeover
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/chrismoussounda/control-room/internal/session"
+	"github.com/chrismoussounda/control-room/internal/terminal"
+)
+
+func TestResumeOpensAPastConversationOnce(t *testing.T) {
+	f := newFixture(t, session.Original{}, nil)
+	f.Past = func(_ context.Context, folder, id string) (session.Past, error) {
+		return session.Past{ID: id, Dir: folder + "/web", Profiles: []string{"claude-1", "claude-2"}}, nil
+	}
+	if _, _, err := f.Resume(t.Context(), "/work", "abc", ResumeRequest{Profile: "claude-3"}); !errors.Is(err, terminal.ErrInvalidRequest) {
+		t.Fatalf("a profile without the conversation: %v", err)
+	}
+	first, started, err := f.Resume(t.Context(), "/work", "abc", ResumeRequest{Profile: "claude-2", Cols: 90, Rows: 20})
+	if err != nil || !started {
+		t.Fatalf("started %t, %v", started, err)
+	}
+	want := terminal.Request{Kind: terminal.KindClaude, Profile: "claude-2", Cwd: "/work/web", Resume: "abc", Cols: 90, Rows: 20}
+	if f.asked != want || len(f.ended) != 0 {
+		t.Errorf("asked %+v, ended %v", f.asked, f.ended)
+	}
+	if again, started, err := f.Resume(t.Context(), "/work", "abc", ResumeRequest{Profile: "claude-2"}); err != nil || started || again.ID != first.ID {
+		t.Errorf("a second press: %+v, started %t, %v", again, started, err)
+	}
+}
+
+func TestResumeLeavesAnOpenSessionAlone(t *testing.T) {
+	f := newFixture(t, session.Original{}, nil)
+	f.Past = func(context.Context, string, string) (session.Past, error) {
+		return session.Past{}, session.ErrStillOpen
+	}
+	if _, _, err := f.Resume(t.Context(), "/work", "abc", ResumeRequest{Profile: "claude-1"}); !errors.Is(err, session.ErrStillOpen) {
+		t.Errorf("got %v", err)
+	}
+	if len(f.Terminals.List()) != 0 {
+		t.Error("a terminal was opened")
+	}
+}
