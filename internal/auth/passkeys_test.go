@@ -52,6 +52,12 @@ func newSite(t *testing.T) *site {
 	mux.Handle("GET /private", service.Require(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "in")
 	})))
+	mux.Handle("POST /ask", service.Require(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { service.Ask(w, r, "this") })))
+	mux.HandleFunc("POST /confirm", func(w http.ResponseWriter, r *http.Request) {
+		if about, ok := service.Confirmed(w, r); ok {
+			_, _ = io.WriteString(w, about)
+		}
+	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(func() {
 		srv.Close()
@@ -361,5 +367,73 @@ func TestJournalNamesAPasskeyWhoseOwnerHungUp(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Kind != store.KindPasskeyAdded {
 		t.Fatalf("journal = %+v", entries)
+	}
+}
+
+func (b *browser) assertion(path string) string {
+	b.t.Helper()
+	status, options := b.send(http.MethodPost, path, "")
+	if status != http.StatusOK {
+		b.t.Fatalf("%s = %d %s", path, status, options)
+	}
+	parsed, err := virtualwebauthn.ParseAssertionOptions(options)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return virtualwebauthn.CreateAssertionResponse(b.rp, b.device, b.key, *parsed)
+}
+
+func TestAConfirmationIsGivenOnceAndForItsOwnPurpose(t *testing.T) {
+	s := newSite(t)
+	b := s.browser()
+	if status := b.register(s.passkeyCode()); status != http.StatusNoContent {
+		t.Fatalf("registration = %d", status)
+	}
+	shown := b.assertion("/ask")
+	if status, body := b.send(http.MethodPost, "/confirm", shown); status != http.StatusOK || body != "this" {
+		t.Fatalf("confirmation = %d %s", status, body)
+	}
+	if status, _ := b.send(http.MethodPost, "/confirm", shown); status != http.StatusBadRequest {
+		t.Errorf("the same one again = %d", status)
+	}
+	if status, _ := b.send(http.MethodPost, "/confirm", b.assertion("/api/auth/login/begin")); status != http.StatusBadRequest {
+		t.Errorf("with a login = %d", status)
+	}
+	if status, _ := b.send(http.MethodPost, "/api/auth/login/finish", b.assertion("/ask")); status != http.StatusBadRequest {
+		t.Errorf("a login with a confirmation = %d", status)
+	}
+
+	old := b.assertion("/ask")
+	b.assertion("/ask")
+	if status, _ := b.send(http.MethodPost, "/confirm", old); status != http.StatusForbidden {
+		t.Errorf("the answer to another challenge = %d", status)
+	}
+	late := b.assertion("/ask")
+	s.clock.at = s.clock.at.Add(ceremonyLife + time.Second)
+	if status, _ := b.send(http.MethodPost, "/confirm", late); status != http.StatusBadRequest {
+		t.Errorf("too late = %d", status)
+	}
+	b.device.Options.UserNotVerified = true
+	if status, _ := b.send(http.MethodPost, "/confirm", b.assertion("/ask")); status != http.StatusForbidden {
+		t.Errorf("without the lock of the device = %d", status)
+	}
+	b.forgetLogin()
+	if status, _ := b.send(http.MethodPost, "/ask", ""); status != http.StatusUnauthorized {
+		t.Errorf("without a login = %d", status)
+	}
+}
+
+func TestLoginsDoNotPushAConfirmationOut(t *testing.T) {
+	s := newSite(t)
+	b := s.browser()
+	if status := b.register(s.passkeyCode()); status != http.StatusNoContent {
+		t.Fatalf("registration = %d", status)
+	}
+	shown := b.assertion("/ask")
+	for range ceremonyLimit + 1 {
+		s.browser().send(http.MethodPost, "/api/auth/login/begin", "")
+	}
+	if status, _ := b.send(http.MethodPost, "/confirm", shown); status != http.StatusOK {
+		t.Errorf("confirmation = %d", status)
 	}
 }

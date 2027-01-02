@@ -19,6 +19,8 @@ type Given struct {
 	Commit string    `json:"commit"`
 	Base   string    `json:"base,omitempty"`
 	At     time.Time `json:"at"`
+	// Passkey is false for what was given before a passkey was wanted.
+	Passkey bool `json:"passkey,omitempty"`
 }
 
 // Without a branch or a base, any will do.
@@ -28,13 +30,13 @@ func (b *Book) HasYes(action Action, commit, branch, base string) (bool, error) 
 		return false, fmt.Errorf("read the answers: %w", err)
 	}
 	return slices.ContainsFunc(given, func(one Given) bool {
-		return one.Action == action && one.Commit == commit && (branch == "" || one.Branch == branch) && (base == "" || one.Base == base) && time.Since(one.At) < givenFor
+		return one.Action == action && (one.Passkey || !action.NeedsPasskey()) && one.Commit == commit && (branch == "" || one.Branch == branch) && (base == "" || one.Base == base) && time.Since(one.At) < givenFor
 	}), nil
 }
 
 // The last word counts: a no takes back the yes before it.
 func (b *Book) keep(ctx context.Context, request Request, answer Answer) error {
-	if request.Action == Admin {
+	if request.Commit == "" {
 		return nil
 	}
 	base := strings.TrimPrefix(request.Base, "origin/")
@@ -46,7 +48,7 @@ func (b *Book) keep(ctx context.Context, request Request, answer Answer) error {
 		if !answer.Yes {
 			return given
 		}
-		return append(given, Given{Action: request.Action, Branch: request.Branch, Commit: request.Commit, Base: base, At: answer.At})
+		return append(given, Given{Action: request.Action, Branch: request.Branch, Commit: request.Commit, Base: base, At: answer.At, Passkey: answer.Passkey})
 	})
 	if err != nil {
 		return fmt.Errorf("keep the answer: %w", err)

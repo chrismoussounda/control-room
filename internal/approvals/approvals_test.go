@@ -77,11 +77,21 @@ func TestAYesIsKeptForItsCommit(t *testing.T) {
 	}
 }
 
+func TestAYesToAMergeGivenWithoutThePasskeyNoLongerCounts(t *testing.T) {
+	d := testDesk(t)
+	if err := d.keep(t.Context(), Request{Action: Merge, Place: Place{Commit: "c1"}}, Answer{Yes: true, At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := d.HasYes(Merge, "c1", "", ""); err != nil || got {
+		t.Errorf("%v, %v", got, err)
+	}
+}
+
 func TestAYesIsKeptForItsBase(t *testing.T) {
 	d := testDesk(t)
 	say := func(base string, yes bool) {
 		t.Helper()
-		if err := d.keep(t.Context(), Request{Action: Merge, Place: Place{Branch: "a", Commit: "c1", Base: base}}, Answer{Yes: yes, At: time.Now()}); err != nil {
+		if err := d.keep(t.Context(), Request{Action: Merge, Place: Place{Branch: "a", Commit: "c1", Base: base}}, Answer{Yes: yes, Passkey: yes, At: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}

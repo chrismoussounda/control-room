@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -68,13 +67,7 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/machines/{machine}/approvals/{approval}/checks/{at}/log", func(w http.ResponseWriter, r *http.Request) {
 		h.relayWhole(w, r, "", "/api/approvals/"+url.PathEscape(r.PathValue("approval"))+"/checks/"+url.PathEscape(r.PathValue("at"))+"/log")
 	})
-	mux.HandleFunc("POST /api/machines/{machine}/approvals/{approval}/answer", func(w http.ResponseWriter, r *http.Request) {
-		status, asked, answer := h.relay(w, r, "/api/approvals/"+url.PathEscape(r.PathValue("approval"))+"/answer")
-		if status == http.StatusOK {
-			kind, detail := answered(asked, answer)
-			h.record(r, kind, r.PathValue("machine"), detail)
-		}
-	})
+	h.answerRoutes(mux)
 	mux.HandleFunc("GET /api/machines/{machine}/absence", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/absence")
 	})
@@ -223,29 +216,6 @@ func (h *Hub) opened(machineID string, asked, answer []byte) string {
 		return info.Title
 	}
 	return info.Title + " in " + request.Cwd
-}
-
-func answered(asked, answer []byte) (kind, detail string) {
-	var given struct {
-		Yes bool `json:"yes"`
-	}
-	var request struct {
-		Action  string `json:"action"`
-		Title   string `json:"title"`
-		Project string `json:"project"`
-		Branch  string `json:"branch"`
-		Commit  string `json:"commit"`
-	}
-	_ = json.Unmarshal(asked, &given)
-	_ = json.Unmarshal(answer, &request)
-	kind = store.KindApprovalNo
-	if given.Yes {
-		kind = store.KindApprovalYes
-	}
-	if request.Commit == "" {
-		return kind, fmt.Sprintf("%s: %s in %s", request.Action, request.Title, request.Project)
-	}
-	return kind, fmt.Sprintf("%s %s at %.10s in %s", request.Action, request.Branch, request.Commit, request.Project)
 }
 
 // A terminal started before the hub did has only its id.

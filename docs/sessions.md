@@ -10,7 +10,7 @@ bin/agent ask pr -title "feat: search by name" -body-file pr.md
 bin/agent ask merge -base origin/main
 ```
 
-The request shows on the first page with its commits and its diff, and notifies your devices. Yes takes two presses, and a word can go with either answer.
+The request shows on the first page with its commits and its diff, and notifies your devices. Yes takes two presses, or your passkey for a merge, and a word can go with either answer.
 
 | Exit code | Meaning |
 |---|---|
@@ -33,6 +33,20 @@ Régie shows the reason and the command to copy, and never runs it: you do, then
 
 - `-command-file` reads a command of several lines. One with characters that do not show is refused.
 - Done is your word, not a proof: the session checks the result.
+
+## Ask before an action
+
+```sh
+bin/agent ask action -title "Reload the proxy" -command "sudo systemctl reload caddy" -body-file why.md
+```
+
+The same, but the session runs the command by itself after the yes: once, in the folder shown, and nothing else. `-body-file` says why, and how to go back.
+
+- The yes asks for your passkey each time, with the lock of your device. It counts for the request as the page showed it, once, for five minutes.
+- The answer goes back to the command that waits, never as a message.
+- Claude Code may still ask you, or refuse the command: this yes changes none of its settings.
+- Anyone who holds an open login can add a passkey or open a terminal: this confirms that the yes is meant, and does not replace signing out of a device you lose.
+- Update the hub before the agents, then reload the open pages: an older page cannot give this yes, and shows no request of a machine that has one.
 
 ## Write to another session
 

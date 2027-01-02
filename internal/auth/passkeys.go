@@ -39,9 +39,11 @@ type Config struct {
 }
 
 type ceremony struct {
-	data      webauthn.SessionData
-	register  bool
-	codeHash  []byte
+	data     webauthn.SessionData
+	register bool
+	codeHash []byte
+	// about is what a login already open asks the passkey for, and nothing else.
+	about     string
 	expiresAt time.Time
 }
 
@@ -269,6 +271,25 @@ func (s *Service) finishRegistration(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) beginLogin(w http.ResponseWriter, r *http.Request) {
+	s.challenge(w, r, ceremony{})
+}
+
+// Ask has the owner show their passkey again, for one thing only. The caller checks the login.
+func (s *Service) Ask(w http.ResponseWriter, r *http.Request, about string) {
+	s.challenge(w, r, ceremony{about: about})
+}
+
+// Confirmed gives what the passkey was asked for, once. When it was refused, the response is written.
+func (s *Service) Confirmed(w http.ResponseWriter, r *http.Request) (about string, ok bool) {
+	pending, found := s.take(r)
+	if !found || pending.about == "" {
+		writeError(w, http.StatusBadRequest, "no confirmation is in progress")
+		return "", false
+	}
+	return pending.about, s.shown(w, r, pending, http.StatusForbidden)
+}
+
+func (s *Service) challenge(w http.ResponseWriter, r *http.Request, asked ceremony) {
 	o, err := s.owner(r.Context())
 	if err != nil {
 		s.fail(w, r, "read the passkeys", err)
@@ -283,39 +304,46 @@ func (s *Service) beginLogin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, "begin a login", err)
 		return
 	}
-	s.keep(w, ceremony{data: *data})
+	asked.data = *data
+	s.keep(w, asked)
 	writeJSON(w, http.StatusOK, options)
 }
 
 func (s *Service) finishLogin(w http.ResponseWriter, r *http.Request) {
 	pending, found := s.take(r)
-	if !found || pending.register {
+	if !found || pending.register || pending.about != "" {
 		writeError(w, http.StatusBadRequest, "no login is in progress")
 		return
 	}
+	if s.shown(w, r, pending, http.StatusUnauthorized) {
+		s.signIn(w, r, store.KindLogin)
+	}
+}
+
+func (s *Service) shown(w http.ResponseWriter, r *http.Request, pending ceremony, refused int) bool {
 	o, err := s.owner(r.Context())
 	if err != nil {
 		s.fail(w, r, "read the passkeys", err)
-		return
+		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 	credential, err := s.web.FinishLogin(o, pending.data, r)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "the passkey was not accepted")
-		return
+		writeError(w, refused, "the passkey was not accepted")
+		return false
 	}
 	// A counter that went backwards means two devices hold this passkey; the library only flags it.
 	if credential.Authenticator.CloneWarning {
-		slog.WarnContext(r.Context(), "a passkey answered with an older counter, sign-in refused")
-		writeError(w, http.StatusUnauthorized, "the passkey was not accepted")
-		return
+		slog.WarnContext(r.Context(), "a passkey answered with an older counter and was refused")
+		writeError(w, refused, "the passkey was not accepted")
+		return false
 	}
 	if stored, err := json.Marshal(credential); err == nil {
 		if err := s.store.UpdatePasskey(r.Context(), credential.ID, stored); err != nil {
 			slog.ErrorContext(r.Context(), "update a passkey", "error", err)
 		}
 	}
-	s.signIn(w, r, store.KindLogin)
+	return true
 }
 
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request, kind string) {
@@ -372,8 +400,8 @@ func (s *Service) keep(w http.ResponseWriter, c ceremony) {
 			delete(s.ceremonies, key)
 			continue
 		}
-		// A registration has cost a code, so only logins, which are free to begin, give way.
-		if other.register {
+		// Only logins give way: anyone can begin one, the others take a code or an open login.
+		if other.register || other.about != "" {
 			continue
 		}
 		logins++
@@ -381,7 +409,7 @@ func (s *Service) keep(w http.ResponseWriter, c ceremony) {
 			oldest = key
 		}
 	}
-	if !c.register && logins >= ceremonyLimit {
+	if !c.register && c.about == "" && logins >= ceremonyLimit {
 		delete(s.ceremonies, oldest)
 	}
 	s.ceremonies[id] = c
