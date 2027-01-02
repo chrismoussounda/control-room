@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useBack } from "@/hooks/use-back";
+import { usePane } from "@/hooks/use-pane";
 import { cn } from "@/lib/utils";
 
 export function PageHead({
@@ -19,6 +20,7 @@ export function PageHead({
 }) {
   const { t } = useTranslation();
   const back = useBack();
+  const inPane = usePane() !== undefined;
 
   return (
     <div
@@ -40,16 +42,22 @@ export function PageHead({
           <ArrowLeft aria-hidden className="size-5" />
         </button>
       )}
-      <div className="min-w-0 flex-1 py-2">
+      <div
+        className={cn(
+          "min-w-0 flex-1 py-2",
+          inPane && "flex items-baseline gap-x-3",
+        )}
+      >
         <h1
           className={cn(
-            "font-heading text-lg leading-7 font-semibold",
+            "font-heading leading-7 font-semibold",
+            inPane ? "min-w-0 text-base" : "text-lg",
             oneLine ? "truncate" : "break-words",
           )}
         >
           {title}
         </h1>
-        {note}
+        {inPane ? <div className="max-w-1/2 shrink-0">{note}</div> : note}
       </div>
       {children}
     </div>
