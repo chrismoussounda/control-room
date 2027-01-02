@@ -412,6 +412,39 @@ export const fr = {
         "Le navigateur partagé n'a pas pu le faire, ou n'a pas encore fini.",
     },
   },
+  desk: {
+    column: "Sessions et outils",
+    sideBySide: "Côte à côte",
+    sideBySideHint:
+      "Afficher d'un coup toutes les sessions au travail ou en attente",
+    beside: "Ouvrir {{name}} à côté",
+    besideHint: "Ouvrir à côté (Alt-clic)",
+    newTab: "Nouvel onglet",
+    closeTab: "Fermer {{name}}",
+    maximize: "Agrandir",
+    restore: "Rétablir la disposition",
+    resizeColumn: "Largeur de la liste",
+    resizePanes: "Partage des panneaux",
+    start: "Choisissez une session à gauche, ou ouvrez un terminal.",
+    startHint:
+      "Alt-clic ouvre une session à côté de celle-ci. Glissez un onglet vers un bord pour partager l'espace.",
+    move: {
+      start:
+        "Déplacement de {{name}} : les flèches choisissent une place, Entrée dépose, Échap annule.",
+      impossible: "{{name}} ne peut pas être déplacé.",
+      target: "Place {{number}} sur {{count}} : {{place}}",
+      drop: "{{name}} déplacé.",
+      cancel: "{{name}} n'a pas été déplacé.",
+      places: {
+        left: "côté gauche",
+        right: "côté droit",
+        top: "haut",
+        bottom: "bas",
+        center: "dans ce panneau",
+        tabs: "parmi les onglets",
+      },
+    },
+  },
   terminals: {
     title: "Terminaux",
     one: "Terminal",

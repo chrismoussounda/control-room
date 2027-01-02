@@ -410,6 +410,38 @@ export const en: typeof fr = {
       action: "The shared browser could not do that, or has not finished yet.",
     },
   },
+  desk: {
+    column: "Sessions and tools",
+    sideBySide: "Side by side",
+    sideBySideHint: "Show every session at work or waiting at once",
+    beside: "Open {{name}} beside",
+    besideHint: "Open beside (Alt-click)",
+    newTab: "New tab",
+    closeTab: "Close {{name}}",
+    maximize: "Maximise",
+    restore: "Restore the layout",
+    resizeColumn: "Width of the list",
+    resizePanes: "Share of the panes",
+    start: "Choose a session on the left, or open a terminal.",
+    startHint:
+      "Alt-click opens a session beside this one. Drag a tab to an edge to split the space.",
+    move: {
+      start:
+        "Moving {{name}}: the arrows choose a place, Enter drops it, Escape cancels.",
+      impossible: "{{name}} cannot be moved.",
+      target: "Place {{number}} of {{count}}: {{place}}",
+      drop: "{{name}} moved.",
+      cancel: "{{name}} was not moved.",
+      places: {
+        left: "left side",
+        right: "right side",
+        top: "top",
+        bottom: "bottom",
+        center: "in this pane",
+        tabs: "among the tabs",
+      },
+    },
+  },
   terminals: {
     title: "Terminals",
     one: "Terminal",

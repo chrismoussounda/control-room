@@ -2,15 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { SectionHeading } from "@/components/layout/section-heading";
 import type { useSessionGroups } from "@/hooks/use-session-groups";
-import type { SessionGroup } from "@/lib/session-order";
 import { cn } from "@/lib/utils";
+import { SessionMark } from "./session-mark";
 import { SharedWork } from "./shared-work";
-
-const marks: Record<SessionGroup, string> = {
-  waiting: "bg-primary",
-  active: "rounded-full bg-running",
-  idle: "border border-muted-foreground",
-};
 
 export function SessionsList({
   groups,
@@ -35,12 +29,9 @@ export function SessionsList({
               key={row.key}
               className="grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 border-b py-3 @3xl/page:grid-cols-[0.5rem_minmax(0,1fr)_11rem_4rem_6rem]"
             >
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-2 size-2 self-start @3xl/page:mt-0 @3xl/page:self-center",
-                  marks[group],
-                )}
+              <SessionMark
+                group={group}
+                className="mt-2 self-start @3xl/page:mt-0 @3xl/page:self-center"
               />
               <div className="contents @3xl/page:block @3xl/page:min-w-0 @3xl/page:break-words">
                 <Link
@@ -57,7 +48,9 @@ export function SessionsList({
                   <span
                     className={cn(
                       "@3xl/page:ml-3 @3xl/page:text-base",
-                      waiting ? "text-foreground" : "@3xl/page:text-muted-foreground",
+                      waiting
+                        ? "text-foreground"
+                        : "@3xl/page:text-muted-foreground",
                     )}
                   >
                     {row.detail}

@@ -1,15 +1,17 @@
-import { useSyncExternalStore } from "react";
-import { phoneLayoutQuery } from "@/lib/layout";
+import { useCallback, useSyncExternalStore } from "react";
+import { deskLayoutQuery, phoneLayoutQuery } from "@/lib/layout";
 
-function subscribe(changed: () => void) {
-  const query = phoneLayoutQuery();
-  query?.addEventListener("change", changed);
-  return () => query?.removeEventListener("change", changed);
-}
-
-export function usePhoneLayout(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => phoneLayoutQuery()?.matches ?? false,
+function useLayout(queryOf: () => MediaQueryList | undefined): boolean {
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const query = queryOf();
+      query?.addEventListener("change", changed);
+      return () => query?.removeEventListener("change", changed);
+    },
+    [queryOf],
   );
+  return useSyncExternalStore(subscribe, () => queryOf()?.matches ?? false);
 }
+
+export const usePhoneLayout = () => useLayout(phoneLayoutQuery);
+export const useDeskLayout = () => useLayout(deskLayoutQuery);

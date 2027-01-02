@@ -38,11 +38,15 @@ export function useBrowserSpaces() {
   });
 }
 
-export function useBrowserSpace(machine: string, id: string) {
+export function useBrowserSpace(
+  machine: string,
+  id: string,
+  { watched = true } = {},
+) {
   const { data } = useQuery({
     queryKey: queryKeys.browser(machine),
     queryFn: () => browserApi.spaces(machine),
-    refetchInterval: refreshWatchedEvery,
+    refetchInterval: watched ? refreshWatchedEvery : refreshEvery,
   });
   return data?.find((space) => space.id === id);
 }

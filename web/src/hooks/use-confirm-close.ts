@@ -6,14 +6,14 @@ import { useTwoPress } from "./use-two-press";
 export function useConfirmClose(machine: string, id: string) {
   const navigate = useNavigate();
   const pane = usePane();
-  const close = useCloseTerminal();
+  const close = useCloseTerminal(pane?.close);
   const confirm = useTwoPress<true>();
 
   function press() {
     confirm.press(true, () =>
       close.mutate(
         { machine, id },
-        { onSuccess: () => (pane ? pane.close() : void navigate({ to: "/" })) },
+        pane ? {} : { onSuccess: () => void navigate({ to: "/" }) },
       ),
     );
   }

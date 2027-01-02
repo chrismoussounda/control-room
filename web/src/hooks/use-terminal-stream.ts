@@ -26,7 +26,9 @@ export type StreamState =
 
 export function useTerminalStream(machine: string, id: string) {
   const channel = useChannelStore((state) => state.channel);
-  const isActive = usePane()?.isActive;
+  const pane = usePane();
+  const isActive = pane?.isActive;
+  const active = pane?.active ?? false;
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<StreamState>("connecting");
   const [exitCode, setExitCode] = useState<number>();
@@ -207,6 +209,14 @@ export function useTerminalStream(machine: string, id: string) {
       terminal.dispose();
     };
   }, [channel, machine, id, isActive, holdCtrl]);
+
+  // Its pane can come into use without a press in it: from the list, or when another one closes.
+  useEffect(() => {
+    const own = containerRef.current?.closest("[data-tabset]");
+    if (!active || onTouchScreen() || own?.contains(document.activeElement))
+      return;
+    terminalRef.current?.focus();
+  }, [active]);
 
   return {
     containerRef,
