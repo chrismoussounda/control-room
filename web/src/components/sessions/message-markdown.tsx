@@ -33,6 +33,7 @@ const components: Components = {
 
 const blocks = cn(
   "min-w-0 break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+  "[&>blockquote]:max-w-[90ch] [&>ol]:max-w-[90ch] [&>p]:max-w-[90ch] [&>ul]:max-w-[90ch]",
   "[&_p]:my-3 [&_a]:underline [&_a]:underline-offset-4",
   "[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:font-heading [&_h1]:text-xl [&_h1]:font-semibold",
   "[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-semibold",
