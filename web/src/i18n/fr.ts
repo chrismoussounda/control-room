@@ -1,6 +1,8 @@
 export const fr = {
   app: {
     back: "Retour",
+    home: "Aller à l'accueil",
+    notFound: "Cette page n'existe pas.",
     name: "Régie",
     connected: "Connecté",
     disconnected: "Hub injoignable",

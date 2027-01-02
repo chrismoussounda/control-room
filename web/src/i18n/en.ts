@@ -3,6 +3,8 @@ import type { fr } from "./fr";
 export const en: typeof fr = {
   app: {
     back: "Back",
+    home: "Go to the home page",
+    notFound: "This page does not exist.",
     name: "Régie",
     connected: "Connected",
     disconnected: "Hub unreachable",

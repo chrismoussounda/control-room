@@ -17,6 +17,19 @@ it("shows the app name in the top bar", async () => {
   expect(await screen.findByRole("banner")).toHaveTextContent("Régie");
 });
 
+it("leads home from an address that has no page", async () => {
+  hubAnswers();
+
+  renderApp("/nowhere");
+
+  expect(
+    await screen.findByRole("heading", { name: "This page does not exist." }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Go to the home page" }),
+  ).toHaveAttribute("href", "/");
+});
+
 it("switches the language and the theme from the top bar", async () => {
   hubAnswers();
   const user = userEvent.setup();
