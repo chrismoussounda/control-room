@@ -164,11 +164,15 @@ const projectNameLimit = 200
 
 var notAlphanumeric = regexp.MustCompile(`[^a-zA-Z0-9]`)
 
-func isProjectOf(project, dir string) bool {
-	name := notAlphanumeric.ReplaceAllStringFunc(dir, func(char string) string {
+func projectName(dir string) string {
+	return notAlphanumeric.ReplaceAllStringFunc(dir, func(char string) string {
 		// Claude Code counts as JavaScript does: a character such as an emoji is two.
 		return strings.Repeat("-", len(utf16.Encode([]rune(char))))
 	})
+}
+
+func isProjectOf(project, dir string) bool {
+	name := projectName(dir)
 	if len(name) > projectNameLimit {
 		return len(project) > projectNameLimit && strings.EqualFold(name[:projectNameLimit], project[:projectNameLimit])
 	}
