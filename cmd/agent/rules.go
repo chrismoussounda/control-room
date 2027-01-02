@@ -38,6 +38,17 @@ func rulesHook(ctx context.Context, args []string, input io.Reader, output io.Wr
 		Path: filepath.Join(filepath.Dir(*config), "rules.json"), Repository: repositoryOf, Pulls: openPulls,
 		Remote: remoteOf, ByName: git.PushesByName, Commit: git.CommitOf, PullHead: pullHead, Branch: branchOf, HasYes: approvals.Beside(*config).HasYes,
 	}
+	if event.Name == "SessionStart" {
+		reminder, err := book.Remind(event)
+		if reminder == nil {
+			return err
+		}
+		if err != nil {
+			// Claude Code drops the answer of a hook that fails, and one file out of two is worth having.
+			fmt.Fprintln(os.Stderr, err)
+		}
+		return json.NewEncoder(output).Encode(reminder)
+	}
 	verdict, err := book.Judge(ctx, event)
 	if err != nil {
 		// A rule that cannot be checked must not stop every command.
