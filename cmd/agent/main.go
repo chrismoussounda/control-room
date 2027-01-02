@@ -218,7 +218,10 @@ func busyHook(args []string, input io.Reader, output io.Writer) error {
 		}
 		return err
 	}
-	keeper := busy.Beside(*config)
+	keeper, err := openBusy(*config)
+	if err != nil {
+		return err
+	}
 	state, err := keeper.Read()
 	if err != nil {
 		return err
@@ -242,6 +245,14 @@ func busyHook(args []string, input io.Reader, output io.Writer) error {
 	return json.NewEncoder(output).Encode(answer)
 }
 
+func openBusy(config string) (*busy.Keeper, error) {
+	shared, err := agent.SharedPath(config)
+	if err != nil {
+		return nil, err
+	}
+	return busy.Beside(shared), nil
+}
+
 func parse(flags *flag.FlagSet, args []string) (help bool, err error) {
 	if err := flags.Parse(args); err != nil {
 		return errors.Is(err, flag.ErrHelp), err
@@ -258,6 +269,10 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 	lister.TerminalOf = terminals.Holding
 	requests := openApprovals(config)
 	asked, err := openQuestions()
+	if err != nil {
+		return server.Deps{}, nil, err
+	}
+	keeper, err := openBusy(config)
 	if err != nil {
 		return server.Deps{}, nil, err
 	}
@@ -294,7 +309,7 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Inbox: messageService(lister).Say, Subagents: lister.Subagents},
 		Launcher:  launcher,
 		Terminals: terminals,
-		Busy:      busy.Beside(config),
+		Busy:      keeper,
 		Turns:     openBook(config),
 		Approvals: requests,
 		Questions: asked,

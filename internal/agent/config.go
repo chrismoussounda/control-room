@@ -42,6 +42,26 @@ func ConfigPaths() ([]string, error) {
 	return append([]string{first}, others...), err
 }
 
+// SharedPath is the config beside which the agents of this machine keep what they have in common: the hooks
+// of the sessions cannot know which hub the user is on. A config kept anywhere else, as for a trial, stays apart.
+func SharedPath(config string) (string, error) {
+	paths, err := ConfigPaths()
+	if err != nil {
+		return "", err
+	}
+	asked, err := os.Stat(config)
+	if err != nil {
+		// Not enrolled yet, so no other agent can be meant.
+		return config, nil //nolint:nilerr // as above
+	}
+	for _, path := range paths {
+		if known, err := os.Stat(path); err == nil && os.SameFile(asked, known) {
+			return paths[0], nil
+		}
+	}
+	return config, nil
+}
+
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's own choice
 	if errors.Is(err, fs.ErrNotExist) {
