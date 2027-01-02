@@ -100,10 +100,18 @@ func (l Lister) transcriptPath(sessionID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	dirs := make([]string, 0, len(profiles))
+	for _, profile := range profiles {
+		dirs = append(dirs, filepath.Join(l.Home, "."+profile))
+	}
+	return newestUnder(dirs, sessionID)
+}
+
+func newestUnder(profileDirs []string, sessionID string) (string, error) {
 	var newest string
 	var newestInfo os.FileInfo
-	for _, profile := range profiles {
-		path := newestTranscript(filepath.Join(l.Home, "."+profile), sessionID)
+	for _, dir := range profileDirs {
+		path := newestTranscript(dir, sessionID)
 		if path == "" {
 			continue
 		}
