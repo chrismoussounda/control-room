@@ -18,7 +18,7 @@ export function NewSession({
     <div className="mt-3">
       <div className="flex gap-2">
         <Button
-          className="h-12 flex-1 text-base font-semibold"
+          className="h-12 flex-1 basis-40 px-2 text-base font-semibold"
           disabled={session.opening}
           onClick={session.open}
         >
@@ -28,7 +28,7 @@ export function NewSession({
         {session.offered.length > 1 && (
           <select
             aria-label={t("projects.new.profile")}
-            className="h-12 max-w-[45%] min-w-0 border bg-background px-2 text-base"
+            className="h-12 min-w-0 flex-1 basis-40 border bg-background px-1 text-base"
             value={session.profile}
             disabled={session.opening}
             onChange={(event) => session.choose(event.target.value)}
