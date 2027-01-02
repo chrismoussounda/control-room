@@ -219,9 +219,25 @@ func titleIn(tail []byte) string {
 			prompt = entry.Prompt
 		}
 	}
-	title := []rune(strings.Join(strings.Fields(cmp.Or(given, made, prompt)), " "))
+	found := cmp.Or(given, made, prompt)
+	if found == "" {
+		found = firstSaid(tail)
+	}
+	title := []rune(strings.Join(strings.Fields(found), " "))
 	if len(title) > mostName {
 		return string(title[:mostName]) + "…"
 	}
 	return string(title)
+}
+
+// Claude Code gives no title to a conversation that only took messages through its inbox.
+func firstSaid(tail []byte) string {
+	for line := range bytes.Lines(tail) {
+		for _, message := range lineMessages(line, 0) {
+			if message.Kind == MessageUser && message.Text != "" {
+				return message.Text
+			}
+		}
+	}
+	return ""
 }

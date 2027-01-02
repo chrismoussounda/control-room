@@ -27,6 +27,7 @@ func TestPastConversationsOfAProject(t *testing.T) {
 		{"C--work-shop", "named", `C:\work\shop`, titled("ai-title", "aiTitle", "made") + "\n" + titled("custom-title", "customTitle", "given")},
 		{"C--work-shop-web", "under", `C:\work\shop\web`, titled("last-prompt", "lastPrompt", "go\n on")},
 		{"C--work-shop-two", "neighbour", `C:\work\shop-two`, titled("ai-title", "aiTitle", "other")},
+		{"C--work-shop", "untitled", `C:\work\shop`, typed("first") + "\n" + typed("second")},
 		{"C--work-shop", "silent", `C:\work\shop`, ""},
 		{"C--work-shop", "long", `C:\work\shop`, titled("ai-title", "aiTitle", strings.Repeat("é", 200))},
 	} {
@@ -45,7 +46,7 @@ func TestPastConversationsOfAProject(t *testing.T) {
 	for _, one := range found {
 		got = append(got, one.ID+": "+one.Title+" in "+one.Dir)
 	}
-	want := []string{`named: given in C:\work\shop`, `under: go on in C:\work\shop\web`, "long: " + strings.Repeat("é", mostName) + `… in C:\work\shop`}
+	want := []string{`named: given in C:\work\shop`, `under: go on in C:\work\shop\web`, `untitled: first in C:\work\shop`, "long: " + strings.Repeat("é", mostName) + `… in C:\work\shop`}
 	if !slices.Equal(got, want) {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}
