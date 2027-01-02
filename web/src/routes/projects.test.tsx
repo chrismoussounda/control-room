@@ -1,8 +1,11 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
 import { desk, hubAnswers, laptop, sessionsFrame } from "@/test/hub";
+import { terminalsApi } from "@/lib/api";
+import { queryKeys } from "@/lib/query-keys";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
 
@@ -424,4 +427,90 @@ it("offers a way back only to a page that the top bar does not reach", async () 
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Back" }));
   expect(await screen.findByRole("heading", { name: "shop" })).toBeVisible();
+});
+
+const resumedIn = {
+  id: "t9",
+  title: "main · shop",
+  startedAt: minutesAgo(0),
+  exited: false,
+  exitCode: 0,
+};
+
+async function resumeFromProject(
+  terminals: () => Promise<Response> | Response,
+  before: (queryClient: QueryClient) => void = () => {},
+) {
+  hubAnswers({ profiles: { m1: ["main"] } });
+  projectsAnswer({
+    past: [
+      {
+        id: "p0",
+        title: "Pay by card",
+        at: minutesAgo(30),
+        tokens: 80_000,
+        advice: { profile: "main", handOver: false },
+      },
+    ],
+  });
+  server.use(
+    http.post("*/api/machines/m1/projects/shop/conversations/p0/resume", () =>
+      HttpResponse.json(resumedIn, { status: 201 }),
+    ),
+    http.get("*/api/machines/m1/terminals", terminals),
+    http.get(
+      "*/api/machines/m1/sessions/p0/messages",
+      () => new HttpResponse(null, { status: 404 }),
+    ),
+  );
+  const user = userEvent.setup();
+  before(renderApp("/machines/m1/projects/shop").queryClient);
+  await user.click(
+    await screen.findByRole("button", { name: "Resume: Pay by card" }),
+  );
+}
+
+it("waits for a resumed conversation although the list of terminals is an old one", async () => {
+  await resumeFromProject(
+    () => new Promise(() => {}),
+    (queryClient) => queryClient.setQueryData(queryKeys.terminals("m1"), []),
+  );
+
+  expect(await screen.findByText("Resuming…")).toBeVisible();
+  expect(screen.queryByText(/Claude stopped before/)).toBeNull();
+});
+
+it("waits for a resumed conversation although an older answer is on its way", async () => {
+  let asked = 0;
+  let answerFirst = () => {};
+  await resumeFromProject(
+    () => {
+      asked += 1;
+      if (asked > 1) return HttpResponse.json({ terminals: [resumedIn] });
+      return new Promise((resolve) => {
+        answerFirst = () => resolve(HttpResponse.json({ terminals: [] }));
+      });
+    },
+    (queryClient) => {
+      void queryClient
+        .fetchQuery({
+          queryKey: queryKeys.terminals("m1"),
+          queryFn: () => terminalsApi.list("m1"),
+        })
+        .catch(() => {});
+    },
+  );
+
+  expect(await screen.findByText("Resuming…")).toBeVisible();
+  answerFirst();
+  await waitFor(() => expect(asked).toBe(2));
+  expect(screen.getByText("Resuming…")).toBeVisible();
+});
+
+it("tells when a resumed conversation stopped at once", async () => {
+  await resumeFromProject(() =>
+    HttpResponse.json({ terminals: [{ ...resumedIn, exited: true }] }),
+  );
+
+  expect(await screen.findByText(/Claude stopped before/)).toBeVisible();
 });

@@ -4,6 +4,7 @@ import { ApiError, projectsApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import type { PastConversation } from "@/lib/project-schema";
 import { useResumedStore } from "@/stores/resumed";
+import { useKeepTerminal } from "./use-terminals";
 
 const refreshEvery = 60_000;
 
@@ -21,6 +22,7 @@ export function useConversations(machine: string, project: string) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const start = useResumedStore((state) => state.start);
+  const keepTerminal = useKeepTerminal(machine);
   const past = useQuery({
     queryKey: queryKeys.conversations(machine, project),
     queryFn: () => projectsApi.conversations(machine, project),
@@ -33,8 +35,9 @@ export function useConversations(machine: string, project: string) {
       profile: string;
       handOver: boolean;
     }) => projectsApi.resume({ machine, project, ...input }),
-    onSuccess: (terminal, { session, title }) => {
-      start(`${machine}/${session}`, terminal.id);
+    onSuccess: async (terminal, { session, title }) => {
+      await keepTerminal(terminal);
+      start(machine, session, terminal.id);
       void navigate({
         to: "/machines/$machineId/sessions/$id",
         params: { machineId: machine, id: session },

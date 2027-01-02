@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { desk, hubAnswers, machinesFrame, sessionsFrame } from "@/test/hub";
+import { useResumedStore } from "@/stores/resumed";
 import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
@@ -982,6 +983,28 @@ it("tells when Claude stopped before it took over", async () => {
 
   expect(await screen.findByText(/Claude stopped before/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Take over" })).toBeEnabled();
+});
+
+it("says nothing of a resumption once the session came, on any page", async () => {
+  sessionAnswers(() => latest);
+  let sessionsAre: (sessions: unknown[]) => void = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      sessionsAre = (sessions) => client.send(sessionsFrame("m1", sessions));
+    }),
+    http.get("*/api/machines/m1/terminals", () =>
+      HttpResponse.json({ terminals: [] }),
+    ),
+  );
+  useResumedStore.setState({ terminals: { "m1/a": "t9" } });
+  const user = userEvent.setup();
+  renderApp("/");
+
+  await user.click(await screen.findByRole("link", { name: "bank" }));
+  sessionsAre([]);
+
+  expect(await screen.findByText("Session closed")).toBeVisible();
+  expect(screen.queryByText(/Claude stopped before/)).toBeNull();
 });
 
 it("leads to the terminal for a permission, whose choices it cannot show", async () => {

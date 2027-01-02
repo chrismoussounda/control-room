@@ -1,12 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApiError, sessionsApi } from "@/lib/api";
-import { queryKeys } from "@/lib/query-keys";
 import { groupOf } from "@/lib/session-order";
 import type { Session } from "@/lib/session-schema";
-import type { Terminal } from "@/lib/terminal-schema";
-import { useResumedStore } from "@/stores/resumed";
-import { useTerminal } from "./use-terminals";
+import { useResumedIn } from "@/stores/resumed";
+import { useKeepTerminal, useTerminal } from "./use-terminals";
 import { useTwoPress } from "./use-two-press";
 
 const atWork = (error: Error | null) =>
@@ -27,24 +25,14 @@ export function useTakeOver(
   session: string,
   current: Session | undefined,
 ) {
-  const queryClient = useQueryClient();
-  const key = `${machine}/${session}`;
-  const resumed = useResumedStore((state) => state.terminals[key]);
-  const forget = useResumedStore((state) => state.forget);
+  const keepTerminal = useKeepTerminal(machine);
+  const resumed = useResumedIn(machine, session);
   const confirm = useTwoPress<true>();
   const armed = confirm.armed === true;
   const take = useMutation({
     mutationFn: (confirmed: boolean) =>
       sessionsApi.takeOver({ machine, session, confirmed }),
-    onSuccess: (terminal) => {
-      queryClient.setQueryData<Terminal[]>(
-        queryKeys.terminals(machine),
-        (known) => known && [...known, terminal],
-      );
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.terminals(machine),
-      });
-    },
+    onSuccess: keepTerminal,
     onError: (error) => {
       // It began to work after this page last heard of it.
       if (atWork(error)) confirm.press(true, () => {});
@@ -60,8 +48,7 @@ export function useTakeOver(
   useEffect(() => {
     if (!arrived) return;
     reset();
-    forget(key);
-  }, [arrived, reset, forget, key]);
+  }, [arrived, reset]);
 
   function press() {
     if (!armed && groupOf(current?.status ?? "") === "idle")
