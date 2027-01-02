@@ -71,10 +71,10 @@ func TestStatusLineShowsWhatTheOtherSessionsLearnt(t *testing.T) {
 		t.Fatal(err)
 	}
 	const input = `{"model":{"display_name":"Opus"},"context_window":{"used_percentage":null}}`
-	if got, err := StatusLine(dir, strings.NewReader(input), now); err != nil || got != "Opus · 5h 30%" {
+	if got, err := StatusLine(dir, strings.NewReader(input), 0, now); err != nil || got != "Opus · 5h 30%" {
 		t.Errorf("got %q, %v", got, err)
 	}
-	if got, err := StatusLine(filepath.Join(dir, "gone"), strings.NewReader(input), now); err != nil || got != "Opus" {
+	if got, err := StatusLine(filepath.Join(dir, "gone"), strings.NewReader(input), 0, now); err != nil || got != "Opus" {
 		t.Errorf("got %q, %v for a folder that cannot be written", got, err)
 	}
 }

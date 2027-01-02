@@ -75,6 +75,8 @@ type Status struct {
 	Model   string
 	Context float64
 	Limits  Limits
+	Session string
+	Use     SessionUse
 }
 
 // ReadStatus reads the input of a status line: https://code.claude.com/docs/en/statusline
@@ -84,12 +86,21 @@ func ReadStatus(input io.Reader) (Status, error) {
 		ResetsAt int64   `json:"resets_at"`
 	}
 	var given struct {
-		Model struct {
+		Session string `json:"session_id"`
+		Model   struct {
 			Name string `json:"display_name"`
 		} `json:"model"`
 		Context struct {
-			Used float64 `json:"used_percentage"`
+			Used   float64 `json:"used_percentage"`
+			Tokens int     `json:"total_input_tokens"`
+			Window int     `json:"context_window_size"`
 		} `json:"context_window"`
+		Effort struct {
+			Level string `json:"level"`
+		} `json:"effort"`
+		Cache struct {
+			ExpiresAt int64 `json:"expires_at"`
+		} `json:"prompt_cache"`
 		Limits struct {
 			FiveHour *window `json:"five_hour"`
 			SevenDay *window `json:"seven_day"`
@@ -104,20 +115,29 @@ func ReadStatus(input io.Reader) (Status, error) {
 		}
 		return &Window{Used: w.Used, ResetsAt: time.Unix(w.ResetsAt, 0).UTC()}
 	}
+	use := SessionUse{Model: given.Model.Name, Effort: given.Effort.Level, Tokens: given.Context.Tokens, Window: given.Context.Window}
+	if given.Cache.ExpiresAt > 0 {
+		until := time.Unix(given.Cache.ExpiresAt, 0).UTC()
+		use.CacheUntil = &until
+	}
 	return Status{
 		Model:   given.Model.Name,
 		Context: given.Context.Used,
 		Limits:  Limits{FiveHour: read(given.Limits.FiveHour), SevenDay: read(given.Limits.SevenDay)},
+		Session: given.Session,
+		Use:     use,
 	}, nil
 }
 
 // Claude Code blanks the line of a command that fails, so limits that cannot be kept are not a failure.
-func StatusLine(profileDir string, input io.Reader, now time.Time) (string, error) {
+func StatusLine(profileDir string, input io.Reader, handoffAt int, now time.Time) (string, error) {
 	status, err := ReadStatus(input)
 	if err != nil {
 		return "", err
 	}
 	_ = Keep(profileDir, status.Limits)
+	status.Use.HandoffAt = handoffAt
+	_ = KeepUse(profileDir, status.Session, status.Use, now)
 	if held, err := Read(profileDir, now); err == nil && held != (Limits{}) {
 		status.Limits = held
 	}
@@ -174,20 +194,24 @@ func Keep(profileDir string, learnt Limits) error {
 	if err != nil {
 		return fmt.Errorf("write the limits: %w", err)
 	}
-	// Several sessions write at once, and the agent reads meanwhile: the file is replaced whole.
-	file, err := os.CreateTemp(profileDir, fileName+".*")
-	if err != nil {
+	if err := replace(filepath.Join(profileDir, fileName), content); err != nil {
 		return fmt.Errorf("write the limits: %w", err)
+	}
+	return nil
+}
+
+// Several sessions write at once, and the agent reads meanwhile: the file is replaced whole.
+func replace(path string, content []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
+	if err != nil {
+		return err
 	}
 	defer os.Remove(file.Name()) //nolint:errcheck
 	_, err = file.Write(content)
 	if err := errors.Join(err, file.Close()); err != nil {
-		return fmt.Errorf("write the limits: %w", err)
+		return err
 	}
-	if err := os.Rename(file.Name(), filepath.Join(profileDir, fileName)); err != nil {
-		return fmt.Errorf("write the limits: %w", err)
-	}
-	return nil
+	return os.Rename(file.Name(), path)
 }
 
 func Read(profileDir string, now time.Time) (Limits, error) {
