@@ -1,14 +1,16 @@
-import { Globe, Plus, SquareTerminal, X } from "lucide-react";
+import { Bot, Globe, Plus, SquareTerminal, X } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { TabCloseButton, useParentWorkspace } from "react-resizable-panels";
 import { SessionMark } from "@/components/sessions/session-mark";
 import { useBrowserSpace, useSpaceLabel } from "@/hooks/use-browser-spaces";
 import { useSession } from "@/hooks/use-session";
+import { useSubagents } from "@/hooks/use-subagents";
 import { useTerminal } from "@/hooks/use-terminals";
 import { type DeskTab, type Place, placeOf } from "@/lib/desk-tabs";
 import { folderName } from "@/lib/format";
 import { groupOf } from "@/lib/session-order";
+import { subagentPlace } from "@/lib/subagent-place";
 
 type Target = Exclude<Place, { kind: "start" }>;
 
@@ -65,6 +67,21 @@ function SessionLabel({ tab, at }: { tab: DeskTab; at: Target }) {
   );
 }
 
+function SubagentLabel({ tab, at }: { tab: DeskTab; at: Target }) {
+  const { t } = useTranslation();
+  const place = subagentPlace(at.id);
+  const { session } = useSession(at.machineId, place.session);
+  const { subagents } = useSubagents(at.machineId, place.session, session);
+  return (
+    <Label
+      tab={tab}
+      mark={<Bot aria-hidden className="size-3.5 shrink-0" />}
+      name={subagents.find(({ id }) => id === place.subagent)?.description}
+      otherwise={t("subagents.one")}
+    />
+  );
+}
+
 function TerminalLabel({ tab, at }: { tab: DeskTab; at: Target }) {
   const { t } = useTranslation();
   const { terminal } = useTerminal(at.machineId, at.id);
@@ -94,6 +111,7 @@ function BrowserLabel({ tab, at }: { tab: DeskTab; at: Target }) {
 
 const labels = {
   sessions: SessionLabel,
+  subagents: SubagentLabel,
   terminals: TerminalLabel,
   browser: BrowserLabel,
 };
