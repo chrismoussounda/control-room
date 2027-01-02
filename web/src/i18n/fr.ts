@@ -296,6 +296,15 @@ export const fr = {
       running: "contrôles en cours",
       none: "aucun contrôle",
     },
+    new: {
+      open: "Nouvelle session",
+      opening: "Ouverture…",
+      profile: "Profil de la nouvelle session",
+      failure: {
+        offline: "Cette machine est hors ligne.",
+        agent: "La session n'a pas pu être ouverte.",
+      },
+    },
     past: {
       title: "Conversations passées",
       failed: "Les conversations passées n'ont pas pu être lues.",

@@ -295,6 +295,15 @@ export const en: typeof fr = {
       running: "checks running",
       none: "no checks",
     },
+    new: {
+      open: "New session",
+      opening: "Opening…",
+      profile: "Profile of the new session",
+      failure: {
+        offline: "This machine is offline.",
+        agent: "The session could not be opened.",
+      },
+    },
     past: {
       title: "Past conversations",
       failed: "The past conversations could not be read.",

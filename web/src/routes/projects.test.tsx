@@ -2,9 +2,9 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
-import { desk, hubAnswers, laptop } from "@/test/hub";
+import { desk, hubAnswers, laptop, sessionsFrame } from "@/test/hub";
 import { renderApp } from "@/test/render-app";
-import { server } from "@/test/server";
+import { channel, server } from "@/test/server";
 
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -304,4 +304,53 @@ it("resumes a past conversation and stays in it while it starts", async () => {
     "/machines/m1/terminals/t9",
   );
   expect(asked).toEqual([{ profile: "second" }, { profile: "second" }]);
+});
+
+it("opens a new session in the folder of the project and goes to its conversation", async () => {
+  hubAnswers({ profiles: { m1: ["main", "second"] } });
+  projectsAnswer();
+  let sessionsAre: (sessions: unknown[]) => void = () => {};
+  const asked: unknown[] = [];
+  const answers = [500];
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      sessionsAre = (sessions) => client.send(sessionsFrame("m1", sessions));
+    }),
+    http.post("*/api/machines/m1/terminals", async ({ request }) => {
+      asked.push(await request.json());
+      return HttpResponse.json(
+        {
+          id: "t9",
+          title: "second · shop",
+          startedAt: minutesAgo(0),
+          exited: false,
+          exitCode: 0,
+        },
+        { status: answers.shift() ?? 201 },
+      );
+    }),
+    http.get("*/api/machines/m1/sessions/new/messages", () =>
+      HttpResponse.json({ error: "no transcript" }, { status: 404 }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/projects/shop");
+
+  await user.selectOptions(
+    await screen.findByRole("combobox", { name: "Profile of the new session" }),
+    "second",
+  );
+  await user.click(screen.getByRole("button", { name: "New session" }));
+  expect(await screen.findByText(/could not be opened/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "New session" }));
+  expect(
+    await screen.findByRole("button", { name: "Opening…" }),
+  ).toBeDisabled();
+
+  sessionsAre([{ ...session, id: "new", status: "idle", terminalId: "t9" }]);
+  expect(
+    await screen.findByRole("textbox", { name: "Message to Claude" }),
+  ).toBeVisible();
+  const request = { kind: "claude", profile: "second", cwd: shop.folder };
+  expect(asked).toEqual([request, request]);
 });

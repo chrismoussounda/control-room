@@ -9,6 +9,7 @@ import { useProject } from "@/hooks/use-projects";
 import { useSinceLabel } from "@/hooks/use-since-label";
 import { folderName } from "@/lib/format";
 import { HandoffReader } from "./handoff-reader";
+import { NewSession } from "./new-session";
 import { PastConversations } from "./past-conversations";
 import { Pulls } from "./pulls";
 import { Repositories } from "./repositories";
@@ -73,6 +74,11 @@ export function ProjectScreen({
               className="size-4 text-muted-foreground"
             />
           </Link>
+          <NewSession
+            key={machineId}
+            machineId={machineId}
+            folder={place.folder}
+          />
         </div>
       )}
 
