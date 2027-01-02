@@ -37,6 +37,7 @@ type fixture struct {
 	asked   terminal.Request
 	ended   []int
 	endedAt time.Time
+	listed  []string
 }
 
 func newFixture(t *testing.T, original session.Original, refusal error) *fixture {
@@ -52,6 +53,7 @@ func newFixture(t *testing.T, original session.Original, refusal error) *fixture
 		},
 		Launcher:  launcher{&f.asked, refusal},
 		Terminals: terminal.NewManager(),
+		ListedIn:  func(context.Context, string) ([]string, error) { return f.listed, nil },
 	}
 	t.Cleanup(f.Terminals.CloseAll)
 	return f

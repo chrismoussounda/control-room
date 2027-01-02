@@ -55,3 +55,41 @@ func TestResumeLeavesAnOpenSessionAlone(t *testing.T) {
 		t.Error("a terminal was opened")
 	}
 }
+
+func TestResumeFollowsATerminalThatWentOnToAnotherSession(t *testing.T) {
+	f := newFixture(t, session.Original{}, nil)
+	f.Past = func(_ context.Context, folder, id string) (session.Past, error) {
+		return session.Past{ID: id, Dir: folder, Profiles: []string{"claude-1"}}, nil
+	}
+	req := ResumeRequest{Profile: "claude-1"}
+	first, _, err := f.Resume(t.Context(), "/work", "abc", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.listed = []string{"abc"}
+	if again, started, err := f.Resume(t.Context(), "/work", "abc", req); err != nil || started || again.ID != first.ID {
+		t.Errorf("still there: %+v, started %t, %v", again, started, err)
+	}
+	f.listed = []string{"next"}
+	if again, started, err := f.Resume(t.Context(), "/work", "abc", req); err != nil || started || again.ID != first.ID {
+		t.Errorf("just started: %+v, started %t, %v", again, started, err)
+	}
+	f.Settling = -1
+	if second, started, err := f.Resume(t.Context(), "/work", "abc", req); err != nil || !started || second.ID == first.ID {
+		t.Errorf("gone on to another: %+v, started %t, %v", second, started, err)
+	}
+}
+
+func TestResumeKeepsToTheTerminalOfASessionJustTaken(t *testing.T) {
+	f := newFixture(t, original(session.StatusIdle), nil)
+	f.Past = func(context.Context, string, string) (session.Past, error) {
+		return session.Past{ID: "abc", Dir: "/work", Profiles: []string{"claude-1"}}, nil
+	}
+	taken, _, err := f.Take(t.Context(), "abc", Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, started, err := f.Resume(t.Context(), "/work", "abc", ResumeRequest{Profile: "claude-1"}); err != nil || started || info.ID != taken.ID {
+		t.Errorf("got %+v, started %t, %v", info, started, err)
+	}
+}

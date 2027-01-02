@@ -92,6 +92,20 @@ func (l Lister) onSession(ctx context.Context, sessionID string) (openRecord, er
 	return *found, nil
 }
 
+func (l Lister) InTerminal(ctx context.Context, terminalID string) ([]string, error) {
+	open, err := l.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, r := range open {
+		if r.terminalID == terminalID {
+			ids = append(ids, r.SessionID)
+		}
+	}
+	return ids, nil
+}
+
 func (l Lister) Original(ctx context.Context, sessionID string) (Original, error) {
 	found, err := l.onSession(ctx, sessionID)
 	if err != nil {

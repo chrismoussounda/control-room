@@ -10,7 +10,10 @@ import (
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
-const endLimit = 5 * time.Second
+const (
+	endLimit = 5 * time.Second
+	settling = 30 * time.Second
+)
 
 // Claude Code resumes a session that was cut at rest, without a word about what it was doing.
 const (
@@ -28,6 +31,11 @@ type Service struct {
 	}
 	Terminals *terminal.Manager
 	Past      func(ctx context.Context, folder, sessionID string) (session.Past, error)
+	// The sessions that Claude Code lists in a terminal.
+	ListedIn func(ctx context.Context, terminalID string) ([]string, error)
+
+	// How long a terminal may list only the sessions of others, such as one that a hook starts.
+	Settling time.Duration
 
 	mu      sync.Mutex
 	resumed map[string]string
@@ -74,7 +82,15 @@ func (s *Service) Take(ctx context.Context, sessionID string, req Request) (info
 	if err != nil {
 		return terminal.Info{}, false, err
 	}
+	s.keep(sessionID, started)
 	return started.Info(), true, nil
+}
+
+func (s *Service) keep(sessionID string, started *terminal.Terminal) {
+	if s.resumed == nil {
+		s.resumed = map[string]string{}
+	}
+	s.resumed[sessionID] = started.Info().ID
 }
 
 func afterCut(status session.Status) string {

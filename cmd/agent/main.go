@@ -265,7 +265,7 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 	feed := session.NewFeed()
 	go feed.Run(ctx, lister, sessionRefresh)
 	launcher := terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()}
-	taker := &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals, Past: lister.PastOne}
+	taker := &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals, Past: lister.PastOne, ListedIn: lister.InTerminal}
 	return server.Deps{
 		Sessions: lister,
 		Messages: lister,

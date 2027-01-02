@@ -1,9 +1,11 @@
 package takeover
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
@@ -23,9 +25,16 @@ type ResumeRequest struct {
 func (s *Service) Resume(ctx context.Context, folder, sessionID string, req ResumeRequest) (info terminal.Info, started bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// Claude Code takes a few seconds to list a session it has resumed.
+	// Claude Code takes a few seconds to list a session it has resumed, and can go on to another one with /clear.
 	if held, err := s.Terminals.Get(s.resumed[sessionID]); err == nil && !held.Info().Exited {
-		return held.Info(), false, nil
+		listed, err := s.ListedIn(ctx, held.Info().ID)
+		if err != nil {
+			return terminal.Info{}, false, err
+		}
+		recent := time.Since(held.Info().StartedAt) < cmp.Or(s.Settling, settling)
+		if recent || len(listed) == 0 || slices.Contains(listed, sessionID) {
+			return held.Info(), false, nil
+		}
 	}
 	past, err := s.Past(ctx, folder, sessionID)
 	if err != nil {
@@ -48,9 +57,6 @@ func (s *Service) Resume(ctx context.Context, folder, sessionID string, req Resu
 	if err != nil {
 		return terminal.Info{}, false, err
 	}
-	if s.resumed == nil {
-		s.resumed = map[string]string{}
-	}
-	s.resumed[sessionID] = term.Info().ID
+	s.keep(sessionID, term)
 	return term.Info(), true, nil
 }
