@@ -1,5 +1,6 @@
 export const fr = {
   app: {
+    back: "Retour",
     name: "Régie",
     connected: "Connecté",
     disconnected: "Hub injoignable",
@@ -275,7 +276,6 @@ export const fr = {
   },
   projects: {
     title: "Projets",
-    back: "Tous les projets",
     loading: "Lecture des projets",
     none: "Aucun projet à montrer. Donnez à l'agent le dossier de vos projets avec -projects.",
     unread: "Les projets de {{machine}} n'ont pas pu être lus.",
@@ -337,7 +337,6 @@ export const fr = {
     throwaway: "{{project}} · jetable",
     blank: "page vide",
     yours: "vous avez la main",
-    back: "Retour",
     take: "Prendre la main",
     give: "Rendre la main",
     picture: "Page de {{title}}",
@@ -413,7 +412,6 @@ export const fr = {
     open: "Ouvrir",
     close: "Fermer",
     confirmClose: "Confirmer la fermeture",
-    back: "Retour",
     exited: "Terminé (code {{code}})",
     missing: "Ce terminal n'existe plus.",
     state: {

@@ -72,7 +72,6 @@ export function SessionScreen({
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
       <PageHead
-        back={t("terminals.back")}
         oneLine
         title={session?.name || t("conversation.one")}
         note={

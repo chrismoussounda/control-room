@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { NewVersion } from "@/components/layout/new-version";
 import { useAuthGate } from "@/hooks/use-auth";
+import { useTrail } from "@/hooks/use-back";
 import { useChannel } from "@/hooks/use-channel";
 import { useDeviceNotified } from "@/hooks/use-notifications";
 import { useTabTitle } from "@/hooks/use-tab-title";
@@ -15,6 +16,7 @@ function RootLayout() {
   useChannel(gate.signedIn);
   useDeviceNotified(gate.signedIn);
   useTabTitle();
+  useTrail();
   return (
     <div className="flex min-h-svh flex-col bg-background text-base text-foreground">
       <AppHeader />

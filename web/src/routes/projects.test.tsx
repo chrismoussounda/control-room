@@ -118,7 +118,8 @@ it("opens a project on what is left to do, then on the rest of the handoff", asy
   );
   expect(await screen.findByText("1 part found")).toBeVisible();
   await user.clear(screen.getByRole("searchbox"));
-  await user.click(screen.getByRole("link", { name: "All projects" }));
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Projects" }));
   expect(await screen.findByRole("link", { name: "shop" })).toBeVisible();
 });
 
@@ -353,4 +354,26 @@ it("opens a new session in the folder of the project and goes to its conversatio
   ).toBeVisible();
   const request = { kind: "claude", profile: "second", cwd: shop.folder };
   expect(asked).toEqual([request, request]);
+});
+
+it("offers a way back only to a page that the top bar does not reach", async () => {
+  hubAnswers({ sessions: { m1: [session] } });
+  projectsAnswer();
+  server.use(
+    http.get("*/api/machines/m1/sessions/s1/messages", () =>
+      HttpResponse.json({ error: "no transcript" }, { status: 404 }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/projects");
+
+  await user.click(await screen.findByRole("link", { name: "shop" }));
+  const open = await screen.findByRole("link", { name: "Pay by card" });
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  await user.click(open);
+  expect(
+    await screen.findByRole("heading", { name: "Pay by card" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "shop" })).toBeVisible();
 });

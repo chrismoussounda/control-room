@@ -42,7 +42,6 @@ export function ApprovalScreen({
   return (
     <div className="pb-10">
       <PageHead
-        back={t("terminals.back")}
         title={
           approval && (
             <>

@@ -43,7 +43,6 @@ export function BrowserScreen({
   return (
     <section className="flex flex-1 flex-col">
       <PageHead
-        back={t("browser.back")}
         oneLine
         sticky={false}
         title={title}

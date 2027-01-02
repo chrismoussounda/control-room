@@ -2,6 +2,7 @@ import type { fr } from "./fr";
 
 export const en: typeof fr = {
   app: {
+    back: "Back",
     name: "Régie",
     connected: "Connected",
     disconnected: "Hub unreachable",
@@ -274,7 +275,6 @@ export const en: typeof fr = {
   },
   projects: {
     title: "Projects",
-    back: "All projects",
     loading: "Reading the projects",
     none: "No project to show. Give the agent the folder of your projects with -projects.",
     unread: "The projects of {{machine}} could not be read.",
@@ -336,7 +336,6 @@ export const en: typeof fr = {
     throwaway: "{{project}} · throwaway",
     blank: "blank page",
     yours: "you have control",
-    back: "Back",
     take: "Take control",
     give: "Give control back",
     picture: "Page of {{title}}",
@@ -411,7 +410,6 @@ export const en: typeof fr = {
     open: "Open",
     close: "Close",
     confirmClose: "Confirm close",
-    back: "Back",
     exited: "Exited (code {{code}})",
     missing: "This terminal no longer exists.",
     state: {

@@ -24,8 +24,6 @@ export function FolderScreen({ folder }: { folder: FilePlace }) {
   return (
     <div className="pb-10">
       <PageHead
-        back={t("terminals.back")}
-        parent="/projects"
         oneLine
         title={at ? lastName(at) : t("files.title")}
         note={

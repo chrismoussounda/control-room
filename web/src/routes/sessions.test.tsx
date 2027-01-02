@@ -914,7 +914,8 @@ it("keeps what is typed while a message is on its way, and across a visit elsewh
   await waitFor(() => expect(asked).toEqual([{ text: "run the tests" }]));
   answer();
 
-  await user.click(screen.getByRole("link", { name: "Back" }));
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: /Régie/ }));
   await user.click(await screen.findByRole("link", { name: "bank" }));
   expect(await screen.findByRole("textbox", name)).toHaveValue("then commit");
 });
@@ -1482,7 +1483,8 @@ it("opens at its end a conversation that was already read", async () => {
   renderApp("/");
   await user.click(await screen.findByRole("link", { name: "bank" }));
   await screen.findByText("Fix the **total**");
-  await user.click(screen.getByRole("link", { name: "Back" }));
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: /Régie/ }));
   const link = await screen.findByRole("link", { name: "bank" });
   layout({ height: 3000, scrollY: 0 });
   vi.mocked(window.scrollTo).mockClear();
