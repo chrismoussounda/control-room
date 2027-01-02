@@ -38,8 +38,8 @@ func (f fakeApprovals) Find(id string) (approvals.Request, error) {
 }
 
 func (f fakeApprovals) Answer(_ context.Context, id string, answer approvals.Answer) (approvals.Request, error) {
-	if id == "moved" {
-		return approvals.Request{}, approvals.ErrMoved
+	if failure := map[string]error{"moved": approvals.ErrMoved, "changed": approvals.ErrChanged, "merge": approvals.ErrPasskey}[id]; failure != nil {
+		return approvals.Request{}, failure
 	}
 	*f.given = answer
 	requests, err := f.Waiting()
@@ -63,8 +63,10 @@ func (fakeResults) Log(key string) (string, bool, error) {
 }
 
 func TestApprovalEndpoints(t *testing.T) {
-	view := `{"id":"a","action":"push","project":"shop","branch":"feat/two","commit":"c1","base":"origin/main","title":"feat: two","askedAt":"2026-12-28T09:00:00Z"}`
+	view := `{"id":"a","action":"push","project":"shop","branch":"feat/two","commit":"c1","base":"origin/main","title":"feat: two","askedAt":"2026-12-28T09:00:00Z","passkey":false}`
 	book := fakeApprovals{given: &approvals.Answer{}}
+	admin, _ := book.Find("admin")
+	seal := admin.Seal()
 	for _, tt := range []struct {
 		method, path, asked string
 		status              int
@@ -74,7 +76,7 @@ func TestApprovalEndpoints(t *testing.T) {
 		{http.MethodGet, "/api/approvals/z", "", http.StatusNotFound, `{"error":"this request is no longer there"}`},
 		{
 			http.MethodGet, "/api/approvals/admin", "", http.StatusOK,
-			`{"id":"admin","action":"admin","project":"shop","branch":"","commit":"","base":"","title":"Install gcc","askedAt":"2026-12-28T09:00:00Z","body":"SQLite needs it","command":"sudo apt-get install gcc","checks":"","commitCount":0,"fileCount":0,"replaces":0,"commits":[],"diff":{"text":""}}`,
+			`{"id":"admin","action":"admin","project":"shop","branch":"","commit":"","base":"","title":"Install gcc","askedAt":"2026-12-28T09:00:00Z","passkey":false,"body":"SQLite needs it","command":"sudo apt-get install gcc","checks":"","seal":"` + seal + `","folder":"/work/shop","commitCount":0,"fileCount":0,"replaces":0,"commits":[],"diff":{"text":""}}`,
 		},
 		{
 			http.MethodGet, "/api/approvals/checked/checks", "", http.StatusOK,
@@ -85,7 +87,9 @@ func TestApprovalEndpoints(t *testing.T) {
 		{http.MethodGet, "/api/approvals/checked/checks/2/log", "", http.StatusNotFound, `{"error":"no such check"}`},
 		{http.MethodPost, "/api/approvals/a/answer", `{"word":"ok"}`, http.StatusBadRequest, `{"error":"the body is not an answer"}`},
 		{http.MethodPost, "/api/approvals/moved/answer", `{"yes":true}`, http.StatusConflict, `{"error":"the branch has changed since this was asked"}`},
-		{http.MethodPost, "/api/approvals/a/answer", `{"yes":true,"word":" go "}`, http.StatusOK, view},
+		{http.MethodPost, "/api/approvals/changed/answer", `{"yes":true}`, http.StatusConflict, `{"error":"the request is no longer the one that was shown"}`},
+		{http.MethodPost, "/api/approvals/merge/answer", `{"yes":true}`, http.StatusForbidden, `{"error":"this yes needs the passkey"}`},
+		{http.MethodPost, "/api/approvals/a/answer", `{"yes":true,"word":" go ","passkey":true,"seal":"s"}`, http.StatusOK, view},
 	} {
 		rec := httptest.NewRecorder()
 		API(Deps{Approvals: book, Checks: fakeResults{}}).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.asked)))
@@ -93,7 +97,7 @@ func TestApprovalEndpoints(t *testing.T) {
 			t.Errorf("%s %s: %d %s", tt.method, tt.path, rec.Code, rec.Body)
 		}
 	}
-	if !book.given.Yes || book.given.Word != "go" {
+	if !book.given.Yes || book.given.Word != "go" || !book.given.Passkey || book.given.Seal != "s" {
 		t.Errorf("answer = %+v", *book.given)
 	}
 }

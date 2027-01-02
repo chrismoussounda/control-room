@@ -45,6 +45,7 @@ type approvalView struct {
 	Base    string           `json:"base"`
 	Title   string           `json:"title"`
 	AskedAt time.Time        `json:"askedAt"`
+	Passkey bool             `json:"passkey"`
 }
 
 type approvalWhole struct {
@@ -52,6 +53,8 @@ type approvalWhole struct {
 	Body    string `json:"body"`
 	Command string `json:"command"`
 	Checks  string `json:"checks"`
+	Seal    string `json:"seal"`
+	Folder  string `json:"folder"`
 	approvals.Counts
 	Commits []approvals.Commit `json:"commits"`
 	Diff    approvals.Diff     `json:"diff"`
@@ -76,8 +79,8 @@ func approvalRoutes(mux *http.ServeMux, deps Deps) {
 			refuseApproval(w, r, err)
 			return
 		}
-		whole := approvalWhole{approvalView: viewOf(request), Body: request.Body, Command: request.Command, Checks: request.Checks}
-		if request.Action == approvals.Admin {
+		whole := approvalWhole{approvalView: viewOf(request), Body: request.Body, Command: request.Command, Checks: request.Checks, Seal: request.Seal(), Folder: request.Folder}
+		if request.Commit == "" {
 			whole.Commits = []approvals.Commit{}
 			writeJSON(w, http.StatusOK, whole)
 			return
@@ -137,15 +140,17 @@ func approvalRoutes(mux *http.ServeMux, deps Deps) {
 	})
 	mux.HandleFunc("POST /api/approvals/{id}/answer", func(w http.ResponseWriter, r *http.Request) {
 		var asked struct {
-			Yes  *bool  `json:"yes"`
-			Word string `json:"word"`
+			Yes     *bool  `json:"yes"`
+			Word    string `json:"word"`
+			Passkey bool   `json:"passkey"`
+			Seal    string `json:"seal"`
 		}
 		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, requestBodyLimit)).Decode(&asked)
 		if err != nil || asked.Yes == nil || len(asked.Word) > wordLimit {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the body is not an answer"})
 			return
 		}
-		answer := approvals.Answer{Yes: *asked.Yes, Word: strings.TrimSpace(asked.Word), At: time.Now().UTC()}
+		answer := approvals.Answer{Yes: *asked.Yes, Word: strings.TrimSpace(asked.Word), At: time.Now().UTC(), Passkey: asked.Passkey, Seal: asked.Seal}
 		request, err := deps.Approvals.Answer(r.Context(), r.PathValue("id"), answer)
 		if err != nil {
 			refuseApproval(w, r, err)
@@ -158,13 +163,14 @@ func approvalRoutes(mux *http.ServeMux, deps Deps) {
 func viewOf(request approvals.Request) approvalView {
 	return approvalView{
 		ID: request.ID, Action: request.Action, Project: request.Project(), Branch: request.Branch,
-		Commit: request.Commit, Base: request.Base, Title: request.Title, AskedAt: request.AskedAt,
+		Commit: request.Commit, Base: request.Base, Title: request.Title, AskedAt: request.AskedAt, Passkey: request.Action.NeedsPasskey(),
 	}
 }
 
 func refuseApproval(w http.ResponseWriter, r *http.Request, err error) {
 	for known, status := range map[error]int{
 		approvals.ErrGone: http.StatusNotFound, approvals.ErrAnswered: http.StatusGone, approvals.ErrMoved: http.StatusConflict,
+		approvals.ErrChanged: http.StatusConflict, approvals.ErrPasskey: http.StatusForbidden,
 	} {
 		if errors.Is(err, known) {
 			writeJSON(w, status, map[string]string{"error": known.Error()})
