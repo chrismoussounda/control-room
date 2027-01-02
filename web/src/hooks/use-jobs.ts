@@ -63,7 +63,11 @@ export function useJobs(machine: string) {
           since: sinceLabel(now, job.since),
         },
       ),
-      asks: [job.memory > 0 && sizeLabel(job.memory), ...job.needs]
+      asks: [
+        job.memory > 0 && sizeLabel(job.memory),
+        job.disk > 0 && t("machines.jobs.disk", { size: sizeLabel(job.disk) }),
+        ...job.needs,
+      ]
         .filter(Boolean)
         .join(" · "),
       putFirst:

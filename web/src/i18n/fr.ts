@@ -642,6 +642,7 @@ export const fr = {
       titleOf: "Travaux lourds de {{name}}",
       running: "En cours : {{since}}",
       waiting: "En attente : {{since}}",
+      disk: "{{size}} de disque",
       putFirst: "Passer en premier",
       putFirstOf: "Passer en premier : {{what}}",
       failed: "L'ordre n'a pas pu être changé.",
