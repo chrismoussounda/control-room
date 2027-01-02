@@ -13,7 +13,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/chrismoussounda/control-room/internal/approvals"
 	"github.com/chrismoussounda/control-room/internal/busy"
+	"github.com/chrismoussounda/control-room/internal/git"
 )
 
 type Rule string
@@ -22,6 +24,7 @@ const (
 	OnePull     Rule = "one-open-pull-request"
 	NoForcePush Rule = "no-force-push"
 	NoTrailer   Rule = "no-ai-trailer"
+	UserYes     Rule = "user-yes"
 )
 
 type Project struct {
@@ -33,6 +36,17 @@ type Book struct {
 	Path       string
 	Repository func(folder string) string
 	Pulls      func(ctx context.Context, folder, repository string) ([]Pull, error)
+	Commit     func(ctx context.Context, folder, ref string) (string, error)
+	PullHead   func(ctx context.Context, folder, repository, pull string) (Head, error)
+	Remote     func(ctx context.Context, folder, branch string) (git.Remote, error)
+	ByName     func(ctx context.Context, folder string) (bool, error)
+	Branch     func(ctx context.Context, folder string) (string, error)
+	HasYes     func(action approvals.Action, commit, branch, base string) (bool, error)
+}
+
+type Head struct {
+	Commit string `json:"headRefOid"`
+	Base   string `json:"baseRefName"`
 }
 
 type Pull struct {
@@ -79,36 +93,76 @@ func (b *Book) Judge(ctx context.Context, event busy.Event) (Verdict, error) {
 		failed = append(failed, err)
 		return found
 	}
-	folder := event.Cwd
+	moved, sent := map[string]bool{}, map[string]bool{}
+	needsYes := func(project Project, unsure bool, missing func() string) {
+		if !slices.Contains(project.Rules, UserYes) {
+			return
+		}
+		why := onItsOwn
+		if !unsure {
+			why = missing()
+		}
+		if why != "" {
+			tell(project, UserYes, why)
+		}
+	}
+	folder, lost := event.Cwd, false
 	busy.AnyCommand(event.Input.Command, event.Tool == "PowerShell", func(name string, args []string) bool {
 		switch name {
 		case "cd", "set-location", "pushd":
 			if len(args) > 0 {
-				folder = within(folder, args[len(args)-1])
+				to := args[len(args)-1]
+				folder, lost = within(folder, to), lost || unresolved(to)
 			}
 		case "git":
 			to, command, rest := gitCommand(args)
-			if command != "push" && command != "commit" {
-				return false
-			}
+			before := args[:len(args)-len(rest)]
 			at := within(folder, to)
-			project := projects[strings.ToLower(b.Repository(at))]
+			name := strings.ToLower(b.Repository(at))
+			project := projects[name]
+			if command != "push" {
+				moved[name] = moved[name] || !slices.Contains(readOnly, command)
+			}
 			if command == "push" && forced(rest) {
 				tell(project, NoForcePush, "Force-pushes stay in the history of GitHub. Add a commit on top and push normally.")
 			}
 			if command == "commit" && isSigned(project, at, rest) {
 				tell(project, NoTrailer, "No trace of an AI in a commit: drop the trailer.")
 			}
+			if command == "push" {
+				needsYes(project, moved[name] || lost || unresolved(to), func() string { return b.pushWithoutYes(ctx, at, before, rest) })
+				sent[name] = true
+			}
 		case "gh":
 			repository, rest := ghCommand(args)
-			if len(rest) < 2 || rest[0] != "pr" || !slices.Contains([]string{"create", "new", "edit"}, rest[1]) {
+			if len(rest) < 2 || rest[0] != "pr" || !slices.Contains([]string{"create", "new", "edit", "merge", "checkout", "co"}, rest[1]) {
 				return false
 			}
-			project := projects[strings.ToLower(cmp.Or(repository, b.Repository(folder)))]
+			pull := cmp.Or(append(readOptions(rest[2:], mergeValues).plain, "")...)
+			if address := pullAddress.FindStringSubmatch(pull); address != nil {
+				repository = address[1]
+			}
+			here := strings.ToLower(b.Repository(folder))
+			at := strings.ToLower(cmp.Or(repository, here))
+			project := projects[at]
 			if isSigned(project, folder, rest) {
 				tell(project, NoTrailer, "No trace of an AI in a pull request: drop the line.")
 			}
-			if rest[1] != "edit" && slices.Contains(project.Rules, OnePull) {
+			switch rest[1] {
+			case "checkout", "co":
+				moved[here] = true
+				return false
+			case "merge":
+				needsYes(project, sent[at] || lost, func() string { return b.mergeWithoutYes(ctx, folder, repository, pull, rest[2:]) })
+				// With --delete-branch, gh goes back to the main branch and pulls it.
+				moved[here] = true
+				return false
+			case "edit":
+				sent[at] = sent[at] || readOptions(rest[2:], createValues).has("--base", "-B")
+				return false
+			}
+			needsYes(project, moved[here] || sent[here] || lost, func() string { return b.pullWithoutYes(ctx, folder, at, rest[2:]) })
+			if slices.Contains(project.Rules, OnePull) {
 				pulls, err := b.Pulls(ctx, folder, repository)
 				failed = append(failed, err)
 				if len(pulls) > 0 {
@@ -144,9 +198,22 @@ func (b *Book) projects() (map[string]Project, error) {
 
 var drive = regexp.MustCompile(`^/([a-zA-Z])(/|$)`)
 
+var homes = []string{"~", "$HOME", "${HOME}"}
+
+func unresolved(to string) bool {
+	for _, start := range homes {
+		to = strings.TrimPrefix(to, start)
+	}
+	return strings.Contains(to, "$")
+}
+
+// A folder that only the shell can work out is most often the top of this one.
 func within(folder, to string) string {
+	if unresolved(to) {
+		return folder
+	}
 	if home, err := os.UserHomeDir(); err == nil {
-		for _, start := range []string{"~", "$HOME", "${HOME}"} {
+		for _, start := range homes {
 			if rest, found := strings.CutPrefix(to, start); found && (rest == "" || strings.ContainsAny(rest[:1], `/\`)) {
 				to = home + rest
 			}
