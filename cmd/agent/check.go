@@ -65,7 +65,7 @@ func checkCommand(ctx context.Context, args []string, output io.Writer) error {
 		Process: processOf(os.Getpid()),
 		Turn: func(ctx context.Context, check checks.Check) (func(), error) {
 			job := newJob(check.Name+" of "+place.Branch, "")
-			job.Memory = check.Memory << 20
+			job.Memory, job.Disk = check.Memory<<20, check.Disk<<20
 			return startInTurn(ctx, book, job, *wait, func(reason string) { tellWaiting(check.Name + ", " + reason) })
 		},
 		// What a check asks is a guess: killed at that size, it would pass for one that failed.

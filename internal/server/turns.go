@@ -19,6 +19,7 @@ type jobView struct {
 	ID        string    `json:"id"`
 	What      string    `json:"what"`
 	Memory    uint64    `json:"memory"`
+	Disk      uint64    `json:"disk"`
 	Needs     []string  `json:"needs"`
 	Running   bool      `json:"running"`
 	First     bool      `json:"first"`
@@ -36,7 +37,7 @@ func turnRoutes(mux *http.ServeMux, deps Deps) {
 		}
 		views := make([]jobView, 0, len(jobs))
 		for _, job := range jobs {
-			view := jobView{ID: job.ID, What: job.What, Memory: job.Memory, Needs: append([]string{}, job.Needs...), First: job.First, Stoppable: job.Stoppable && job.StartedAt != nil, Since: job.AskedAt}
+			view := jobView{ID: job.ID, What: job.What, Memory: job.Memory, Disk: job.Disk, Needs: append([]string{}, job.Needs...), First: job.First, Stoppable: job.Stoppable && job.StartedAt != nil, Since: job.AskedAt}
 			if job.StartedAt != nil {
 				view.Running, view.Since = true, *job.StartedAt
 			}

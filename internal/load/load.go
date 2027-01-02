@@ -36,6 +36,8 @@ type process struct {
 // Much faster than Read.
 func Memory() (Room, error) { return memoryRoom() }
 
+func Disk(folder string) (Room, error) { return diskRoom(folder) }
+
 func Read(home string, sessions map[int]string) (Machine, error) {
 	memory, err := memoryRoom()
 	if err != nil {

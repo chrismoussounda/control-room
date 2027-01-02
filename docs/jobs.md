@@ -7,11 +7,12 @@ bin/agent run -memory 700 -what "web tests" -- pnpm test
 ```
 
 - It waits until the memory it asks for, in MB, is free, runs the command and ends with its exit code.
-- Jobs start in the order they came. A smaller one may pass one that does not fit yet, for five minutes at most.
+- `-disk 2000` asks for room on the disk too, in MB. It is measured where your home folder is, and what a job asks for is kept for it for fifteen minutes after its start.
+- Jobs start in the order they came. A smaller one may pass one that does not fit yet, for five minutes at most, or longer when it asks for nothing the other lacks.
 - After thirty minutes without room, or the time given with `-wait`, it stops with exit code 75 and the command has not run.
 - Killing `agent run` ends its command too, on Windows and Linux.
 - On Linux with systemd, a job that passes the memory it asked for is killed, and all the jobs together keep within what the other programs leave.
-- Memory is measured on Windows and Linux only.
+- Memory and disk are measured on Windows and Linux only.
 
 `agent turn status` and the Machines page list the jobs. There, one that waits can be put first and one that runs can be stopped: its command has five seconds to end, and `agent run` ends with exit code 3.
 
@@ -38,6 +39,7 @@ List the heavy commands of a project in `.regie/heavy.json`, at its root:
 }
 ```
 
+- `memory` and `disk` are in MB; one of them is enough.
 - `match` is a regular expression for one program with its arguments, those in quotes left out. The first that fits counts.
 - Start it with `^`, or it also fits a command that only names the program, as `grep vitest` does.
 - The file is looked for from the folder of the session upwards, or from the one a leading `cd` goes to. A project without it never waits.
@@ -94,6 +96,7 @@ A project lists its checks in `.regie/checks.json`, read from the commit:
 | `last` | full checks, for the last commit only |
 | `run` | goes to `cmd` on Windows, to `sh` elsewhere |
 | `memory` | in MB, 1000 when none is given |
+| `disk` | in MB, none by default |
 | `paths` | Git pathspecs: the check runs only for changes that touch them |
 | `lend` | folders Git does not hold, linked into the worktree of the light checks, which must not write in them |
 
@@ -102,7 +105,7 @@ bin/agent check
 bin/agent check status
 ```
 
-- `agent check` starts all that has not passed yet, as many at once as the memory allows, and ends with exit code 0 once all have passed.
+- `agent check` starts all that has not passed yet, as many at once as the memory and the disk allow, and ends with exit code 0 once all have passed.
 - The commits are those since the main branch of `origin`, or since `-base`.
 - Full checks run where you are, on committed files only. Light ones run in a Git worktree of their own, removed at the end.
 - A result is kept for the content that was checked: a rebase that changes no file keeps it. A check stopped before its end is never told as passed.

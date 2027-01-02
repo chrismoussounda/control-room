@@ -95,11 +95,11 @@ func (b *Book) changeIf(ctx context.Context, over func(Job) bool, goesOn bool) e
 }
 
 func (b *Book) hold(ctx context.Context, event Event, waiting, session Process, limit time.Duration) (message string, err error) {
-	memory, err := heavyMemory(event.Cwd, event.Input.Command, event.escape())
-	if err != nil || memory == 0 {
+	memory, disk, err := heavyNeeds(event.Cwd, event.Input.Command, event.escape())
+	if err != nil || memory == 0 && disk == 0 {
 		return "", err
 	}
-	job := Job{ID: event.Call, What: label(event), Memory: memory, Process: waiting, Session: session, Brief: true}
+	job := Job{ID: event.Call, What: label(event), Memory: memory, Disk: disk, Process: waiting, Session: session, Brief: true}
 	reason := ""
 	err = b.Wait(ctx, job, session, limit, func(why string) { reason = why })
 	if errors.Is(err, ErrWaitedTooLong) {

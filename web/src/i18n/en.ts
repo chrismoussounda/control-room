@@ -638,6 +638,7 @@ export const en: typeof fr = {
       titleOf: "Heavy jobs of {{name}}",
       running: "Running: {{since}}",
       waiting: "Waiting: {{since}}",
+      disk: "{{size}} of disk",
       putFirst: "Put first",
       putFirstOf: "Put first: {{what}}",
       failed: "The order could not be changed.",

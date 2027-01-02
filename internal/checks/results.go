@@ -51,8 +51,8 @@ type Results struct {
 func Beside(config string) *Results { return &Results{folder: config + ".checks"} }
 
 func key(tree string, check Check) string {
-	// How much memory a check asks for and when it is wanted say nothing of what it finds.
-	check.Memory, check.Paths = 0, nil
+	// The room a check asks for and when it is wanted say nothing of what it finds.
+	check.Memory, check.Disk, check.Paths = 0, 0, nil
 	content, _ := json.Marshal(check)
 	return hash(tree + "\n" + string(content))
 }

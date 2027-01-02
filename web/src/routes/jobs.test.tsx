@@ -26,7 +26,13 @@ const walk = {
   needs: ["phone"],
   running: false,
 };
-const build = { ...job, id: "j/3", what: "app build", running: false };
+const build = {
+  ...job,
+  id: "j/3",
+  what: "app build",
+  disk: 2 * 1024 ** 3,
+  running: false,
+};
 
 beforeEach(() => {
   server.use(
@@ -54,6 +60,7 @@ it("shows the heavy jobs of a machine and puts one that waits first", async () =
   expect(rows()[0]).toHaveTextContent("700 MB");
   expect(rows()[1]).toHaveTextContent("Waiting: 2 min");
   expect(rows()[1]).toHaveTextContent("phone");
+  expect(rows()[2]).toHaveTextContent("2 GB of disk");
   const buttons = () =>
     within(list)
       .getAllByRole("button")

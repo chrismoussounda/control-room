@@ -24,6 +24,8 @@ type Check struct {
 	Env    map[string]string `json:"env"`
 	// Memory is in MB, as people write it; defaultMemory when none is given.
 	Memory uint64 `json:"memory"`
+	// Disk is in MB too.
+	Disk uint64 `json:"disk,omitempty"`
 	// Paths are git's pathspecs: the check is for a change that touches one of them, or for any when empty.
 	Paths []string `json:"paths"`
 }
