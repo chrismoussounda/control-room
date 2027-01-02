@@ -12,6 +12,12 @@ A control room for Claude Code: see, answer and drive every session of every pro
 
 The page is in English and in French.
 
+![Every session in one list, on a computer](docs/images/sessions.png)
+
+| A conversation | A question of Claude | A project |
+|---|---|---|
+| ![A session at work, on a phone](docs/images/conversation.png) | ![The choices of a question, on a phone](docs/images/question.png) | ![A project, on a phone](docs/images/project.png) |
+
 ## How it works
 
 | Part | Role |
