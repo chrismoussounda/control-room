@@ -33,11 +33,15 @@ func Best(candidates []Candidate, now time.Time) string {
 func byWork(a, b Candidate) int { return a.Working - b.Working }
 
 // Only the real figures close a profile, never the sessions at work.
+func (c Candidate) spent() bool {
+	return slices.ContainsFunc([]*Window{c.Limits.FiveHour, c.Limits.SevenDay}, func(w *Window) bool {
+		return w != nil && 100-w.Used <= leastRoom
+	})
+}
+
 func (c Candidate) room(now time.Time) (points float64, open bool) {
-	for _, w := range []*Window{c.Limits.FiveHour, c.Limits.SevenDay} {
-		if w != nil && 100-w.Used <= leastRoom {
-			return 0, false
-		}
+	if c.spent() {
+		return 0, false
 	}
 	points = 100
 	if w := c.Limits.FiveHour; w != nil {
