@@ -11,14 +11,17 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
 	mostPast = 20
-	pastTail = 1 << 20
 	mostName = 120
 )
+
+// A turn that was cut can leave a lot of output after the last title.
+var pastTails = []int64{1 << 20, 32 << 20}
 
 var ErrStillOpen = errors.New("this session is still open")
 
@@ -97,19 +100,65 @@ func (l Lister) past(ctx context.Context, folder string, most int, wanted func(i
 		if err != nil || !inside(folder, dir) {
 			continue
 		}
-		tail, err := readTail(file.path, pastTail)
-		if err != nil {
-			continue
-		}
-		title := titleIn(tail)
-		if title == "" {
+		end := endOf(file.path)
+		if end.title == "" {
 			continue
 		}
 		seen[file.id] = true
-		tokens, _ := lastContextSize(tail)
-		found = append(found, Past{ID: file.id, Title: title, At: file.at, Tokens: tokens, Profiles: file.profiles, Dir: dir})
+		found = append(found, Past{ID: file.id, Title: end.title, At: file.at, Tokens: end.tokens, Profiles: file.profiles, Dir: dir})
 	}
 	return found, nil
+}
+
+type transcriptEnd struct {
+	title  string
+	tokens int
+
+	size int64
+	at   time.Time
+}
+
+// The page asks again every minute, and an end can be long to read.
+var ends sync.Map
+
+func endOf(path string) transcriptEnd {
+	info, err := os.Stat(path)
+	if err != nil {
+		return transcriptEnd{}
+	}
+	if kept, ok := ends.Load(path); ok {
+		if end := kept.(transcriptEnd); end.size == info.Size() && end.at.Equal(info.ModTime()) {
+			return end
+		}
+	}
+	end, err := readEnd(path)
+	if err != nil {
+		return transcriptEnd{}
+	}
+	end.size, end.at = info.Size(), info.ModTime()
+	ends.Store(path, end)
+	return end
+}
+
+func readEnd(path string) (transcriptEnd, error) {
+	var end transcriptEnd
+	said := ""
+	for _, size := range pastTails {
+		tail, err := readTail(path, size)
+		if err != nil {
+			return end, err
+		}
+		end.tokens, _ = lastContextSize(tail)
+		if end.title = titleIn(tail); end.title != "" {
+			return end, nil
+		}
+		said = firstSaid(tail)
+		if int64(len(tail)) < size {
+			break
+		}
+	}
+	end.title = oneLine(said)
+	return end, nil
 }
 
 func (l Lister) pastFiles(folder string, wanted func(id string) bool) ([]pastFile, error) {
@@ -219,11 +268,11 @@ func titleIn(tail []byte) string {
 			prompt = entry.Prompt
 		}
 	}
-	found := cmp.Or(given, made, prompt)
-	if found == "" {
-		found = firstSaid(tail)
-	}
-	title := []rune(strings.Join(strings.Fields(found), " "))
+	return oneLine(cmp.Or(given, made, prompt))
+}
+
+func oneLine(text string) string {
+	title := []rune(strings.Join(strings.Fields(text), " "))
 	if len(title) > mostName {
 		return string(title[:mostName]) + "…"
 	}

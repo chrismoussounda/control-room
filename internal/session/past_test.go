@@ -80,3 +80,12 @@ func TestPastConversationsOfProfilesThatShareThem(t *testing.T) {
 		t.Errorf("got %+v", found)
 	}
 }
+
+func TestPastConversationCutInALongTurn(t *testing.T) {
+	output := strings.Repeat(`{"type":"progress","data":"`+strings.Repeat("x", 1000)+`"}`+"\n", 1100)
+	lister, _ := listerWith(t, inFolder(`C:\work\shop`), titled("ai-title", "aiTitle", "far"), output, typed("typed meanwhile"))
+	one, err := lister.PastOne(t.Context(), `C:\work\shop`, "abc")
+	if err != nil || one.Title != "far" {
+		t.Errorf("got %+v, %v", one, err)
+	}
+}
