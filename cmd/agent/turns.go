@@ -44,6 +44,7 @@ func runInTurn(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	config := configFlag(flags)
 	memory := flags.Uint64("memory", 1000, "memory the job needs, in MB; on Linux it is killed past that")
+	disk := flags.Uint64("disk", 0, "room the job needs on the disk of your home folder, in MB")
 	needs := flags.String("needs", "", needsHelp)
 	what := flags.String("what", "", whatHelp)
 	wait := flags.Duration("wait", defaultWait, waitHelp)
@@ -54,7 +55,7 @@ func runInTurn(ctx context.Context, args []string) error {
 		return err
 	}
 	if flags.NArg() == 0 {
-		return errors.New("usage: agent run [-memory MB] [-needs names] [-what text] [-wait time] -- <command>")
+		return errors.New("usage: agent run [-memory MB] [-disk MB] [-needs names] [-what text] [-wait time] -- <command>")
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -80,12 +81,12 @@ func runInTurn(ctx context.Context, args []string) error {
 		}
 	}()
 	job := newJob(*what, *needs)
-	job.Memory, job.Stoppable = *memory<<20, true
+	job.Memory, job.Disk, job.Stoppable = *memory<<20, *disk<<20, true
 	outer, nested := os.LookupEnv(heldVariable)
 	if nested {
 		// It is part of a job that has its turn, and would wait for it without end.
 		held := names(outer)
-		job.Memory = 0
+		job.Memory, job.Disk = 0, 0
 		job.Needs = slices.DeleteFunc(job.Needs, func(need string) bool { return slices.Contains(held, need) })
 		command.Env = append(os.Environ(), heldVariable+"="+strings.Join(append(held, job.Needs...), ","))
 	} else {
@@ -306,13 +307,13 @@ func tellWaiting(reason string) {
 
 func writeJobs(output io.Writer, jobs []turns.Job, now time.Time) error {
 	table := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "STATE\tSINCE\tMEMORY\tNEEDS\tWHAT") //nolint:errcheck // Flush tells
+	fmt.Fprintln(table, "STATE\tSINCE\tMEMORY\tDISK\tNEEDS\tWHAT") //nolint:errcheck // Flush tells
 	for _, job := range jobs {
 		state, since := "waiting", job.AskedAt
 		if job.StartedAt != nil {
 			state, since = "running", *job.StartedAt
 		}
-		fmt.Fprintf(table, "%s\t%s\t%d MB\t%s\t%s\n", state, now.Sub(since).Round(time.Second), job.Memory>>20, strings.Join(job.Needs, ","), turns.Short(job.What)) //nolint:errcheck // as above
+		fmt.Fprintf(table, "%s\t%s\t%d MB\t%d MB\t%s\t%s\n", state, now.Sub(since).Round(time.Second), job.Memory>>20, job.Disk>>20, strings.Join(job.Needs, ","), turns.Short(job.What)) //nolint:errcheck // as above
 	}
 	return table.Flush()
 }
