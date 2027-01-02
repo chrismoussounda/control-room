@@ -9,8 +9,8 @@ import (
 
 var ErrNoMessage = errors.New("no such message in this session")
 
-func (l Lister) WholeMessage(sessionID, transcriptName, messageID string) (Message, error) {
-	return readTranscript(l, sessionID, func(t transcript) (Message, error) {
+func (l Lister) WholeMessage(of Conversation, transcriptName, messageID string) (Message, error) {
+	return readTranscript(l, of, func(t transcript) (Message, error) {
 		message, err := t.message(transcriptName, messageID, whole)
 		if err != nil {
 			return Message{}, err
@@ -31,7 +31,7 @@ func (t transcript) message(transcriptName, messageID string, most limits) (Mess
 	if err != nil {
 		return Message{}, err
 	}
-	messages := lineMessagesWithPictures(line, offset, most)
+	messages := t.messages(line, offset, most)
 	at := slices.IndexFunc(messages, func(m Message) bool { return m.ID == messageID })
 	if at < 0 {
 		return Message{}, ErrNoMessage

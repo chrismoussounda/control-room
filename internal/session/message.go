@@ -114,11 +114,18 @@ type conversationLine struct {
 		Type   string          `json:"type"`
 		Prompt json.RawMessage `json:"prompt"`
 		Origin origin          `json:"origin"`
+		// On what the user told the session, which its subagents get a copy of.
+		ForwardedIntent json.RawMessage `json:"forwardedIntent"`
 	} `json:"attachment"`
 }
 
 type origin struct {
 	Kind string `json:"kind"`
+}
+
+// A subagent's first prompt is written by the session that started it, and has no origin.
+func (l conversationLine) fromHuman() bool {
+	return l.Origin.Kind == "human" || l.Attachment.Origin.Kind == "human"
 }
 
 type contentBlock struct {
@@ -133,27 +140,34 @@ type contentBlock struct {
 	Source    json.RawMessage `json:"source"`
 }
 
-func lineMessages(raw []byte, offset int64) []Message {
-	messages := lineMessagesWithPictures(raw, offset, inPage)
+func lineMessages(raw []byte, offset int64, ofSubagent bool) []Message {
+	return withoutPictures(lineMessagesWithPictures(raw, offset, inPage, ofSubagent))
+}
+
+func withoutPictures(messages []Message) []Message {
 	for i := range messages {
 		messages[i].pictures = nil
 	}
 	return messages
 }
 
-func lineMessagesWithPictures(raw []byte, offset int64, most limits) []Message {
+func lineMessagesWithPictures(raw []byte, offset int64, most limits, ofSubagent bool) []Message {
 	var line conversationLine
-	if json.Unmarshal(raw, &line) != nil || line.IsSidechain || line.IsCompactSummary {
+	if json.Unmarshal(raw, &line) != nil || line.IsSidechain && !ofSubagent || line.IsCompactSummary {
 		return nil
 	}
 	startsWork := len(line.TurnPosition) > 0
-	if line.IsMeta && (line.Type != "user" || !startsWork) {
+	if ofSubagent && len(line.Attachment.ForwardedIntent) > 0 {
+		return nil
+	}
+	passedOn := ofSubagent && (line.Origin.Kind == "coordinator" || line.Origin.Kind == "human")
+	if line.IsMeta && !passedOn && (line.Type != "user" || !startsWork) {
 		return nil
 	}
 	var messages []Message
 	switch {
 	case line.Type == "user":
-		if line.IsMeta && line.Origin.Kind != "peer" {
+		if line.IsMeta && !passedOn && line.Origin.Kind != "peer" {
 			messages = []Message{{Kind: MessagePrompt, OpensTurn: true}}
 			break
 		}
@@ -183,6 +197,9 @@ func lineMessagesWithPictures(raw []byte, offset int64, most limits) []Message {
 		messages = []Message{{Kind: MessageTurnEnd, DurationMs: line.DurationMs}}
 	}
 	for i := range messages {
+		if ofSubagent && messages[i].Kind == MessageUser && !line.fromHuman() {
+			messages[i].Kind = MessagePeer
+		}
 		messages[i].ID = fmt.Sprintf("%d-%d", offset, i)
 		messages[i].At = line.Timestamp
 	}
@@ -202,6 +219,14 @@ const (
 var fromRegie = regexp.MustCompile(`(?s)^(?:Another Claude session sent a message:\s*)?<cross-session-message from="` +
 	RegieAddress + UserInRegie + `/[^"]*"[^>]*>\n(.*?)\n</cross-session-message>`)
 
+// Claude Code puts these around what a subagent is told while it works.
+const (
+	coordinatorSays = "The coordinator sent a message while you were working:"
+	coordinatorAsks = "Address this before completing your current task."
+	userSays        = "The user sent a new message while you were working:"
+	userAsks        = "\n\nThis is how Claude Code surfaces messages the user sends mid-turn"
+)
+
 func userMessages(content json.RawMessage, from origin, most limits) []Message {
 	var messages []Message
 	for _, block := range blocks(content) {
@@ -217,6 +242,19 @@ func userMessages(content json.RawMessage, from origin, most limits) []Message {
 	if from.Kind == "task-notification" || strings.HasPrefix(text, "<task-notification>") {
 		summary, _ := shorten(tagged(text, "summary"), summaryLimit)
 		return append(messages, Message{Kind: MessageTask, Text: summary})
+	}
+	if said, wrapped := strings.CutPrefix(text, userSays); wrapped && from.Kind == "human" {
+		if end := strings.LastIndex(said, userAsks); end >= 0 {
+			said = said[:end]
+		}
+		text = strings.TrimSpace(said)
+	}
+	if from.Kind == "coordinator" {
+		text = strings.TrimSuffix(strings.TrimPrefix(text, coordinatorSays), coordinatorAsks)
+		text = strings.TrimSpace(text)
+		sent := Message{Kind: MessagePeer}
+		sent.Text, sent.Cut = shorten(text, most.tool)
+		return append(messages, sent)
 	}
 	if from.Kind == "peer" || strings.HasPrefix(text, "<agent-message") {
 		if said := fromRegie.FindStringSubmatch(text); said != nil {

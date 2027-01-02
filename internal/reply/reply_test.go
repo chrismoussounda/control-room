@@ -23,7 +23,7 @@ func service(typed *[]string, states ...session.Original) *Service {
 			return state, nil
 		},
 		Type: func(_ string, input []byte) error {
-			if strings.Trim(string(input), clearKey) != "" {
+			if strings.Trim(string(input), clearKey+forwardKey) != "" {
 				*typed = append(*typed, string(input))
 			}
 			return nil
@@ -136,7 +136,7 @@ func TestAStuckTerminalHoldsUpOnlyItsOwnSession(t *testing.T) {
 			if id == "stuck" {
 				<-release
 			}
-			if strings.Trim(string(input), clearKey) != "" {
+			if strings.Trim(string(input), clearKey+forwardKey) != "" {
 				typed <- id + string(input)
 			}
 			return nil

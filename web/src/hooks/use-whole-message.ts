@@ -10,7 +10,7 @@ export function useWholeMessage(from: ConversationSource, id: string) {
     mutationFn: () => sessionsApi.wholeMessage(from, id),
     onSuccess: (message) =>
       queryClient.setQueryData<Held>(
-        queryKeys.messages(from.machine, from.session),
+        queryKeys.messages(from.machine, from.session, from.subagent),
         (held) =>
           held?.conversation?.transcript === from.transcript
             ? { ...held, conversation: withWhole(held.conversation, message) }

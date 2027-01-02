@@ -59,6 +59,21 @@ export function workUnderWay(
   return { since: turn.startedAt, tokens: turn.tokens, shell: false, call };
 }
 
+export function turnWork(
+  conversation: Conversation | undefined,
+  entries: ConversationEntry[],
+  otherwise: Date,
+): Work {
+  const turn = conversation && turnUnderWay(conversation);
+  if (!turn) return { since: otherwise, tokens: 0, shell: false };
+  return {
+    since: turn.startedAt,
+    tokens: turn.tokens,
+    shell: false,
+    call: pendingCall(entries, turn.startedAt),
+  };
+}
+
 // Only a question lists its choices in the conversation; those of a permission show in the terminal alone.
 export function answerableQuestion(
   session: Session | undefined,

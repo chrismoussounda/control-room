@@ -37,8 +37,10 @@ export const queryKeys = {
     ["commands", machine, session] as const,
   dialog: (machine: string, session: string, since: number) =>
     ["dialog", machine, session, since] as const,
-  messages: (machine: string, session: string) =>
-    ["messages", machine, session] as const,
+  messages: (machine: string, session: string, subagent = "") =>
+    ["messages", machine, session, subagent] as const,
+  subagents: (machine: string, session: string) =>
+    ["subagents", machine, session] as const,
   terminals: (machine: string) => ["terminals", machine] as const,
   profiles: (machine: string) => ["profiles", machine] as const,
 };

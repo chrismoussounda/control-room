@@ -64,14 +64,14 @@ func must(t *testing.T) func(Page, error) Page {
 
 func TestTranscriptIsReadBackwardsPageByPage(t *testing.T) {
 	lister, _ := listerWith(t, numbered(1, 150)...)
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	if got := page.Messages[len(page.Messages)-1].Text; got != "m150" {
 		t.Fatalf("newest message %q, want m150", got)
 	}
 	seen := page.Messages
 	for page.From > 0 {
 		to := page.From
-		page = must(t)(lister.MessagesBefore("abc", Position{page.Transcript, page.From}))
+		page = must(t)(lister.MessagesBefore(Conversation{Session: "abc"}, Position{page.Transcript, page.From}))
 		if page.To != to || page.Reset {
 			t.Fatalf("page %+v does not end where the next one begins (%d)", page, to)
 		}
@@ -91,19 +91,19 @@ func TestTranscriptIsReadBackwardsPageByPage(t *testing.T) {
 
 func TestOnlyNewMessagesAreReadAfterAPosition(t *testing.T) {
 	lister, path := listerWith(t, typed("one"))
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 
 	appendTo(t, path, typed("two")+"\n"+typed("half")[:20])
-	page = must(t)(lister.MessagesAfter("abc", Position{page.Transcript, page.To}))
+	page = must(t)(lister.MessagesAfter(Conversation{Session: "abc"}, Position{page.Transcript, page.To}))
 	if got := texts(page); got != "two" {
 		t.Fatalf("got %q, want only the whole new line", got)
 	}
 	appendTo(t, path, typed("half")[20:]+"\n")
-	page = must(t)(lister.MessagesAfter("abc", Position{page.Transcript, page.To}))
+	page = must(t)(lister.MessagesAfter(Conversation{Session: "abc"}, Position{page.Transcript, page.To}))
 	if got := texts(page); got != "half" {
 		t.Fatalf("got %q, want the line once it is whole", got)
 	}
-	page = must(t)(lister.MessagesAfter("abc", Position{page.Transcript, page.To}))
+	page = must(t)(lister.MessagesAfter(Conversation{Session: "abc"}, Position{page.Transcript, page.To}))
 	if len(page.Messages) != 0 || page.Reset {
 		t.Errorf("got %+v, want nothing new", page)
 	}
@@ -111,11 +111,11 @@ func TestOnlyNewMessagesAreReadAfterAPosition(t *testing.T) {
 
 func TestManyNewMessagesComeInSeveralPages(t *testing.T) {
 	lister, path := listerWith(t, typed("m0"))
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	appendTo(t, path, strings.Join(numbered(1, 100), "\n")+"\n")
 	count := 0
 	for {
-		page = must(t)(lister.MessagesAfter("abc", Position{page.Transcript, page.To}))
+		page = must(t)(lister.MessagesAfter(Conversation{Session: "abc"}, Position{page.Transcript, page.To}))
 		if len(page.Messages) == 0 {
 			break
 		}
@@ -128,15 +128,15 @@ func TestManyNewMessagesComeInSeveralPages(t *testing.T) {
 
 func TestAPositionThatIsGoneGivesTheNewestPage(t *testing.T) {
 	lister, _ := listerWith(t, typed("one"), typed("two"))
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	for name, at := range map[string]Position{
 		"another file":     {"other", page.To},
 		"past the end":     {page.Transcript, page.To + 10},
 		"in the middle":    {page.Transcript, page.To - 5},
 		"before the start": {page.Transcript, -1},
 	} {
-		for _, read := range []func(string, Position) (Page, error){lister.MessagesAfter, lister.MessagesBefore} {
-			got := must(t)(read("abc", at))
+		for _, read := range []func(Conversation, Position) (Page, error){lister.MessagesAfter, lister.MessagesBefore} {
+			got := must(t)(read(Conversation{Session: "abc"}, at))
 			if !got.Reset || texts(got) != "one,two" {
 				t.Errorf("%s: got %+v, want the newest page", name, got)
 			}
@@ -150,7 +150,7 @@ func TestAPageStaysUnderTheRelayLimit(t *testing.T) {
 		lines = append(lines, typed(strings.Repeat("<", 40<<10)))
 	}
 	lister, _ := listerWith(t, lines...)
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	if size := jsonSize(page.Messages); size > 900<<10 || page.From == 0 {
 		t.Errorf("a page of %d bytes from %d", size, page.From)
 	}
@@ -161,7 +161,7 @@ func TestAPageStaysUnderTheRelayLimit(t *testing.T) {
 
 func TestLinesLongerThanAChunk(t *testing.T) {
 	lister, _ := listerWith(t, typed("one"), megabyteLine(), typed("two"), megabyteLine())
-	if got := texts(must(t)(lister.LatestMessages("abc"))); got != "one,two" {
+	if got := texts(must(t)(lister.LatestMessages(Conversation{Session: "abc"}))); got != "one,two" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -177,7 +177,7 @@ func TestTranscriptOfTheProfileThatWroteLast(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTranscript(t, other, "C--work-shop", "abc", typed("new"))
-	if got := texts(must(t)(lister.LatestMessages("abc"))); got != "new" {
+	if got := texts(must(t)(lister.LatestMessages(Conversation{Session: "abc"}))); got != "new" {
 		t.Errorf("got %q, want new", got)
 	}
 }
@@ -187,11 +187,11 @@ func TestEmptyAndMissingTranscripts(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if page := must(t)(lister.LatestMessages("abc")); len(page.Messages) != 0 || page.To != 0 {
+	if page := must(t)(lister.LatestMessages(Conversation{Session: "abc"})); len(page.Messages) != 0 || page.To != 0 {
 		t.Errorf("got %+v, want an empty page", page)
 	}
 	for _, id := range []string{"missing", "", "../abc", `..\abc`} {
-		if _, err := lister.LatestMessages(id); !errors.Is(err, ErrNoTranscript) {
+		if _, err := lister.LatestMessages(Conversation{Session: id}); !errors.Is(err, ErrNoTranscript) {
 			t.Errorf("id %q: %v, want ErrNoTranscript", id, err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestAPageTellsTheTurnItCuts(t *testing.T) {
 		lines = append(lines, said(9, fmt.Sprintf("page%d", i), 1))
 	}
 	lister, _ := listerWith(t, lines...)
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	if page.Turn == nil {
 		t.Fatal("no turn")
 	}
@@ -221,7 +221,7 @@ func TestAPageTellsTheTurnItCuts(t *testing.T) {
 	}
 
 	lister, _ = listerWith(t, lines[2:4]...)
-	if page := must(t)(lister.LatestMessages("abc")); page.Turn != nil {
+	if page := must(t)(lister.LatestMessages(Conversation{Session: "abc"})); page.Turn != nil {
 		t.Errorf("got %+v for a page that starts with the file", *page.Turn)
 	}
 }

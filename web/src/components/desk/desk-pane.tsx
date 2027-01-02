@@ -1,5 +1,6 @@
 import { BrowserScreen } from "@/components/browser/browser-screen";
 import { SessionScreen } from "@/components/sessions/session-screen";
+import { SubagentScreen } from "@/components/sessions/subagent-screen";
 import { TerminalScreen } from "@/components/terminals/terminal-screen";
 import { useDeskPane } from "@/hooks/use-desk-pane";
 import { type DeskTab, placeOf } from "@/lib/desk-tabs";
@@ -11,6 +12,8 @@ function Screen({ tab }: { tab: DeskTab }) {
   switch (place?.kind) {
     case "sessions":
       return <SessionScreen machineId={place.machineId} id={place.id} />;
+    case "subagents":
+      return <SubagentScreen machineId={place.machineId} id={place.id} />;
     case "terminals":
       return <TerminalScreen machineId={place.machineId} id={place.id} />;
     case "browser":

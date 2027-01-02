@@ -264,6 +264,26 @@ export const en: typeof fr = {
     peer: "Message from another agent",
     compaction: "The conversation so far was summed up",
   },
+  subagents: {
+    title: "Subagents",
+    one: "Subagent",
+    running_one: "{{count}} at work",
+    running_other: "{{count}} at work",
+    more_one: "and {{count}} more",
+    more_other: "and {{count}} more",
+    state: { running: "Working", finished: "Finished", stopped: "Stopped" },
+    fromSession: "Message from the session",
+    message: "Message to this subagent",
+    empty: "This subagent has written nothing yet.",
+    waiting: "The session waits for your answer: open it",
+    through: "The session passes your message on, in its own turn.",
+    failure: {
+      changed:
+        "Not sent: the session asks something, its terminal is too small, or another subagent has the same description. Look at the session.",
+      typed:
+        "Typed in the terminal but not sent: this subagent may have just ended. Look at the terminal.",
+    },
+  },
   duration: {
     seconds: "{{seconds}}s",
     minutes: "{{minutes}}m {{seconds}}s",

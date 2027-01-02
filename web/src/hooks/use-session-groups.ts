@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { folderName, thousands } from "@/lib/format";
 import { groupSessions } from "@/lib/session-order";
+import { subagentAddress } from "@/lib/subagent-place";
 import { useNow } from "./use-now";
 import type { MachineSession } from "./use-sessions";
 import { useSharedWork } from "./use-shared-work";
@@ -44,6 +45,17 @@ export function useSessionGroups(
                 ? waitingLabel(session.waitingFor)
                 : statusLabel(session.status),
             folder: folder === session.name ? undefined : folder,
+            subagents: (session.subagents ?? []).map((subagent) => ({
+              id: subagent.id,
+              name: subagent.description || t("subagents.one"),
+              conversation: {
+                machineId: session.machine.id,
+                id: subagentAddress({
+                  session: session.id,
+                  subagent: subagent.id,
+                }),
+              },
+            })),
             shared: sharedWork(session.machine.id, session),
             profile: session.profile,
             since: sinceLabel(now, session.statusSince),

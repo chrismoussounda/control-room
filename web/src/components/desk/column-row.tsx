@@ -14,6 +14,7 @@ export function ColumnRow({
   mark,
   aside,
   visible,
+  nested = false,
   children,
 }: {
   kind: PaneKind;
@@ -23,6 +24,7 @@ export function ColumnRow({
   mark?: ReactNode;
   aside?: ReactNode;
   visible: Set<string>;
+  nested?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -39,6 +41,7 @@ export function ColumnRow({
         replace={atHome}
         className={cn(
           "grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-baseline gap-x-2.5 border-l-2 border-transparent py-2 pr-3 pl-2.5 hover:bg-muted aria-[current=page]:border-primary aria-[current=page]:bg-muted",
+          nested && "py-1 pl-7",
           visible.has(tab) && "border-border",
         )}
         onClick={(event) => {
@@ -48,7 +51,10 @@ export function ColumnRow({
         }}
       >
         {mark ?? <span aria-hidden />}
-        <span className="truncate text-sm font-semibold" title={name}>
+        <span
+          className={cn("truncate text-sm", !nested && "font-semibold")}
+          title={name}
+        >
           {name}
         </span>
         <span className="text-xs whitespace-nowrap text-muted-foreground not-pointer-coarse:group-focus-within/row:invisible not-pointer-coarse:group-hover/row:invisible pointer-coarse:pr-6">

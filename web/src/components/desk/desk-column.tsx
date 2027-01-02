@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { HubUnreachable } from "@/components/layout/hub-unreachable";
 import { SessionMark } from "@/components/sessions/session-mark";
@@ -13,6 +13,10 @@ import { useSessionGroups } from "@/hooks/use-session-groups";
 import { useSessions } from "@/hooks/use-sessions";
 import { useLooseTerminals } from "@/hooks/use-terminals";
 import { cn } from "@/lib/utils";
+import {
+  MoreSubagents,
+  mostSubagents,
+} from "@/components/sessions/running-subagents";
 import { ColumnRow } from "./column-row";
 import { SideBySide } from "./side-by-side";
 
@@ -118,26 +122,42 @@ export function DeskColumn() {
           accent={group === "waiting"}
         >
           {rows.map((row) => (
-            <ColumnRow
-              key={row.key}
-              kind="sessions"
-              {...row.conversation}
-              name={row.name}
-              mark={<SessionMark group={group} />}
-              aside={row.since}
-              visible={visible}
-            >
-              <span className="block truncate">
-                {group === "waiting" && (
-                  <span className="text-foreground">{row.detail} · </span>
-                )}
-                {join(row.folder, row.machine, row.profile)}
-              </span>
-              <SharedWork
-                notes={row.shared.filter(({ clash }) => clash)}
-                className="truncate text-xs"
+            <Fragment key={row.key}>
+              <ColumnRow
+                kind="sessions"
+                {...row.conversation}
+                name={row.name}
+                mark={<SessionMark group={group} />}
+                aside={row.since}
+                visible={visible}
+              >
+                <span className="block truncate">
+                  {group === "waiting" && (
+                    <span className="text-foreground">{row.detail} · </span>
+                  )}
+                  {join(row.folder, row.machine, row.profile)}
+                </span>
+                <SharedWork
+                  notes={row.shared.filter(({ clash }) => clash)}
+                  className="truncate text-xs"
+                />
+              </ColumnRow>
+              {row.subagents.slice(0, mostSubagents).map((subagent) => (
+                <ColumnRow
+                  key={subagent.id}
+                  kind="subagents"
+                  {...subagent.conversation}
+                  name={subagent.name}
+                  mark={<SessionMark group="active" />}
+                  visible={visible}
+                  nested
+                />
+              ))}
+              <MoreSubagents
+                count={row.subagents.length - mostSubagents}
+                className="list-none pb-1 pl-12 text-xs"
               />
-            </ColumnRow>
+            </Fragment>
           ))}
         </Part>
       ))}

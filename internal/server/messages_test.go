@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,31 +14,31 @@ import (
 
 type fakeMessages struct{}
 
-func answered(call, id string, at session.Position) (session.Page, error) {
-	switch id {
+func answered(call string, of session.Conversation, at session.Position) (session.Page, error) {
+	switch of.Session {
 	case "gone":
 		return session.Page{}, session.ErrNoTranscript
 	case "broken":
 		return session.Page{}, errors.New("disk gone")
 	}
-	said := fmt.Sprintf("%s %s %s %d", call, id, at.Transcript, at.Offset)
+	said := fmt.Sprintf("%s %s%s %s %d", call, of.Session, of.Subagent, at.Transcript, at.Offset)
 	return session.Page{Transcript: "t", Messages: []session.Message{{Text: said}}}, nil
 }
 
-func (fakeMessages) LatestMessages(id string) (session.Page, error) {
-	return answered("latest", id, session.Position{})
+func (fakeMessages) LatestMessages(of session.Conversation) (session.Page, error) {
+	return answered("latest", of, session.Position{})
 }
 
-func (fakeMessages) MessagesAfter(id string, at session.Position) (session.Page, error) {
-	return answered("after", id, at)
+func (fakeMessages) MessagesAfter(of session.Conversation, at session.Position) (session.Page, error) {
+	return answered("after", of, at)
 }
 
-func (fakeMessages) MessagesBefore(id string, at session.Position) (session.Page, error) {
-	return answered("before", id, at)
+func (fakeMessages) MessagesBefore(of session.Conversation, at session.Position) (session.Page, error) {
+	return answered("before", of, at)
 }
 
-func (fakeMessages) WholeMessage(id, transcript, message string) (session.Message, error) {
-	if id == "broken" {
+func (fakeMessages) WholeMessage(of session.Conversation, transcript, message string) (session.Message, error) {
+	if of.Session == "broken" {
 		return session.Message{}, errors.New("disk gone")
 	}
 	if transcript != "t" || message != "12-0" {
@@ -46,8 +47,15 @@ func (fakeMessages) WholeMessage(id, transcript, message string) (session.Messag
 	return session.Message{ID: message, Text: "all of it", Whole: true}, nil
 }
 
-func (fakeMessages) Picture(id, transcript, message string, index int) (session.Picture, error) {
+func (fakeMessages) Subagents(_ context.Context, id string) ([]session.SubagentReport, error) {
 	if id == "broken" {
+		return nil, errors.New("disk gone")
+	}
+	return []session.SubagentReport{{Subagent: session.Subagent{ID: "a1"}}}, nil
+}
+
+func (fakeMessages) Picture(of session.Conversation, transcript, message string, index int) (session.Picture, error) {
+	if of.Session == "broken" {
 		return session.Picture{}, errors.New("disk gone")
 	}
 	if transcript != "t" || message != "12-0" || index != 1 {
@@ -82,6 +90,9 @@ func TestMessagesEndpoint(t *testing.T) {
 		{"abc/messages", http.StatusOK, `"text":"latest abc  0"`},
 		{"abc/messages?transcript=t&after=12", http.StatusOK, `"text":"after abc t 12"`},
 		{"abc/messages?transcript=t&before=12", http.StatusOK, `"text":"before abc t 12"`},
+		{"abc/messages?subagent=-a1&transcript=t&after=12", http.StatusOK, `"text":"after abc-a1 t 12"`},
+		{"abc/subagents", http.StatusOK, `{"subagents":[{"id":"a1"`},
+		{"broken/subagents", http.StatusInternalServerError, "could not list"},
 		{"abc/messages?after=x", http.StatusBadRequest, "not a number"},
 		{"abc/messages/12-0?transcript=t", http.StatusOK, `"text":"all of it"`},
 		{"abc/messages/13-0?transcript=t", http.StatusNotFound, "no such message"},

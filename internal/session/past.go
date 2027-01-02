@@ -166,7 +166,7 @@ func readEnd(path string) (transcriptEnd, error) {
 
 func talks(tail []byte) bool {
 	for line := range bytes.Lines(tail) {
-		for _, message := range lineMessages(line, 0) {
+		for _, message := range lineMessages(line, 0, false) {
 			switch message.Kind {
 			case MessageAssistant, MessageTool, MessageResult:
 				return true
@@ -330,7 +330,7 @@ func oneLine(text string) string {
 // Claude Code gives no title to a conversation that only took messages through its inbox.
 func firstSaid(tail []byte) string {
 	for line := range bytes.Lines(tail) {
-		for _, message := range lineMessages(line, 0) {
+		for _, message := range lineMessages(line, 0, false) {
 			if message.Kind == MessageUser && message.Text != "" {
 				return message.Text
 			}

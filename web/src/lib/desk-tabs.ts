@@ -1,6 +1,11 @@
 import type { TabNode } from "react-resizable-panels";
 
-export const paneKinds = ["sessions", "terminals", "browser"] as const;
+export const paneKinds = [
+  "sessions",
+  "subagents",
+  "terminals",
+  "browser",
+] as const;
 export type PaneKind = (typeof paneKinds)[number];
 export type DeskTab = TabNode<null>;
 

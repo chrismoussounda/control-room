@@ -43,6 +43,7 @@ type Session struct {
 	TerminalID    string        `json:"terminalId,omitempty"`
 	Asks          []Ask         `json:"asks,omitempty"`
 	Checkout      *git.Checkout `json:"checkout,omitempty"`
+	Subagents     []Subagent    `json:"subagents,omitempty"`
 }
 
 type Ask struct {
@@ -90,8 +91,14 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 	if l.Asks != nil {
 		asks = l.Asks()
 	}
+	dirs, err := l.everyProfileDir()
+	if err != nil {
+		return nil, err
+	}
+	projects := projectsDirs(dirs)
 	sessions := make([]Session, 0, len(open))
 	for _, r := range open {
+		startedAt := time.UnixMilli(r.StartedAt).UTC()
 		sessions = append(sessions, Session{
 			Profile:       profileName(r.profileDir),
 			PID:           r.PID,
@@ -100,12 +107,13 @@ func (l Lister) List(ctx context.Context) ([]Session, error) {
 			Cwd:           r.Cwd,
 			Status:        r.Status,
 			WaitingFor:    r.WaitingFor,
-			StartedAt:     time.UnixMilli(r.StartedAt).UTC(),
+			StartedAt:     startedAt,
 			StatusSince:   time.UnixMilli(r.StatusUpdatedAt).UTC(),
 			ContextTokens: ContextTokens(r.profileDir, r.SessionID),
 			TerminalID:    r.terminalID,
 			Asks:          asks[r.PID],
 			Checkout:      git.CheckoutOf(r.Cwd),
+			Subagents:     runningSubagents(projects, r.SessionID, startedAt),
 		})
 	}
 	sort.SliceStable(sessions, func(i, j int) bool {

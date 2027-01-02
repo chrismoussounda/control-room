@@ -56,6 +56,9 @@ export function hubAnswers({
       "*/api/machines/:machine/sessions/:session/usage",
       () => new HttpResponse(null, { status: 404 }),
     ),
+    http.get("*/api/machines/:machine/sessions/:session/subagents", () =>
+      HttpResponse.json({ subagents: [] }),
+    ),
     http.get("*/api/machines/:machine/sessions/:session/aside", () =>
       HttpResponse.json({ exchanges: [] }),
     ),

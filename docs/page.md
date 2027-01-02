@@ -33,6 +33,14 @@
 - Permissions, and what a command such as `/context` prints, are read in the terminal, one link away.
 - Sending a message drops what was left in the field of the terminal.
 
+### Subagents
+
+- The subagents at work are listed under their session. The page of the session lists all of them, with the finished and the stopped ones. Open one to read its conversation live, in a page or a tab of its own.
+- In a terminal of the agent, what you write goes straight to a subagent at work, as if you had opened its view there. The terminal goes back to the main chat right after.
+- For a session opened by hand, or a subagent that has ended, the session passes your message on word for word, in its own turn. An ended one goes on from there.
+- The agent refuses to write when the terminal has too few rows to list the subagents, or when two at work have the same description.
+- A permission that a subagent asks for is one of its session.
+
 ### Take over
 
 **Take over** moves a session opened by hand to a terminal of the agent. The agent ends the original Claude process, leaves the programs it had started alone, and goes on with the same session.

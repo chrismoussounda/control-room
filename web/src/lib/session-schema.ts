@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { subagentSchema } from "./subagent-schema";
 
 export const sessionSchema = z.object({
   profile: z.string(),
@@ -19,6 +20,7 @@ export const sessionSchema = z.object({
       repository: z.string().optional(),
     })
     .optional(),
+  subagents: z.array(subagentSchema).optional(),
 });
 
 export const sessionsResponseSchema = z.object({

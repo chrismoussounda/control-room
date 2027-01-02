@@ -47,12 +47,12 @@ type Position struct {
 	Offset     int64
 }
 
-func (l Lister) LatestMessages(sessionID string) (Page, error) {
-	return readTranscript(l, sessionID, func(t transcript) (Page, error) { return t.latest() })
+func (l Lister) LatestMessages(of Conversation) (Page, error) {
+	return readTranscript(l, of, func(t transcript) (Page, error) { return t.latest() })
 }
 
-func (l Lister) MessagesAfter(sessionID string, at Position) (Page, error) {
-	return readTranscript(l, sessionID, func(t transcript) (Page, error) {
+func (l Lister) MessagesAfter(of Conversation, at Position) (Page, error) {
+	return readTranscript(l, of, func(t transcript) (Page, error) {
 		if !t.holds(at) {
 			return t.reset()
 		}
@@ -60,8 +60,8 @@ func (l Lister) MessagesAfter(sessionID string, at Position) (Page, error) {
 	})
 }
 
-func (l Lister) MessagesBefore(sessionID string, at Position) (Page, error) {
-	return readTranscript(l, sessionID, func(t transcript) (Page, error) {
+func (l Lister) MessagesBefore(of Conversation, at Position) (Page, error) {
+	return readTranscript(l, of, func(t transcript) (Page, error) {
 		if !t.holds(at) {
 			return t.reset()
 		}
@@ -69,9 +69,9 @@ func (l Lister) MessagesBefore(sessionID string, at Position) (Page, error) {
 	})
 }
 
-func readTranscript[T any](l Lister, sessionID string, read func(transcript) (T, error)) (T, error) {
+func readTranscript[T any](l Lister, of Conversation, read func(transcript) (T, error)) (T, error) {
 	var none T
-	path, err := l.transcriptPath(sessionID)
+	path, err := l.transcriptPath(of)
 	if err != nil {
 		return none, err
 	}
@@ -86,25 +86,37 @@ func readTranscript[T any](l Lister, sessionID string, read func(transcript) (T,
 	}
 	name := fnv.New64a()
 	_, _ = name.Write([]byte(path))
-	answer, err := read(transcript{file: file, name: strconv.FormatUint(name.Sum64(), 36), end: end})
+	t := transcript{file: file, name: strconv.FormatUint(name.Sum64(), 36), end: end, subagent: of.Subagent != ""}
+	answer, err := read(t)
 	if err != nil {
 		return none, fmt.Errorf("read the transcript: %w", err)
 	}
 	return answer, nil
 }
 
-func (l Lister) transcriptPath(sessionID string) (string, error) {
-	// Not profileDirs: of the profiles that share a sessions folder it keeps one, and the transcript
-	// may be under another.
-	profiles, err := l.Profiles()
+func (l Lister) transcriptPath(of Conversation) (string, error) {
+	if of.Subagent != "" {
+		return l.subagentPath(of)
+	}
+	dirs, err := l.everyProfileDir()
 	if err != nil {
 		return "", err
+	}
+	return newestUnder(dirs, of.Session)
+}
+
+// Not profileDirs: of the profiles that share a sessions folder it keeps one, and the transcript
+// may be under another.
+func (l Lister) everyProfileDir() ([]string, error) {
+	profiles, err := l.Profiles()
+	if err != nil {
+		return nil, err
 	}
 	dirs := make([]string, 0, len(profiles))
 	for _, profile := range profiles {
 		dirs = append(dirs, filepath.Join(l.Home, "."+profile))
 	}
-	return newestUnder(dirs, sessionID)
+	return dirs, nil
 }
 
 func newestUnder(profileDirs []string, sessionID string) (string, error) {
@@ -134,7 +146,16 @@ type transcript struct {
 	file *os.File
 	name string
 	// Claude Code may be writing the line after the last whole one.
-	end int64
+	end      int64
+	subagent bool
+}
+
+func (t transcript) messages(line []byte, offset int64, most limits) []Message {
+	return lineMessagesWithPictures(line, offset, most, t.subagent)
+}
+
+func (t transcript) pageMessages(line []byte, offset int64) []Message {
+	return withoutPictures(t.messages(line, offset, inPage))
 }
 
 func (t transcript) holds(at Position) bool {
@@ -177,7 +198,7 @@ func (t transcript) forward(from int64) (Page, error) {
 		if stop < 0 {
 			break
 		}
-		messages := lineMessages(content[:stop], page.To)
+		messages := t.pageMessages(content[:stop], page.To)
 		size += jsonSize(messages)
 		page.Messages = append(page.Messages, messages...)
 		page.To += int64(stop) + 1
@@ -196,7 +217,7 @@ func (t transcript) backward(to int64) (Page, error) {
 		if err != nil {
 			return Page{}, err
 		}
-		messages := lineMessages(line, offset)
+		messages := t.pageMessages(line, offset)
 		count += len(messages)
 		size += jsonSize(messages)
 		newestFirst = append(newestFirst, messages)
@@ -206,11 +227,11 @@ func (t transcript) backward(to int64) (Page, error) {
 		page.Messages = append(page.Messages, newestFirst[i]...)
 	}
 	var err error
-	page.Turn, err = turnUnderWay(&lines, page.From)
+	page.Turn, err = t.turnUnderWay(&lines, page.From)
 	return page, err
 }
 
-func turnUnderWay(lines *backwardLines, from int64) (*Turn, error) {
+func (t transcript) turnUnderWay(lines *backwardLines, from int64) (*Turn, error) {
 	var turn *Turn
 	counted := map[string]bool{}
 	for at := from; at > 0 && from-at < pageScan; {
@@ -219,7 +240,7 @@ func turnUnderWay(lines *backwardLines, from int64) (*Turn, error) {
 			return nil, err
 		}
 		at = offset
-		messages := lineMessages(line, offset)
+		messages := t.pageMessages(line, offset)
 		for i := len(messages) - 1; i >= 0; i-- {
 			message := messages[i]
 			if message.Kind == MessageTurnEnd || message.Kind == MessageInterrupted {
