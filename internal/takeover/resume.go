@@ -8,10 +8,16 @@ import (
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
 
+// The page of a project shows the section titled "Open now".
+const handOver = "This conversation is long, so it is only open again to hand its work over to a new session. Do not go on with the work. " +
+	"Bring the handoff file of this project up to date, the one it already has or else HANDOFF.md at its top: " +
+	"first a section titled \"Open now\" with what is left to do, in order, then what is done and what a new session must know. Then stop."
+
 type ResumeRequest struct {
-	Profile string `json:"profile"`
-	Cols    int    `json:"cols"`
-	Rows    int    `json:"rows"`
+	Profile  string `json:"profile"`
+	HandOver bool   `json:"handOver"`
+	Cols     int    `json:"cols"`
+	Rows     int    `json:"rows"`
 }
 
 func (s *Service) Resume(ctx context.Context, folder, sessionID string, req ResumeRequest) (info terminal.Info, started bool, err error) {
@@ -28,8 +34,12 @@ func (s *Service) Resume(ctx context.Context, folder, sessionID string, req Resu
 	if !slices.Contains(past.Profiles, req.Profile) {
 		return terminal.Info{}, false, fmt.Errorf("%w: profile %q does not hold this conversation", terminal.ErrInvalidRequest, req.Profile)
 	}
+	prompt := ""
+	if req.HandOver {
+		prompt = handOver
+	}
 	spec, err := s.Launcher.Spec(terminal.Request{
-		Kind: terminal.KindClaude, Profile: req.Profile, Cwd: past.Dir, Resume: sessionID, Cols: req.Cols, Rows: req.Rows,
+		Kind: terminal.KindClaude, Profile: req.Profile, Cwd: past.Dir, Resume: sessionID, Prompt: prompt, Cols: req.Cols, Rows: req.Rows,
 	})
 	if err != nil {
 		return terminal.Info{}, false, err

@@ -30,6 +30,19 @@ func TestResumeOpensAPastConversationOnce(t *testing.T) {
 	}
 }
 
+func TestResumeOnlyToHandOver(t *testing.T) {
+	f := newFixture(t, session.Original{}, nil)
+	f.Past = func(_ context.Context, folder, id string) (session.Past, error) {
+		return session.Past{ID: id, Dir: folder, Profiles: []string{"claude-1"}}, nil
+	}
+	if _, _, err := f.Resume(t.Context(), "/work", "abc", ResumeRequest{Profile: "claude-1", HandOver: true}); err != nil {
+		t.Fatal(err)
+	}
+	if f.asked.Resume != "abc" || f.asked.Prompt != handOver {
+		t.Errorf("asked %+v", f.asked)
+	}
+}
+
 func TestResumeLeavesAnOpenSessionAlone(t *testing.T) {
 	f := newFixture(t, session.Original{}, nil)
 	f.Past = func(context.Context, string, string) (session.Past, error) {
