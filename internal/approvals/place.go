@@ -23,7 +23,11 @@ const (
 	Merge       Action = "merge"
 	// Admin is a command the user runs from an account that has the rights; a yes says it was run.
 	Admin Action = "admin"
+	// Act is a command that the session runs by itself after the yes.
+	Act Action = "action"
 )
+
+func (a Action) NeedsPasskey() bool { return a == Merge || a == Act }
 
 type Place struct {
 	Folder       string `json:"folder"`

@@ -2,6 +2,9 @@ package approvals
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -17,6 +20,8 @@ var (
 	ErrGone     = errors.New("this request is no longer there")
 	ErrAnswered = errors.New("this request already has an answer")
 	ErrMoved    = errors.New("the branch has changed since this was asked")
+	ErrChanged  = errors.New("the request is no longer the one that was shown")
+	ErrPasskey  = errors.New("this yes needs the passkey")
 )
 
 const (
@@ -24,7 +29,7 @@ const (
 	headEvery = 15 * time.Second
 )
 
-// Request is about one action on one commit, but for an admin one: a yes is worth nothing for another.
+// Request is about one action on one commit, or one command: a yes is worth nothing for another.
 type Request struct {
 	ID     string `json:"id"`
 	Action Action `json:"action"`
@@ -46,6 +51,9 @@ type Answer struct {
 	Yes  bool      `json:"yes"`
 	Word string    `json:"word,omitempty"`
 	At   time.Time `json:"at"`
+	// Passkey is set by the hub alone, once the owner has confirmed what Seal stands for.
+	Passkey bool   `json:"passkey,omitempty"`
+	Seal    string `json:"-"`
 }
 
 type Book struct {
@@ -70,6 +78,13 @@ func (b *Book) Waiting() ([]Request, error) {
 
 func (r Request) Project() string { return path.Base(r.Folder) }
 
+// Seal changes with anything the user is shown.
+func (r Request) Seal() string {
+	content, _ := json.Marshal([]any{r.ID, r.Action, r.Place, r.Title, r.Body, r.Command, r.Checks})
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
+
 func (b *Book) Find(id string) (Request, error) {
 	requests, err := b.all()
 	if err != nil {
@@ -89,6 +104,9 @@ func (b *Book) Answer(ctx context.Context, id string, answer Answer) (Request, e
 	}
 	// A no is right whatever the branch became.
 	if answer.Yes {
+		if request.Action.NeedsPasskey() && !answer.Passkey {
+			return Request{}, ErrPasskey
+		}
 		if err := b.unmoved(ctx, request); err != nil {
 			return Request{}, err
 		}
@@ -101,6 +119,8 @@ func (b *Book) Answer(ctx context.Context, id string, answer Answer) (Request, e
 			case requests[i].ID != id:
 			case requests[i].Answer != nil:
 				outcome = ErrAnswered
+			case answer.Yes && answer.Passkey && requests[i].Seal() != answer.Seal:
+				outcome = ErrChanged
 			default:
 				// Kept first: the one who waits acts as soon as the answer is there.
 				if outcome = b.keep(context.WithoutCancel(ctx), request, answer); outcome == nil {
@@ -145,7 +165,7 @@ func (b *Book) Wait(ctx context.Context, id string) (answer Answer, err error) {
 }
 
 func (b *Book) unmoved(ctx context.Context, request Request) error {
-	if request.Action == Admin {
+	if request.Commit == "" {
 		return nil
 	}
 	head, err := b.Head(ctx, request.Folder, request.Branch)
