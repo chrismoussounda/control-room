@@ -6,6 +6,13 @@ import (
 	"testing"
 )
 
+const fromUser = `<cross-session-message from="regie:user/M1" from-name="Régie">` + "\ngo\non" + RegieNote + "\n</cross-session-message>"
+
+func quoted(text string) string {
+	data, _ := json.Marshal(text)
+	return string(data)
+}
+
 func TestLineMessages(t *testing.T) {
 	tests := []struct {
 		name, line, want string
@@ -28,6 +35,11 @@ func TestLineMessages(t *testing.T) {
 			`[{"id":"7-0","kind":"task","at":"0001-01-01T00:00:00Z","text":"Tests done","opensTurn":true}]`},
 		{"sent by another agent", `{"type":"attachment","attachment":{"type":"queued_command","isMeta":true,"prompt":"<agent-message from=\"a1\">\nAll done\n</agent-message>","origin":{"kind":"peer"}}}`,
 			`[{"id":"7-0","kind":"peer","at":"0001-01-01T00:00:00Z","text":"All done"}]`},
+		{"written in Régie", `{"type":"user","isMeta":true,"turnPosition":{"index":1},"origin":{"kind":"peer"},"message":{"content":` +
+			quoted("Another Claude session sent a message:\n"+fromUser+"\n\nThis came from another Claude session, not typed by your user.") + `}}`,
+			`[{"id":"7-0","kind":"user","at":"0001-01-01T00:00:00Z","text":"go\non","opensTurn":true}]`},
+		{"written in Régie while Claude works", `{"type":"attachment","attachment":{"type":"queued_command","isMeta":true,"prompt":` + quoted(fromUser) + `,"origin":{"kind":"peer"}}}`,
+			`[{"id":"7-0","kind":"user","at":"0001-01-01T00:00:00Z","text":"go\non"}]`},
 		{"answer", `{"type":"assistant","timestamp":"2026-12-26T04:39:58Z","message":{"id":"r1","content":[{"type":"thinking"},{"type":"text","text":"done"}],"usage":{"output_tokens":9}}}`,
 			`[{"id":"7-0","kind":"thinking","at":"2026-12-26T04:39:58Z","response":"r1","tokens":9},{"id":"7-1","kind":"assistant","at":"2026-12-26T04:39:58Z","text":"done","response":"r1","tokens":9}]`},
 		{"tool call", `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"go  test","timeout":5}}]}}`,

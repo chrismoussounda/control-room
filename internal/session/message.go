@@ -192,6 +192,16 @@ func lineMessagesWithPictures(raw []byte, offset int64, most limits) []Message {
 // Claude Code wraps a long paste for its model; its own screen shows the text alone.
 var pasteTag = regexp.MustCompile(`\n?</pasted_content id="[0-9a-f]+">|<pasted_content id="[0-9a-f]+">\n?`)
 
+const (
+	RegieAddress = "regie:"
+	UserInRegie  = "user"
+	RegieNote    = "\n\n(Written in Régie. Answer in this conversation: it is read there.)"
+)
+
+// A message that waited for its turn comes without the sentences Claude Code puts around it.
+var fromRegie = regexp.MustCompile(`(?s)^(?:Another Claude session sent a message:\s*)?<cross-session-message from="` +
+	RegieAddress + UserInRegie + `/[^"]*"[^>]*>\n(.*?)\n</cross-session-message>`)
+
 func userMessages(content json.RawMessage, from origin, most limits) []Message {
 	var messages []Message
 	for _, block := range blocks(content) {
@@ -209,6 +219,11 @@ func userMessages(content json.RawMessage, from origin, most limits) []Message {
 		return append(messages, Message{Kind: MessageTask, Text: summary})
 	}
 	if from.Kind == "peer" || strings.HasPrefix(text, "<agent-message") {
+		if said := fromRegie.FindStringSubmatch(text); said != nil {
+			written := Message{Kind: MessageUser}
+			written.Text, written.Cut = shorten(strings.TrimSuffix(said[1], RegieNote), most.text)
+			return append(messages, written)
+		}
 		if _, inside, opened := strings.Cut(text, ">"); opened && strings.HasPrefix(text, "<agent-message") {
 			text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(inside), "</agent-message>"))
 		}
