@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 var ErrNoCommit = errors.New("no such commit")
@@ -38,6 +39,8 @@ func Output(ctx context.Context, folder string, args ...string) (string, error) 
 func Command(ctx context.Context, folder string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, "git", append([]string{"-C", folder}, args...)...) //nolint:gosec // git is given hashes and names it has checked
 	WithoutWindow(command)
+	// What git starts, such as git-remote-https, can keep the output open after it is stopped.
+	command.WaitDelay = time.Second
 	return command
 }
 

@@ -176,6 +176,7 @@ func (r *reader) quoted(quote rune, escapes bool) {
 			r.at += 2
 			r.substitution()
 			r.at--
+			r.add('$')
 		case quote == '"' && c == '`' && !r.powershell:
 			end := slices.Index(r.text[r.at+1:], '`')
 			if end < 0 {
@@ -183,6 +184,7 @@ func (r *reader) quoted(quote rune, escapes bool) {
 			}
 			r.commands = append(r.commands, commandsIn(string(r.text[r.at+1:r.at+1+end]), false)...)
 			r.at += end + 1
+			r.add('$')
 		default:
 			r.add(c)
 		}
