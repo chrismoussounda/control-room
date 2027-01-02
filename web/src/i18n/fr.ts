@@ -435,7 +435,7 @@ export const fr = {
       best: "conseillé",
     },
     folder: "Dossier",
-    folderHint: "Dossier personnel par défaut",
+    folderHint: "Dossier personnel",
     open: "Ouvrir",
     close: "Fermer",
     confirmClose: "Confirmer la fermeture",

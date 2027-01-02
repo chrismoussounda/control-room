@@ -26,17 +26,15 @@ export function MachinesList() {
             <span
               aria-hidden
               className={cn(
-                "size-2 self-center",
+                "mt-5 size-2 self-start",
                 row.online
                   ? "rounded-full bg-running"
                   : "border border-muted-foreground",
               )}
             />
-            <p className="min-w-0 py-3 break-words">
-              <span className="font-semibold">{row.name}</span>
-              <span className="ml-3 text-sm text-muted-foreground">
-                {row.state}
-              </span>
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 py-3 break-words">
+              <span className="min-w-0 font-semibold">{row.name}</span>
+              <span className="text-sm text-muted-foreground">{row.state}</span>
             </p>
             <button
               type="button"

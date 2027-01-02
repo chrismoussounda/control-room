@@ -47,7 +47,7 @@ export function SessionsView() {
           {empty === "noMachine" && (
             <Link
               to="/machines"
-              className="ml-3 font-sans text-base text-foreground not-italic underline underline-offset-4"
+              className="mt-2 flex min-h-11 w-fit items-center font-sans text-base text-foreground not-italic underline underline-offset-4"
             >
               {t("machines.enrol")}
             </Link>

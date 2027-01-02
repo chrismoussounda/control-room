@@ -433,7 +433,7 @@ export const en: typeof fr = {
       best: "advised",
     },
     folder: "Folder",
-    folderHint: "Home folder by default",
+    folderHint: "Home folder",
     open: "Open",
     close: "Close",
     confirmClose: "Confirm close",

@@ -13,12 +13,11 @@ export function Repositories({
       {repositories.map(({ folder, branch, unpushed }) => (
         <li key={folder} className="break-words">
           {folder && <span>{folder} </span>}
-          <span className="inline-block max-w-full font-mono break-words">
+          <span className="mr-2 inline-block max-w-full font-mono break-words">
             {branch || t("projects.noBranch")}
           </span>
           {unpushed ? (
-            <strong className="font-semibold text-foreground">
-              {" "}
+            <strong className="inline-block font-semibold text-foreground">
               {t("projects.unpushed", { count: unpushed })}
             </strong>
           ) : null}

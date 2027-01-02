@@ -54,7 +54,9 @@ export function PastConversations({
                     state={{ title: one.title }}
                     className="relative -my-2.5 block py-2.5 underline-offset-4 hover:underline"
                   >
-                    {one.title}
+                    <span className="line-clamp-2 break-words">
+                      {one.title}
+                    </span>
                   </Link>
                   <p className="text-sm break-words text-muted-foreground">
                     {[

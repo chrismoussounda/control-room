@@ -60,7 +60,7 @@ export function ProjectScreen({
         </nav>
       )}
       {place && (
-        <div className="pt-2">
+        <div className="pt-4">
           <Repositories repositories={place.repositories} />
           <Link
             to="/machines/$machineId/files/$name"

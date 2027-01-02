@@ -131,13 +131,13 @@ export function SessionScreen({
         {session && (
           <SharedWork
             notes={sharedWork(machineId, session)}
-            className="basis-full pb-2 pl-3"
+            className="basis-full pb-2 group-data-back/head:pl-3"
           />
         )}
         {(takeOver.armed || takeOver.failure) && (
           <p
             role="alert"
-            className="basis-full pb-2 pl-3 text-sm text-destructive"
+            className="basis-full pb-2 text-sm text-destructive group-data-back/head:pl-3"
           >
             {t(
               takeOver.failure && !takeOver.armed

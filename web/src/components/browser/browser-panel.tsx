@@ -25,28 +25,30 @@ export function BrowserPanel() {
           return (
             <li
               key={`${space.machine.id}/${space.id}`}
-              className="flex flex-wrap items-baseline gap-x-4 border-b"
+              className="border-b pb-3 md:flex md:items-baseline md:gap-x-4 md:pb-0"
             >
               <Link
                 to="/machines/$machineId/browser/$id"
                 params={{ machineId: space.machine.id, id: space.id }}
-                className="min-w-0 flex-1 basis-48 py-3 font-semibold break-words underline-offset-4 hover:underline"
+                className="block pt-3 pb-1 font-semibold break-words underline-offset-4 hover:underline md:min-w-0 md:flex-1 md:pb-3"
               >
                 {title}
               </Link>
-              <span className="max-w-full min-w-0 truncate font-mono text-sm text-muted-foreground">
-                {site}
-              </span>
-              {several && (
-                <span className="text-sm text-muted-foreground">
-                  {space.machine.name}
+              <p className="flex min-w-0 flex-wrap gap-x-4 text-sm">
+                <span className="max-w-full min-w-0 truncate font-mono text-sm text-muted-foreground">
+                  {site}
                 </span>
-              )}
-              {space.yours && (
-                <strong className="text-sm font-semibold text-primary">
-                  {t("browser.yours")}
-                </strong>
-              )}
+                {several && (
+                  <span className="text-sm text-muted-foreground">
+                    {space.machine.name}
+                  </span>
+                )}
+                {space.yours && (
+                  <strong className="text-sm font-semibold text-primary">
+                    {t("browser.yours")}
+                  </strong>
+                )}
+              </p>
             </li>
           );
         })}
