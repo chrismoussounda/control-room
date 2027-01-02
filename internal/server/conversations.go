@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
+	"time"
 
+	"github.com/chrismoussounda/control-room/internal/limits"
 	"github.com/chrismoussounda/control-room/internal/projects"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/takeover"
@@ -19,6 +23,31 @@ type PastLister interface {
 
 type SessionResumer interface {
 	Resume(ctx context.Context, folder, sessionID string, req takeover.ResumeRequest) (info terminal.Info, started bool, err error)
+}
+
+type pastAnswer struct {
+	session.Past
+	Advice limits.Advice `json:"advice"`
+}
+
+func advised(ctx context.Context, deps Deps, past []session.Past) ([]pastAnswer, error) {
+	profiles, err := deps.Profiles()
+	if err != nil {
+		return nil, fmt.Errorf("list the profiles: %w", err)
+	}
+	out := signedOut(ctx, deps, profiles)
+	profiles = slices.DeleteFunc(slices.Clone(profiles), func(profile string) bool { return slices.Contains(out, profile) })
+	candidates, _ := candidatesOf(ctx, deps, profiles)
+	answers := make([]pastAnswer, 0, len(past))
+	for _, one := range past {
+		use, err := deps.Usage(one.ID)
+		if err != nil && !errors.Is(err, limits.ErrNoUse) {
+			slog.ErrorContext(ctx, "read the use of a session", "error", err)
+		}
+		holding := slices.DeleteFunc(slices.Clone(candidates), func(c limits.Candidate) bool { return !slices.Contains(one.Profiles, c.Profile) })
+		answers = append(answers, pastAnswer{Past: one, Advice: limits.Advise(one.Tokens, use, holding, time.Now())})
+	}
+	return answers, nil
 }
 
 func conversationRoutes(mux *http.ServeMux, deps Deps) {
@@ -49,7 +78,12 @@ func conversationRoutes(mux *http.ServeMux, deps Deps) {
 			refuse(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string][]session.Past{"conversations": past})
+		answers, err := advised(r.Context(), deps, past)
+		if err != nil {
+			refuse(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string][]pastAnswer{"conversations": answers})
 	})
 	mux.HandleFunc("POST /api/projects/{project}/conversations/{id}/resume", func(w http.ResponseWriter, r *http.Request) {
 		var req takeover.ResumeRequest
