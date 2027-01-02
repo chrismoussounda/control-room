@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { commandTyped, matchingCommands } from "./command-search";
+import { commandTyped, isCommand, matchingCommands } from "./command-search";
 
 it("takes only a command being typed", () => {
   expect(commandTyped("/")).toBe("");
@@ -18,4 +18,11 @@ it("puts the names that begin with it first", () => {
     "decompose",
   ]);
   expect(matchingCommands(all, "")).toHaveLength(4);
+});
+
+it("tells a command from a text that begins with a path", () => {
+  for (const text of ["/compact", " /atlassian:compare this", "/clear\nnow"])
+    expect(isCommand(text)).toBe(true);
+  for (const text of ["/home/me/a.txt is empty", "see /compact", "/ or not"])
+    expect(isCommand(text)).toBe(false);
 });

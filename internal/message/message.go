@@ -3,6 +3,7 @@ package message
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,7 +62,13 @@ func (s Service) Send(ctx context.Context, to string, m Message) error {
 	return s.confirm(ctx, to, transcript, from, address(m))
 }
 
-func address(m Message) string { return "regie:" + m.From + "/" + m.ID }
+// Say passes on what the user writes in Régie. Claude Code still tells the session that no user typed it,
+// so it is never worth a permission.
+func (s Service) Say(ctx context.Context, to, text string) error {
+	return s.Send(ctx, to, Message{ID: rand.Text(), From: session.UserInRegie, Name: "Régie", Text: text})
+}
+
+func address(m Message) string { return session.RegieAddress + m.From + "/" + m.ID }
 
 var unsafeInName = strings.NewReplacer(`"`, "", "<", "", ">", "", "\n", " ", "\r", " ")
 
@@ -77,6 +84,8 @@ func frames(key string, m Message) []byte {
 	text := envelope.ReplaceAllString(m.Text, "&lt;$1")
 	if m.Answer != "" {
 		text += "\n\n(To answer, run: " + m.Answer + ")"
+	} else if m.From == session.UserInRegie {
+		text += session.RegieNote
 	}
 	content := fmt.Sprintf("<cross-session-message from=%q from-name=\"%s\"%s>\n%s\n</cross-session-message>",
 		address(m), unsafeInName.Replace(m.Name), mode, text)

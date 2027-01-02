@@ -1,11 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApiError, sessionsApi } from "@/lib/api";
-import { queryKeys } from "@/lib/query-keys";
 import { groupOf } from "@/lib/session-order";
 import type { Session } from "@/lib/session-schema";
-import type { Terminal } from "@/lib/terminal-schema";
-import { useTerminal } from "./use-terminals";
+import { useResumedIn } from "@/stores/resumed";
+import { useKeepTerminal, useTerminal } from "./use-terminals";
 import { useTwoPress } from "./use-two-press";
 
 const atWork = (error: Error | null) =>
@@ -26,34 +25,29 @@ export function useTakeOver(
   session: string,
   current: Session | undefined,
 ) {
-  const queryClient = useQueryClient();
+  const keepTerminal = useKeepTerminal(machine);
+  const resumed = useResumedIn(machine, session);
   const confirm = useTwoPress<true>();
   const armed = confirm.armed === true;
   const take = useMutation({
     mutationFn: (confirmed: boolean) =>
       sessionsApi.takeOver({ machine, session, confirmed }),
-    onSuccess: (terminal) => {
-      queryClient.setQueryData<Terminal[]>(
-        queryKeys.terminals(machine),
-        (known) => known && [...known, terminal],
-      );
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.terminals(machine),
-      });
-    },
+    onSuccess: keepTerminal,
     onError: (error) => {
       // It began to work after this page last heard of it.
       if (atWork(error)) confirm.press(true, () => {});
     },
   });
 
-  const started = useTerminal(machine, take.data?.id);
+  const startedIn = take.data?.id ?? resumed;
+  const started = useTerminal(machine, startedIn);
   const stopped = started.missing || started.terminal?.exited === true;
 
   const { reset } = take;
-  const arrived = take.isSuccess && current?.terminalId !== undefined;
+  const arrived = startedIn !== undefined && current?.terminalId !== undefined;
   useEffect(() => {
-    if (arrived) reset();
+    if (!arrived) return;
+    reset();
   }, [arrived, reset]);
 
   function press() {
@@ -67,7 +61,8 @@ export function useTakeOver(
     press,
     isPending: take.isPending,
     // Claude can stop at a question of its own before it lists the session: only its terminal shows it.
-    startingIn: arrived || stopped ? undefined : take.data?.id,
+    startingIn: arrived || stopped ? undefined : startedIn,
+    resuming: resumed !== undefined,
     failure: stopped && !arrived ? ("stopped" as const) : failureOf(take.error),
   };
 }

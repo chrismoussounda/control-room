@@ -80,7 +80,7 @@ func main() {
 	case "autostart":
 		err = autostartCommand(flag.Args()[1:])
 	case "status-line":
-		err = statusLine(os.Stdin, os.Stdout)
+		err = statusLine(flag.Args()[1:], os.Stdin, os.Stdout)
 	case "busy-hook":
 		err = busyHook(flag.Args()[1:], os.Stdin, os.Stdout)
 	case "run":
@@ -149,7 +149,15 @@ func printSessions(ctx context.Context) error {
 	return session.WriteTable(os.Stdout, session.WaitingFirst(sessions), time.Now())
 }
 
-func statusLine(input io.Reader, output io.Writer) error {
+func statusLine(args []string, input io.Reader, output io.Writer) error {
+	flags := flag.NewFlagSet("status-line", flag.ContinueOnError)
+	handoffAt := flags.Int("handoff", 0, "tokens of context at which you hand a session over to a new one")
+	if help, err := parse(flags, args); err != nil {
+		if help {
+			return nil
+		}
+		return err
+	}
 	profileDir := os.Getenv("CLAUDE_CONFIG_DIR")
 	if profileDir == "" {
 		home, err := os.UserHomeDir()
@@ -158,7 +166,7 @@ func statusLine(input io.Reader, output io.Writer) error {
 		}
 		profileDir = filepath.Join(home, "."+terminal.DefaultProfile)
 	}
-	line, err := limits.StatusLine(profileDir, input, time.Now())
+	line, err := limits.StatusLine(profileDir, input, *handoffAt, time.Now())
 	if err != nil {
 		return err
 	}
@@ -185,6 +193,19 @@ func bestProfile(ctx context.Context, output io.Writer) error {
 func limitsUnder(home string) func(profile string) (limits.Limits, error) {
 	return func(profile string) (limits.Limits, error) {
 		return limits.Read(filepath.Join(home, "."+profile), time.Now())
+	}
+}
+
+func usesUnder(lister session.Lister) func(sessionID string) (limits.SessionUse, error) {
+	return func(sessionID string) (limits.SessionUse, error) {
+		profiles, err := lister.Profiles()
+		if err != nil {
+			return limits.SessionUse{}, err
+		}
+		for i, profile := range profiles {
+			profiles[i] = filepath.Join(lister.Home, "."+profile)
+		}
+		return limits.ReadUse(profiles, sessionID)
 	}
 }
 
@@ -244,6 +265,7 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 	feed := session.NewFeed()
 	go feed.Run(ctx, lister, sessionRefresh)
 	launcher := terminal.Launcher{Home: lister.Home, Profiles: lister.Profiles, Environ: os.Environ, Shell: terminal.DefaultShell()}
+	taker := &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals, Past: lister.PastOne, ListedIn: lister.InTerminal}
 	return server.Deps{
 		Sessions: lister,
 		Messages: lister,
@@ -265,8 +287,11 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 			}
 			return load.Read(lister.Home, open)
 		},
-		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
-		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen},
+		Takeover:  taker,
+		Resumer:   taker,
+		Past:      lister,
+		Usage:     usesUnder(lister),
+		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Inbox: messageService(lister).Say},
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),

@@ -42,7 +42,6 @@ export function ApprovalScreen({
   return (
     <div className="pb-10">
       <PageHead
-        back={t("terminals.back")}
         title={
           approval && (
             <>
@@ -70,7 +69,10 @@ export function ApprovalScreen({
                   {t("approvals.branch")}
                 </dt>
                 <dd className="font-mono break-all">
-                  {approval.branch} ({approval.commit.slice(0, 10)})
+                  {approval.branch}{" "}
+                  <span className="whitespace-nowrap">
+                    ({approval.commit.slice(0, 10)})
+                  </span>
                 </dd>
                 <dt className="text-muted-foreground">{t("approvals.base")}</dt>
                 <dd className="font-mono break-all">{approval.base}</dd>

@@ -37,6 +37,19 @@ export const handoffSchema = z.object({
   whole: z.string(),
 });
 
+const pastConversationSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  at: z.coerce.date(),
+  tokens: z.number(),
+  advice: z.object({ profile: z.string().optional(), handOver: z.boolean() }),
+});
+
+export const pastConversationsSchema = z.object({
+  conversations: z.array(pastConversationSchema),
+});
+
+export type PastConversation = z.infer<typeof pastConversationSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type ProjectRepository = z.infer<typeof repositorySchema>;
 export type Pull = z.infer<typeof pullSchema>;

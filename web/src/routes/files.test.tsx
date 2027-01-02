@@ -53,8 +53,8 @@ it("goes through the folders of a project and back", async () => {
   expect(await screen.findByText("let b;")).toBeVisible();
   expect(screen.getByRole("button", { name: "Download" })).toBeVisible();
 
-  await user.click(screen.getByRole("link", { name: "Back" }));
-  await user.click(await screen.findByRole("link", { name: "Back" }));
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  await user.click(await screen.findByRole("button", { name: "Back" }));
   await user.click(await screen.findByRole("link", { name: /notes\.txt/ }));
   await user.click(
     await screen.findByRole("button", { name: "Read on (100 lines)" }),

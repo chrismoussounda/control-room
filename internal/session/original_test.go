@@ -119,7 +119,7 @@ func TestOriginalOfProfilesThatShareTheirSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	link(t, filepath.Join(lister.Home, ".claude-1", "projects"), filepath.Join(second, "projects"))
-	if got, err := lister.Original(t.Context(), "abc"); !errors.Is(err, ErrNotResumable) {
+	if got, err := lister.Original(t.Context(), "abc"); !errors.Is(err, ErrNotResumable) || got.PID != 7 {
 		t.Errorf("transcripts shared too: %+v, %v", got, err)
 	}
 

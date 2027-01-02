@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/chrismoussounda/control-room/internal/message"
 	"github.com/chrismoussounda/control-room/internal/reply"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
@@ -72,12 +73,14 @@ func refuseReply(w http.ResponseWriter, r *http.Request, err error) {
 
 func replyStatus(err error) int {
 	switch {
-	case errors.Is(err, reply.ErrTyped):
+	case errors.Is(err, reply.ErrTyped), errors.Is(err, message.ErrUnconfirmed):
 		return http.StatusAccepted
 	case errors.Is(err, reply.ErrStuck):
 		return http.StatusGatewayTimeout
 	case errors.Is(err, reply.ErrInvalid):
 		return http.StatusBadRequest
+	case errors.Is(err, session.ErrNoInbox):
+		return http.StatusUnprocessableEntity
 	case errors.Is(err, session.ErrNotOpen), errors.Is(err, terminal.ErrNotFound), errors.Is(err, terminal.ErrExited):
 		return http.StatusNotFound
 	case errors.Is(err, reply.ErrWaiting), errors.Is(err, reply.ErrAnswered), errors.Is(err, reply.ErrNoTerminal),

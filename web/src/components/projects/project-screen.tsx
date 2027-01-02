@@ -9,6 +9,8 @@ import { useProject } from "@/hooks/use-projects";
 import { useSinceLabel } from "@/hooks/use-since-label";
 import { folderName } from "@/lib/format";
 import { HandoffReader } from "./handoff-reader";
+import { NewSession } from "./new-session";
+import { PastConversations } from "./past-conversations";
 import { Pulls } from "./pulls";
 import { Repositories } from "./repositories";
 
@@ -35,7 +37,7 @@ export function ProjectScreen({
 
   return (
     <div className="pb-10">
-      <PageHead title={name} parent="/projects" back={t("projects.back")} />
+      <PageHead title={name} />
       {places.length > 1 && (
         <nav
           aria-label={t("projects.places")}
@@ -58,7 +60,7 @@ export function ProjectScreen({
         </nav>
       )}
       {place && (
-        <div className="pt-2">
+        <div className="pt-4">
           <Repositories repositories={place.repositories} />
           <Link
             to="/machines/$machineId/files/$name"
@@ -72,6 +74,11 @@ export function ProjectScreen({
               className="size-4 text-muted-foreground"
             />
           </Link>
+          <NewSession
+            key={machineId}
+            machineId={machineId}
+            folder={place.folder}
+          />
         </div>
       )}
 
@@ -113,6 +120,14 @@ export function ProjectScreen({
           )}
           <Pulls pulls={pulls} />
         </section>
+      )}
+
+      {place && (
+        <PastConversations
+          key={machineId}
+          machineId={machineId}
+          project={name}
+        />
       )}
 
       <section aria-labelledby="handoff-title">

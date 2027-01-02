@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestInboxHasTheKeyOfItsOwnProcess(t *testing.T) {
@@ -63,5 +64,31 @@ func TestBypassesFollowsTheLastMode(t *testing.T) {
 		if got := Bypasses(path); got != want {
 			t.Errorf("%q: got %v", content, got)
 		}
+	}
+}
+
+func TestTranscriptUnderAProfileThatSharesItsSessions(t *testing.T) {
+	lister, _ := listerWith(t)
+	lister.Alive = func(int, string) bool { return true }
+	first, second := filepath.Join(lister.Home, ".claude-1"), filepath.Join(lister.Home, ".claude-2")
+	if err := os.RemoveAll(filepath.Join(first, "projects")); err != nil {
+		t.Fatal(err)
+	}
+	openSession(t, first, 7, `C:\work\shop`, 1)
+	if path, err := lister.Transcript(t.Context(), "abc"); err != nil || path != "" {
+		t.Errorf("not written yet: %q, %v", path, err)
+	}
+	want := writeTranscript(t, second, "C--work-shop", "abc", typed("said"))
+	link(t, filepath.Join(first, "sessions"), filepath.Join(second, "sessions"))
+	unrelated := filepath.Join(lister.Home, ".claude-3")
+	if err := os.MkdirAll(filepath.Join(unrelated, "sessions"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(writeTranscript(t, unrelated, "C--work-shop", "abc", typed("a copy")), later, later); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := lister.Transcript(t.Context(), "abc"); err != nil || path != want {
+		t.Errorf("got %q, %v", path, err)
 	}
 }

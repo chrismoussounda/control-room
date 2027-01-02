@@ -17,7 +17,12 @@ export function BrowserView({
   const { t } = useTranslation();
 
   return (
-    <div className="flex basis-full items-center justify-between md:hidden">
+    <div
+      className={cn(
+        "flex items-center justify-between md:hidden",
+        setMovesView ? "basis-full" : "ml-auto",
+      )}
+    >
       {setMovesView && (
         <div role="group" aria-label={t("browser.finger.title")}>
           {[false, true].map((moves) => (

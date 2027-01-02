@@ -2,6 +2,9 @@ import type { fr } from "./fr";
 
 export const en: typeof fr = {
   app: {
+    back: "Back",
+    home: "Go to the home page",
+    notFound: "This page does not exist.",
     name: "Régie",
     connected: "Connected",
     disconnected: "Hub unreachable",
@@ -63,6 +66,11 @@ export const en: typeof fr = {
       shell: "Running a command",
       waiting: "Waiting for you",
     },
+    waitingFor: {
+      input: "Waiting for your answer",
+      permission: "Asks for a permission",
+      dialog: "Shows a dialog",
+    },
     context: "{{count}}k",
     noContext: "Unknown",
     answer: "Answer",
@@ -97,6 +105,7 @@ export const en: typeof fr = {
     terminal: "Terminal",
     takeOver: "Take over",
     confirmTakeOver: "Confirm",
+    resuming: "Resuming…",
     takingOver: "Taking over…",
     cutsWork:
       "This session is at work: taking over cuts what it is doing, then Claude goes on.",
@@ -126,7 +135,13 @@ export const en: typeof fr = {
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",
       now: "Send now",
+      notAYes: "Does not count as your yes.",
       failure: {
+        command: "Only text goes through here. Take over to run a command.",
+        unseen:
+          "Sent, but not in the conversation yet: the session may hold it until you accept it there. Look again before you send it a second time.",
+        unreachable:
+          "This session takes no messages from here. Take over to write to it.",
         changed:
           "Not sent: the session has just moved on. Read it again first.",
         typed:
@@ -146,6 +161,22 @@ export const en: typeof fr = {
         "This session was left as it is: Claude could not resume it from here.",
       offline: "This machine is offline.",
       agent: "The machine could not take over the session.",
+    },
+    usage: {
+      title: "Use",
+      close: "Close the use",
+      open: "{{what}}: {{percent}} %",
+      handoff: "Context before the handoff",
+      context: "Context",
+      fiveHour: "Five hours",
+      week: "Week",
+      tokens: "{{tokens}}k of {{most}}k tokens",
+      resets: "resets at {{time}}",
+      profile: "Profile",
+      model: "Model",
+      cache: "Cache",
+      warm: "warm until {{time}}",
+      cold: "cold: the next message reads everything again",
     },
     aside: {
       open: "Side question",
@@ -267,7 +298,6 @@ export const en: typeof fr = {
   },
   projects: {
     title: "Projects",
-    back: "All projects",
     loading: "Reading the projects",
     none: "No project to show. Give the agent the folder of your projects with -projects.",
     unread: "The projects of {{machine}} could not be read.",
@@ -288,6 +318,34 @@ export const en: typeof fr = {
       running: "checks running",
       none: "no checks",
     },
+    new: {
+      open: "New session",
+      opening: "Opening…",
+      profile: "Profile of the new session",
+      failure: {
+        offline: "This machine is offline.",
+        agent: "The session could not be opened.",
+      },
+    },
+    past: {
+      title: "Past conversations",
+      failed: "The past conversations could not be read.",
+      tokens: "{{tokens}}k tokens",
+      resume: "Resume",
+      resumeOne: "Resume: {{title}}",
+      noRoom: "no profile has room left",
+      long: "This conversation is long, and going on with it uses a lot of your plan. Claude can write the handoff instead; then open a new session above.",
+      handOver: "Write the handoff",
+      resumeAll: "Resume it all",
+      resuming: "Opening…",
+      all: "Show all {{count}}",
+      failure: {
+        open: "This conversation is open again: find it in the open sessions.",
+        gone: "This conversation is no longer there.",
+        offline: "This machine is offline.",
+        agent: "The conversation could not be resumed.",
+      },
+    },
     places: "Machines of this project",
     left: "Left to do",
     noSection: "This handoff has no part that says what is left to do.",
@@ -305,7 +363,6 @@ export const en: typeof fr = {
     throwaway: "{{project}} · throwaway",
     blank: "blank page",
     yours: "you have control",
-    back: "Back",
     take: "Take control",
     give: "Give control back",
     picture: "Page of {{title}}",
@@ -376,11 +433,10 @@ export const en: typeof fr = {
       best: "advised",
     },
     folder: "Folder",
-    folderHint: "Home folder by default",
+    folderHint: "Home folder",
     open: "Open",
     close: "Close",
     confirmClose: "Confirm close",
-    back: "Back",
     exited: "Exited (code {{code}})",
     missing: "This terminal no longer exists.",
     state: {

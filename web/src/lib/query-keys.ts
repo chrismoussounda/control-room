@@ -17,6 +17,8 @@ export const queryKeys = {
   projects: (machine: string) => ["projects", machine] as const,
   handoff: (machine: string, project: string) =>
     ["projects", machine, project] as const,
+  conversations: (machine: string, project: string) =>
+    ["projects", machine, project, "conversations"] as const,
   files: (folder: { machine: string; project: string; at: string }) =>
     ["files", folder] as const,
   file: (file: { machine: string; project: string; at: string }) =>
@@ -25,6 +27,8 @@ export const queryKeys = {
   push: ["push"] as const,
   mode: (machine: string, session: string) =>
     ["mode", machine, session] as const,
+  usage: (machine: string, session: string) =>
+    ["usage", machine, session] as const,
   asked: (machine: string, session: string, since: number) =>
     ["asked", machine, session, since] as const,
   asides: (machine: string, session: string) =>

@@ -4,6 +4,8 @@ export function commandTyped(draft: string): string | undefined {
   return /^\/(\S*)$/.exec(draft)?.[1].toLowerCase();
 }
 
+export const isCommand = (text: string) => /^\/[\w:-]+(\s|$)/.test(text.trim());
+
 export function matchingCommands(all: Command[], typed: string): Command[] {
   const rank = ({ name }: Command) => {
     const lower = name.toLowerCase();

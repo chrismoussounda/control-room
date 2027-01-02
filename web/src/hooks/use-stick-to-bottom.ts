@@ -46,10 +46,13 @@ export function useStickToBottom(
     // Opening a tool call makes the page higher without a scroll; the event does not bubble.
     window.addEventListener("toggle", look, true);
     window.addEventListener("resize", onResize);
+    // A font that arrives late wraps the lines again, without a scroll or a resize.
+    document.fonts.addEventListener("loadingdone", onResize);
     return () => {
       window.removeEventListener("scroll", look);
       window.removeEventListener("toggle", look, true);
       window.removeEventListener("resize", onResize);
+      document.fonts.removeEventListener("loadingdone", onResize);
     };
   }, [look, toBottom]);
 

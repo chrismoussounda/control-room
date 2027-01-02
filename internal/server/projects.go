@@ -14,6 +14,7 @@ const fileLimit = 7 << 20
 
 type ProjectBook interface {
 	List(ctx context.Context) ([]projects.Project, error)
+	FolderOf(name string) (string, error)
 	Handoff(name string) (projects.Handoff, error)
 	Pulls(ctx context.Context) ([]projects.Pull, error)
 	Files(project, folder string) (entries []projects.Entry, cut bool, err error)

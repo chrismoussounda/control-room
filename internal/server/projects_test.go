@@ -18,6 +18,8 @@ func (f fakeProjects) List(context.Context) ([]projects.Project, error) {
 	return []projects.Project{{Name: "shop"}}, f.err
 }
 
+func (f fakeProjects) FolderOf(name string) (string, error) { return "/work/" + name, f.err }
+
 func (f fakeProjects) Handoff(name string) (projects.Handoff, error) {
 	return projects.Handoff{File: name + ".md"}, f.err
 }

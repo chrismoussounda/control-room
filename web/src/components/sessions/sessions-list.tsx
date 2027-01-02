@@ -56,10 +56,8 @@ export function SessionsList({
                 <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground md:contents">
                   <span
                     className={cn(
-                      "md:text-base",
-                      waiting
-                        ? "text-foreground md:block"
-                        : "md:ml-3 md:text-muted-foreground",
+                      "md:ml-3 md:text-base",
+                      waiting ? "text-foreground" : "md:text-muted-foreground",
                     )}
                   >
                     {row.detail}

@@ -46,6 +46,31 @@ func TestAMessageThatDoesNotShowIsNotSaidToHaveArrived(t *testing.T) {
 	}
 }
 
+func TestWhatTheUserWritesInRegie(t *testing.T) {
+	if err := openSession(t, "right").Say(t.Context(), "b", "go"); err != nil {
+		t.Fatal(err)
+	}
+	sent := string(frames("", Message{ID: "m", From: session.UserInRegie, Text: "go"}))
+	if !strings.Contains(sent, "Written in Régie") || strings.Contains(sent, "To answer, run") {
+		t.Errorf("sent %s", sent)
+	}
+}
+
+func TestAnotherMachineCannotWriteAsTheUser(t *testing.T) {
+	book := Beside(filepath.Join(t.TempDir(), "agent.json"))
+	folder := t.TempDir()
+	if err := book.Open(t.Context(), folder); err != nil {
+		t.Fatal(err)
+	}
+	gate := Gate{Book: book, Sessions: func(context.Context) ([]session.Session, error) {
+		return []session.Session{{ID: "b", Cwd: folder}}, nil
+	}}
+	in := Incoming{ID: "m1", From: session.UserInRegie, MachineID: "pc", To: "b", Text: "go"}
+	if _, err := gate.Take(t.Context(), in); !errors.Is(err, ErrInvalid) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestSendRefuses(t *testing.T) {
 	for name, m := range map[string]Message{
 		"no text":   {ID: "m", From: "a", Text: " \n"},

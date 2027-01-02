@@ -56,26 +56,31 @@ func BestProfile(ctx context.Context, deps Deps) (string, error) {
 	return weighProfiles(ctx, deps, profiles).Best, nil
 }
 
-// A profile can be chosen without its limits: what cannot be read is only left out.
 func weighProfiles(ctx context.Context, deps Deps, profiles []string) profilesAnswer {
-	answer := profilesAnswer{Profiles: profiles, Limits: map[string]limits.Limits{}}
+	candidates, working := candidatesOf(ctx, deps, profiles)
+	answer := profilesAnswer{Profiles: profiles, Limits: map[string]limits.Limits{}, Working: working}
+	for _, c := range candidates {
+		if c.Limits != (limits.Limits{}) {
+			answer.Limits[c.Profile] = c.Limits
+		}
+	}
+	answer.Best = limits.Best(candidates, time.Now())
+	return answer
+}
+
+// A profile can be chosen without its limits: what cannot be read is only left out.
+func candidatesOf(ctx context.Context, deps Deps, profiles []string) (candidates []limits.Candidate, working map[string]int) {
 	working, err := deps.Working(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "count the sessions at work", "error", err)
 	}
-	answer.Working = working
-	candidates := make([]limits.Candidate, 0, len(profiles))
+	candidates = make([]limits.Candidate, 0, len(profiles))
 	for _, profile := range profiles {
 		known, err := deps.Limits(profile)
 		if err != nil {
 			slog.ErrorContext(ctx, "read the limits", "profile", profile, "error", err)
-			continue
-		}
-		if known != (limits.Limits{}) {
-			answer.Limits[profile] = known
 		}
 		candidates = append(candidates, limits.Candidate{Profile: profile, Limits: known, Working: working[profile]})
 	}
-	answer.Best = limits.Best(candidates, time.Now())
-	return answer
+	return candidates, working
 }

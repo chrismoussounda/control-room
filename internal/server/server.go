@@ -44,6 +44,9 @@ type Deps struct {
 	Commands  CommandBook
 	Incoming  MessageTaker
 	Projects  ProjectBook
+	Past      PastLister
+	Resumer   SessionResumer
+	Usage     func(sessionID string) (limits.SessionUse, error)
 }
 
 func New(deps Deps) http.Handler {
@@ -87,6 +90,8 @@ func API(deps Deps) http.Handler {
 	commandRoutes(mux, deps)
 	incomingRoutes(mux, deps)
 	projectRoutes(mux, deps)
+	conversationRoutes(mux, deps)
+	usageRoutes(mux, deps)
 	return mux
 }
 

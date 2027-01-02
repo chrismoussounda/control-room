@@ -87,6 +87,43 @@ func TestSend(t *testing.T) {
 	}
 }
 
+func TestASessionWithoutATerminalIsReachedByItsInbox(t *testing.T) {
+	waiting := session.Original{Status: session.StatusWaiting, WaitingFor: session.WaitingForInput, StatusSince: since}
+	tests := []struct {
+		name  string
+		state session.Original
+		find  error
+		req   Request
+		said  []string
+		err   error
+	}{
+		{"at rest", session.Original{Status: session.StatusIdle}, nil, Request{Text: " go\r\non\x1b "}, []string{"abc go\non"}, nil},
+		{"at work", session.Original{Status: session.StatusBusy}, nil, Request{Text: "go"}, []string{"abc go"}, nil},
+		{"of an unknown account", session.Original{Status: session.StatusIdle}, session.ErrNotResumable, Request{Text: "go"}, []string{"abc go"}, nil},
+		{"under a question", waiting, nil, Request{Text: "go"}, nil, ErrWaiting},
+		{"under a question, of an unknown account", waiting, session.ErrNotResumable, Request{Text: "go"}, nil, ErrWaiting},
+		{"closed", session.Original{}, session.ErrNotOpen, Request{Text: "go"}, nil, session.ErrNotOpen},
+		{"a choice", waiting, nil, Request{Choice: "1", Since: since}, nil, ErrNoTerminal},
+		{"a free answer", waiting, nil, Request{Text: "go", Free: 3, Since: since}, nil, ErrNoTerminal},
+		{"in a terminal", session.Original{Status: session.StatusIdle, TerminalID: "t1"}, nil, Request{Text: "go"}, nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var typed, said []string
+			s := service(&typed)
+			s.Find = func(context.Context, string) (session.Original, error) { return tt.state, tt.find }
+			s.Inbox = func(_ context.Context, id, text string) error {
+				said = append(said, id+" "+text)
+				return nil
+			}
+			err := s.Send(t.Context(), "abc", tt.req)
+			if !errors.Is(err, tt.err) || !slices.Equal(said, tt.said) || (len(typed) > 0) != (tt.state.TerminalID != "") {
+				t.Errorf("Send = %v, said %q, typed %q", err, said, typed)
+			}
+		})
+	}
+}
+
 func TestAStuckTerminalHoldsUpOnlyItsOwnSession(t *testing.T) {
 	release := make(chan struct{})
 	typed := make(chan string, 4)

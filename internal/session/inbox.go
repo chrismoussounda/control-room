@@ -77,7 +77,15 @@ func (l Lister) Transcript(ctx context.Context, sessionID string) (string, error
 	}
 	for _, r := range open {
 		if r.SessionID == sessionID {
-			return newestTranscript(r.profileDir, sessionID), nil
+			sharing, err := l.sharing(r.profileDir)
+			if err != nil {
+				return "", err
+			}
+			path, err := newestUnder(sharing, sessionID)
+			if errors.Is(err, ErrNoTranscript) {
+				return "", nil
+			}
+			return path, err
 		}
 	}
 	return "", ErrNotOpen

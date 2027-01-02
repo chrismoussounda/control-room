@@ -48,7 +48,7 @@ func (g Gate) Take(ctx context.Context, in Incoming) (sessionID string, err erro
 	if !open {
 		return "", ErrClosed
 	}
-	if !plain(in.From) || !plain(in.ID) || !plain(in.MachineID) {
+	if in.From == session.UserInRegie || !plain(in.From) || !plain(in.ID) || !plain(in.MachineID) {
 		return "", ErrInvalid
 	}
 	if err := g.Book.Count(ctx, Entry{At: time.Now().UTC(), From: in.From, Name: in.Name, Machine: in.Machine, To: to.ID}); err != nil {

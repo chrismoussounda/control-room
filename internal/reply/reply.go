@@ -67,6 +67,8 @@ type Service struct {
 	Find   func(ctx context.Context, sessionID string) (session.Original, error)
 	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
+	// Inbox reaches a session that runs in no terminal of the agent.
+	Inbox func(ctx context.Context, sessionID, text string) error
 
 	Patience time.Duration
 
@@ -104,6 +106,16 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 	// A client that hangs up must not leave its text typed and not sent.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.patience())
 	defer cancel()
+	if text != "" && req.Free == 0 && s.Inbox != nil {
+		found, err := s.Find(ctx, sessionID)
+		// Whose account runs it does not matter here.
+		if errors.Is(err, session.ErrNotResumable) || err == nil && found.TerminalID == "" {
+			if found.Status == session.StatusWaiting {
+				return ErrWaiting
+			}
+			return s.Inbox(ctx, sessionID, text)
+		}
+	}
 	d, err := s.take(ctx, sessionID)
 	if err != nil {
 		return err

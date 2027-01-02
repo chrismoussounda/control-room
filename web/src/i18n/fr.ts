@@ -1,5 +1,8 @@
 export const fr = {
   app: {
+    back: "Retour",
+    home: "Aller à l'accueil",
+    notFound: "Cette page n'existe pas.",
     name: "Régie",
     connected: "Connecté",
     disconnected: "Hub injoignable",
@@ -59,7 +62,12 @@ export const fr = {
       idle: "En pause",
       busy: "Au travail",
       shell: "Commande en cours",
-      waiting: "Attend ta réponse",
+      waiting: "Attend votre réponse",
+    },
+    waitingFor: {
+      input: "Attend votre réponse",
+      permission: "Demande une permission",
+      dialog: "Affiche une boîte de dialogue",
     },
     context: "{{count}}k",
     noContext: "Inconnu",
@@ -96,6 +104,7 @@ export const fr = {
     terminal: "Terminal",
     takeOver: "Prendre la main",
     confirmTakeOver: "Confirmer",
+    resuming: "Reprise en cours…",
     takingOver: "Reprise en cours…",
     cutsWork:
       "Cette session travaille : prendre la main coupe ce qui est en cours, puis Claude continue.",
@@ -125,7 +134,14 @@ export const fr = {
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",
       now: "Envoyer maintenant",
+      notAYes: "Ne vaut pas un accord.",
       failure: {
+        command:
+          "Seul du texte passe par ici. Prenez la main pour lancer une commande.",
+        unseen:
+          "Envoyé, mais pas encore dans la conversation : la session le garde peut-être jusqu'à votre accord là-bas. Regardez à nouveau avant de renvoyer.",
+        unreachable:
+          "Cette session ne reçoit pas de messages d'ici. Prenez la main pour lui écrire.",
         changed: "Pas envoyé : la session vient d'avancer. Relisez-la d'abord.",
         typed:
           "Écrit dans le terminal mais pas envoyé, car Claude a posé une question entre-temps. Terminez là-bas.",
@@ -144,6 +160,22 @@ export const fr = {
         "Cette session reste telle quelle : Claude ne pourrait pas la reprendre d'ici.",
       offline: "Cette machine est hors ligne.",
       agent: "La machine n'a pas pu reprendre la session.",
+    },
+    usage: {
+      title: "Usage",
+      close: "Fermer l'usage",
+      open: "{{what}} : {{percent}} %",
+      handoff: "Contexte avant le handoff",
+      context: "Contexte",
+      fiveHour: "Cinq heures",
+      week: "Semaine",
+      tokens: "{{tokens}}k sur {{most}}k tokens",
+      resets: "remise à zéro {{time}}",
+      profile: "Profil",
+      model: "Modèle",
+      cache: "Cache",
+      warm: "chaud jusqu'à {{time}}",
+      cold: "froid : le prochain message relit tout",
     },
     aside: {
       open: "Question à part",
@@ -267,7 +299,6 @@ export const fr = {
   },
   projects: {
     title: "Projets",
-    back: "Tous les projets",
     loading: "Lecture des projets",
     none: "Aucun projet à montrer. Donnez à l'agent le dossier de vos projets avec -projects.",
     unread: "Les projets de {{machine}} n'ont pas pu être lus.",
@@ -288,6 +319,34 @@ export const fr = {
       running: "contrôles en cours",
       none: "aucun contrôle",
     },
+    new: {
+      open: "Nouvelle session",
+      opening: "Ouverture…",
+      profile: "Profil de la nouvelle session",
+      failure: {
+        offline: "Cette machine est hors ligne.",
+        agent: "La session n'a pas pu être ouverte.",
+      },
+    },
+    past: {
+      title: "Conversations passées",
+      failed: "Les conversations passées n'ont pas pu être lues.",
+      tokens: "{{tokens}}k tokens",
+      resume: "Reprendre",
+      resumeOne: "Reprendre : {{title}}",
+      noRoom: "aucun profil n'a de place",
+      long: "Cette conversation est longue, et la continuer consomme beaucoup de votre forfait. Claude peut plutôt écrire le handoff ; ouvrez ensuite une nouvelle session, plus haut.",
+      handOver: "Écrire le handoff",
+      resumeAll: "Tout reprendre",
+      resuming: "Ouverture…",
+      all: "Tout afficher ({{count}})",
+      failure: {
+        open: "Cette conversation est de nouveau ouverte : elle est dans les sessions ouvertes.",
+        gone: "Cette conversation n'existe plus.",
+        offline: "Cette machine est hors ligne.",
+        agent: "La conversation n'a pas pu être reprise.",
+      },
+    },
     places: "Machines de ce projet",
     left: "Reste à faire",
     noSection: "Ce handoff n'a pas de partie qui dit ce qui reste à faire.",
@@ -305,7 +364,6 @@ export const fr = {
     throwaway: "{{project}} · jetable",
     blank: "page vide",
     yours: "vous avez la main",
-    back: "Retour",
     take: "Prendre la main",
     give: "Rendre la main",
     picture: "Page de {{title}}",
@@ -377,11 +435,10 @@ export const fr = {
       best: "conseillé",
     },
     folder: "Dossier",
-    folderHint: "Dossier personnel par défaut",
+    folderHint: "Dossier personnel",
     open: "Ouvrir",
     close: "Fermer",
     confirmClose: "Confirmer la fermeture",
-    back: "Retour",
     exited: "Terminé (code {{code}})",
     missing: "Ce terminal n'existe plus.",
     state: {

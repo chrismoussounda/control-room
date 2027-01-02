@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chrismoussounda/control-room/internal/message"
 	"github.com/chrismoussounda/control-room/internal/reply"
 	"github.com/chrismoussounda/control-room/internal/session"
 )
@@ -37,6 +38,8 @@ func TestReplyEndpoint(t *testing.T) {
 		{"question gone", `{}`, reply.ErrAnswered, http.StatusConflict, "no longer open"},
 		{"opened by hand", `{}`, reply.ErrNoTerminal, http.StatusConflict, "does not run"},
 		{"typed but not entered", `{}`, errors.Join(reply.ErrTyped, reply.ErrWaiting), http.StatusAccepted, "not sent"},
+		{"not seen in the conversation yet", `{}`, message.ErrUnconfirmed, http.StatusAccepted, "has not taken it"},
+		{"without an inbox", `{}`, session.ErrNoInbox, http.StatusUnprocessableEntity, "no inbox"},
 		{"stuck", `{}`, reply.ErrStuck, http.StatusGatewayTimeout, "does not respond"},
 		{"refused by the system", `{}`, errors.New("broken pipe"), http.StatusInternalServerError, "could not reply"},
 	}

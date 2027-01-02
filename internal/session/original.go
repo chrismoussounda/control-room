@@ -92,6 +92,20 @@ func (l Lister) onSession(ctx context.Context, sessionID string) (openRecord, er
 	return *found, nil
 }
 
+func (l Lister) InTerminal(ctx context.Context, terminalID string) ([]string, error) {
+	open, err := l.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, r := range open {
+		if r.terminalID == terminalID {
+			ids = append(ids, r.SessionID)
+		}
+	}
+	return ids, nil
+}
+
 func (l Lister) Original(ctx context.Context, sessionID string) (Original, error) {
 	found, err := l.onSession(ctx, sessionID)
 	if err != nil {
@@ -111,7 +125,7 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 	}
 	from, err := l.resumable(found)
 	if err != nil {
-		return Original{}, err
+		return original, err
 	}
 	original.Profile, original.ResumeDir = from.Profile, from.Dir
 	return original, nil
@@ -164,11 +178,15 @@ const projectNameLimit = 200
 
 var notAlphanumeric = regexp.MustCompile(`[^a-zA-Z0-9]`)
 
-func isProjectOf(project, dir string) bool {
-	name := notAlphanumeric.ReplaceAllStringFunc(dir, func(char string) string {
+func projectName(dir string) string {
+	return notAlphanumeric.ReplaceAllStringFunc(dir, func(char string) string {
 		// Claude Code counts as JavaScript does: a character such as an emoji is two.
 		return strings.Repeat("-", len(utf16.Encode([]rune(char))))
 	})
+}
+
+func isProjectOf(project, dir string) bool {
+	name := projectName(dir)
 	if len(name) > projectNameLimit {
 		return len(project) > projectNameLimit && strings.EqualFold(name[:projectNameLimit], project[:projectNameLimit])
 	}
@@ -185,6 +203,11 @@ func resumeDir(transcriptPath, cwd string) (string, error) {
 	if isProjectOf(project, cwd) {
 		return cwd, nil
 	}
+	return startDir(transcriptPath)
+}
+
+func startDir(transcriptPath string) (string, error) {
+	project := filepath.Base(filepath.Dir(transcriptPath))
 	file, err := os.Open(transcriptPath) //nolint:gosec // path is built from folder listings under the profile folder
 	if err != nil {
 		return "", err

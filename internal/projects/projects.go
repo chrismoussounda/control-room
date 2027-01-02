@@ -78,6 +78,19 @@ func (f Finder) List(ctx context.Context) ([]Project, error) {
 	return found, nil
 }
 
+func (f Finder) FolderOf(name string) (string, error) {
+	found, err := f.find()
+	if err != nil {
+		return "", err
+	}
+	for _, project := range found {
+		if project.Name == name {
+			return project.Folder, nil
+		}
+	}
+	return "", ErrUnknown
+}
+
 func (f Finder) Handoff(name string) (Handoff, error) {
 	found, err := f.find()
 	if err != nil {

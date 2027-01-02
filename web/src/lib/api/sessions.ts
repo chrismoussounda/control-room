@@ -10,6 +10,7 @@ import { commandsResponseSchema, type Command } from "@/lib/command-schema";
 import { openDialogSchema, type OpenDialog } from "@/lib/dialog-schema";
 import { modeResponseSchema, type Mode } from "@/lib/mode-schema";
 import { terminalSchema, type Terminal } from "@/lib/terminal-schema";
+import { usageSchema, type Usage } from "@/lib/usage-schema";
 import { ApiError } from "./errors";
 import { call, machinePath, post } from "./http";
 
@@ -181,6 +182,21 @@ export const sessionsApi = {
       `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/dialog`,
     );
     return openDialogSchema.parse(await response.json());
+  },
+
+  async usage(input: {
+    machine: string;
+    session: string;
+  }): Promise<Usage | null> {
+    try {
+      const response = await call(
+        `${machinePath(input.machine)}/sessions/${encodeURIComponent(input.session)}/usage`,
+      );
+      return usageSchema.parse(await response.json());
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
   },
 
   async mode(input: { machine: string; session: string }): Promise<Mode> {

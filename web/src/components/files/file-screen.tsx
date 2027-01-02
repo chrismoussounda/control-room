@@ -21,8 +21,6 @@ export function FileScreen({ file }: { file: FilePlace }) {
   return (
     <div className="pb-10">
       <PageHead
-        back={t("terminals.back")}
-        parent="/projects"
         oneLine
         title={lastName(file.at)}
         note={

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { desk, hubAnswers, machinesFrame, sessionsFrame } from "@/test/hub";
+import { useResumedStore } from "@/stores/resumed";
 import { onAPhone } from "@/test/phone";
 import { renderApp } from "@/test/render-app";
 import { channel, server } from "@/test/server";
@@ -215,7 +216,7 @@ it("shows the question a session waits on, and leads to its terminal", async () 
 
   expect(await screen.findByText("Which one?")).toBeInTheDocument();
   expect(screen.getByText("Blue")).toBeInTheDocument();
-  expect(screen.getByText("input needed")).toBeInTheDocument();
+  expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
   expect(screen.queryByText(/has not written its request/)).toBeNull();
   expect(screen.getByRole("link", { name: "Answer" })).toHaveAttribute(
     "href",
@@ -579,6 +580,78 @@ it("sends a message from the conversation, and keeps one that was refused", asyn
   expect(asked).toEqual([{ text: "Go on\nplease" }, { text: "Go on\nplease" }]);
 });
 
+it("shows what presses most of what the session uses, and the rest on a press", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const window = (used: number) => ({ used, resetsAt: "2100-01-01T10:00:00Z" });
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/usage", () =>
+      HttpResponse.json({
+        profile: "main",
+        model: "Opus",
+        effort: "high",
+        tokens: 90_000,
+        window: 200_000,
+        handoffAt: 100_000,
+        at,
+        limits: { fiveHour: window(61.6), sevenDay: window(12) },
+      }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Context before the handoff: 90 %",
+    }),
+  );
+  const panel = await screen.findByRole("dialog", { name: "Use" });
+  expect(within(panel).getByText("90k of 100k tokens")).toBeVisible();
+  expect(within(panel).getByText("62 %")).toBeVisible();
+  expect(within(panel).getByText("12 %")).toBeVisible();
+  expect(within(panel).getByText("Opus · high")).toBeVisible();
+  expect(within(panel).getByText(/^cold/)).toBeVisible();
+});
+
+it("writes to a session opened by hand without taking it over", async () => {
+  sessionAnswers(() => latest);
+  const asked = replyAnswers([202, 422]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  expect(screen.getByRole("button", { name: "Take over" })).toBeEnabled();
+  expect(screen.getByText(/not count as your yes/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Interrupt" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Mode/ })).toBeNull();
+
+  await user.type(box, "/compact now{Enter}");
+  expect(screen.getByRole("alert")).toHaveTextContent("Only text goes through");
+  expect(box).toHaveValue("/compact now");
+  await user.clear(box);
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await user.type(box, "one{Enter}");
+  expect(await screen.findByText(/not in the conversation yet/)).toBeVisible();
+  await user.type(box, "two{Enter}");
+  expect(await screen.findByText(/takes no messages from here/)).toBeVisible();
+  expect(box).toHaveValue("two");
+
+  await user.type(box, "{Control>}{Enter}{/Control}");
+  expect(await screen.findByText(/Claude reads it as soon/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
+  await user.type(box, "{Control>}{Enter}{/Control}");
+  expect(asked).toEqual([{ text: "one" }, { text: "two" }, { text: "two" }]);
+});
+
+it("has no message box under a question of a session opened by hand", async () => {
+  sessionAnswers(() => latest, { status: "waiting" });
+  renderApp("/machines/m1/sessions/a");
+
+  await screen.findByRole("button", { name: "Take over" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
 it("interrupts a session at work, once", async () => {
   sessionAnswers(() => latest, { terminalId: "t1" });
   const asked = replyAnswers([]);
@@ -875,7 +948,8 @@ it("keeps what is typed while a message is on its way, and across a visit elsewh
   await waitFor(() => expect(asked).toEqual([{ text: "run the tests" }]));
   answer();
 
-  await user.click(screen.getByRole("link", { name: "Back" }));
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: /Régie/ }));
   await user.click(await screen.findByRole("link", { name: "bank" }));
   expect(await screen.findByRole("textbox", name)).toHaveValue("then commit");
 });
@@ -909,6 +983,28 @@ it("tells when Claude stopped before it took over", async () => {
 
   expect(await screen.findByText(/Claude stopped before/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Take over" })).toBeEnabled();
+});
+
+it("says nothing of a resumption once the session came, on any page", async () => {
+  sessionAnswers(() => latest);
+  let sessionsAre: (sessions: unknown[]) => void = () => {};
+  server.use(
+    channel.addEventListener("connection", ({ client }) => {
+      sessionsAre = (sessions) => client.send(sessionsFrame("m1", sessions));
+    }),
+    http.get("*/api/machines/m1/terminals", () =>
+      HttpResponse.json({ terminals: [] }),
+    ),
+  );
+  useResumedStore.setState({ terminals: { "m1/a": "t9" } });
+  const user = userEvent.setup();
+  renderApp("/");
+
+  await user.click(await screen.findByRole("link", { name: "bank" }));
+  sessionsAre([]);
+
+  expect(await screen.findByText("Session closed")).toBeVisible();
+  expect(screen.queryByText(/Claude stopped before/)).toBeNull();
 });
 
 it("leads to the terminal for a permission, whose choices it cannot show", async () => {
@@ -1392,6 +1488,19 @@ it("keeps the reader's place when a text at the end is shown whole", async () =>
   vi.restoreAllMocks();
 });
 
+it("stays at the end when a font arrives late", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  renderApp("/machines/m1/sessions/a");
+  await screen.findByRole("textbox", { name: "Message to Claude" });
+  layout({ height: 3024, scrollY: 2300 });
+  vi.mocked(window.scrollTo).mockClear();
+
+  document.fonts.dispatchEvent(new Event("loadingdone"));
+
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 3024);
+  vi.restoreAllMocks();
+});
+
 it("offers to load again a picture that did not come", async () => {
   const page = toolPage({ kind: "user", text: "See", images: 1 });
   sessionAnswers((query) => (query.has("after") ? nothingNew : page));
@@ -1443,7 +1552,8 @@ it("opens at its end a conversation that was already read", async () => {
   renderApp("/");
   await user.click(await screen.findByRole("link", { name: "bank" }));
   await screen.findByText("Fix the **total**");
-  await user.click(screen.getByRole("link", { name: "Back" }));
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: /Régie/ }));
   const link = await screen.findByRole("link", { name: "bank" });
   layout({ height: 3000, scrollY: 0 });
   vi.mocked(window.scrollTo).mockClear();

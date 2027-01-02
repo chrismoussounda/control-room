@@ -126,6 +126,9 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/machines/{machine}/sessions/{session}/questions/{question}", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/questions/"+url.PathEscape(r.PathValue("question")))
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/usage", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/usage")
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/sessions/{session}/commands", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/sessions/"+url.PathEscape(r.PathValue("session"))+"/commands")
 	})
@@ -153,6 +156,15 @@ func (h *Hub) machineRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/machines/{machine}/projects", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, "/api/projects")
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/conversations", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/conversations")
+	})
+	mux.HandleFunc("POST /api/machines/{machine}/projects/{project}/conversations/{session}/resume", func(w http.ResponseWriter, r *http.Request) {
+		status, asked, answer := h.relay(w, r, "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/conversations/"+url.PathEscape(r.PathValue("session"))+"/resume")
+		if status == http.StatusCreated {
+			h.record(r, store.KindTerminalOpened, r.PathValue("machine"), h.opened(r.PathValue("machine"), asked, answer))
+		}
 	})
 	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/handoff", func(w http.ResponseWriter, r *http.Request) {
 		h.relayWhole(w, r, "", "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/handoff")

@@ -30,7 +30,6 @@ export function TerminalScreen({
   return (
     <section className="flex flex-1 flex-col">
       <PageHead
-        back={t("terminals.back")}
         oneLine
         sticky={false}
         title={terminal?.title ?? t("terminals.one")}

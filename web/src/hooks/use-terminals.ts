@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { terminalsApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
-import type { Profiles } from "@/lib/terminal-schema";
+import type { Profiles, Terminal } from "@/lib/terminal-schema";
 import { useMachineScope } from "./use-machines";
 
 const refreshEvery = 5_000;
@@ -46,6 +46,21 @@ export function useTerminal(machine: string, id: string | undefined) {
   return {
     terminal,
     missing: id !== undefined && terminals.isSuccess && !terminal,
+  };
+}
+
+export function useKeepTerminal(machine: string) {
+  const queryClient = useQueryClient();
+  return async (terminal: Terminal) => {
+    const queryKey = queryKeys.terminals(machine);
+    // An answer already on its way does not hold this terminal yet.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<Terminal[]>(
+      queryKey,
+      (known) =>
+        known && [...known.filter(({ id }) => id !== terminal.id), terminal],
+    );
+    void queryClient.invalidateQueries({ queryKey });
   };
 }
 

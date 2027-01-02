@@ -6,13 +6,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAside } from "@/hooks/use-aside";
 import { useAsked } from "@/hooks/use-asked";
 import { useOpenDialog } from "@/hooks/use-open-dialog";
-import { useSession } from "@/hooks/use-session";
+import { usePastTitle, useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
 import { useSentMessages } from "@/hooks/use-sent-messages";
 import { useSharedWork } from "@/hooks/use-shared-work";
 import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
+import { useWaitingLabel } from "@/hooks/use-waiting-label";
 import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { AsidePanel } from "./aside-panel";
@@ -37,6 +38,8 @@ export function SessionScreen({
 }) {
   const { t } = useTranslation();
   const statusLabel = useStatusLabel();
+  const waitingLabel = useWaitingLabel();
+  const pastTitle = usePastTitle();
   const sharedWork = useSharedWork();
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
@@ -63,15 +66,17 @@ export function SessionScreen({
     waiting && requestIsUnseen(messages.conversation, messages.entries);
   const terminalId = session?.terminalId ?? takeOver.startingIn;
   const hasReplyBar = Boolean(
-    session?.terminalId && session.status && !dialog && !asked,
+    session?.status &&
+    (session.terminalId || (!waiting && !takeOver.startingIn)) &&
+    !dialog &&
+    !asked,
   );
 
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
       <PageHead
-        back={t("terminals.back")}
         oneLine
-        title={session?.name || t("conversation.one")}
+        title={session?.name || pastTitle || t("conversation.one")}
         note={
           <p
             role="status"
@@ -81,7 +86,11 @@ export function SessionScreen({
             )}
           >
             {takeOver.startingIn
-              ? t("conversation.takingOver")
+              ? t(
+                  takeOver.resuming
+                    ? "conversation.resuming"
+                    : "conversation.takingOver",
+                )
               : session
                 ? statusLabel(session.status)
                 : offline
@@ -122,13 +131,13 @@ export function SessionScreen({
         {session && (
           <SharedWork
             notes={sharedWork(machineId, session)}
-            className="basis-full pb-2 pl-3"
+            className="basis-full pb-2 group-data-back/head:pl-3"
           />
         )}
         {(takeOver.armed || takeOver.failure) && (
           <p
             role="alert"
-            className="basis-full pb-2 pl-3 text-sm text-destructive"
+            className="basis-full pb-2 text-sm text-destructive group-data-back/head:pl-3"
           >
             {t(
               takeOver.failure && !takeOver.armed
@@ -199,7 +208,11 @@ export function SessionScreen({
         waiting &&
         (session.waitingFor || unseenRequest) && (
           <div className="mb-4 border-l-2 border-primary pl-3 break-words">
-            <p className="font-semibold">{session.waitingFor}</p>
+            {session.waitingFor && (
+              <p className="font-semibold">
+                {waitingLabel(session.waitingFor)}
+              </p>
+            )}
             {unseenRequest && (
               <p className="text-sm">
                 {t(
@@ -215,7 +228,7 @@ export function SessionScreen({
         ref={barRef}
         className={cn(
           "sticky bottom-0 z-10",
-          session?.terminalId &&
+          (session?.terminalId || hasReplyBar) &&
             "-mx-4 mt-auto border-t border-rule bg-background px-4 md:mx-0 md:px-0",
         )}
       >
@@ -229,7 +242,7 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && hasReplyBar && (
+        {session && hasReplyBar && (
           <ReplyBar
             aside={aside}
             machineId={machineId}
