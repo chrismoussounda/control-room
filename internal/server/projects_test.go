@@ -39,6 +39,14 @@ func (f fakeProjects) Save(_, _ string, content io.Reader) error {
 	return errors.Join(err, f.err)
 }
 
+func (f fakeProjects) Changes(context.Context, string) ([]projects.Changes, int, error) {
+	return []projects.Changes{{Folder: "/work/shop", Files: 2}}, 3, f.err
+}
+
+func (f fakeProjects) ChangesDiff(_ context.Context, _, folder string) (projects.ChangesDiff, error) {
+	return projects.ChangesDiff{Text: "diff of " + folder}, f.err
+}
+
 func TestAFileIsSent(t *testing.T) {
 	for _, tt := range []struct {
 		err    error
@@ -74,6 +82,10 @@ func TestProjectsAreShown(t *testing.T) {
 		{"/api/projects/shop/files", failed, http.StatusInternalServerError, "could not reach the file"},
 		{"/api/projects/shop/file?at=a", nil, http.StatusOK, "<html>"},
 		{"/api/projects/shop/file?at=.env", projects.ErrNoFile, http.StatusNotFound, "no such file"},
+		{"/api/projects/shop/changes", nil, http.StatusOK, `"checkouts":3,"places":[{"folder":"/work/shop","files":2}]`},
+		{"/api/projects/shop/changes", projects.ErrUnknown, http.StatusNotFound, "no such project"},
+		{"/api/projects/shop/changes/diff?at=/work/shop", nil, http.StatusOK, "diff of /work/shop"},
+		{"/api/projects/shop/changes/diff?at=/", projects.ErrNoFile, http.StatusNotFound, "no such file"},
 		{"/api/pulls", nil, http.StatusOK, `"number":7`},
 		{"/api/pulls", failed, http.StatusBadGateway, "could not read the pull requests"},
 	} {
