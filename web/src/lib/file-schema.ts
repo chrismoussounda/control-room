@@ -12,5 +12,13 @@ export const filesSchema = z.object({
   cut: z.boolean().default(false),
 });
 
+export const searchSchema = z.object({
+  matches: z.array(
+    z.object({ file: z.string(), line: z.number(), text: z.string() }),
+  ),
+  cut: z.boolean().default(false),
+});
+
+export type SearchResult = z.infer<typeof searchSchema>;
 export type FileEntry = z.infer<typeof entrySchema>;
 export type FileList = z.infer<typeof filesSchema>;

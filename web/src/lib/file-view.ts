@@ -20,6 +20,14 @@ const extension = (path: string) =>
 export const isMarkdown = (path: string) =>
   ["md", "markdown"].includes(extension(path));
 
+export function byFile<T extends { file: string }>(matches: T[]) {
+  const files = new Map<string, T[]>();
+  for (const match of matches) {
+    files.set(match.file, [...(files.get(match.file) ?? []), match]);
+  }
+  return [...files].map(([file, lines]) => ({ file, lines }));
+}
+
 export type FileContent =
   | { kind: "picture"; type: string }
   | { kind: "text"; text: string }
@@ -32,14 +40,37 @@ export function contentOf(path: string, bytes: Uint8Array): FileContent {
   return { kind: "text", text: new TextDecoder().decode(bytes) };
 }
 
-export function linesOf(text: string, pages: number) {
+export interface LineRange {
+  from: number;
+  to: number;
+}
+
+export function rangeAround(line = 1): LineRange {
+  const from = Math.max(0, line - 1 - linesAtOnce / 2);
+  return { from, to: from + linesAtOnce };
+}
+
+export const withMoreBefore = ({ from, to }: LineRange): LineRange => ({
+  from: Math.max(0, from - linesAtOnce),
+  to,
+});
+
+export const withMoreAfter = ({ from, to }: LineRange): LineRange => ({
+  from,
+  to: to + linesAtOnce,
+});
+
+export function linesOf(text: string, range: LineRange) {
   const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
+  // The file can have become shorter since its line was found.
+  const from = range.from < lines.length ? range.from : 0;
+  const to = from + range.to - range.from;
   return {
-    shown: lines
-      .slice(0, pages * linesAtOnce)
-      .map((line) =>
-        line.length > longestLine ? `${line.slice(0, longestLine)}…` : line,
-      ),
-    left: Math.max(0, lines.length - pages * linesAtOnce),
+    shown: lines.slice(from, to).map((line, index) => ({
+      number: from + index + 1,
+      text: line.length > longestLine ? `${line.slice(0, longestLine)}…` : line,
+    })),
+    before: from,
+    left: Math.max(0, lines.length - to),
   };
 }

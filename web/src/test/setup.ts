@@ -19,6 +19,9 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// jsdom does not scroll.
+Element.prototype.scrollIntoView = () => {};
+
 // jsdom's window is 1024 px wide, where the desk begins: a test asks for it with onADesk().
 window.matchMedia = (media) =>
   Object.assign(new EventTarget(), {
