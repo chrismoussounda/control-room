@@ -36,7 +36,8 @@ func rulesHook(ctx context.Context, args []string, input io.Reader, output io.Wr
 	}
 	book := rules.Book{
 		Path: filepath.Join(filepath.Dir(*config), "rules.json"), Repository: repositoryOf, Pulls: openPulls,
-		Remote: remoteOf, ByName: git.PushesByName, Commit: git.CommitOf, PullHead: pullHead, Branch: branchOf, HasYes: approvals.Beside(*config).HasYes,
+		Remote: remoteOf, ByName: git.PushesByName, Commit: git.CommitOf, PullHead: pullHead, Branch: branchOf,
+		HasYes: approvals.Beside(*config).HasYes, Holds: holds,
 	}
 	if event.Name == "SessionStart" {
 		reminder, err := book.Remind(event)
@@ -65,6 +66,12 @@ func remoteOf(ctx context.Context, folder, branch string) (git.Remote, error) {
 	ctx, cancel := context.WithTimeout(ctx, pullsLimit)
 	defer cancel()
 	return git.RemoteOf(ctx, folder, branch)
+}
+
+func holds(ctx context.Context, folder, branch, base string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, pullsLimit)
+	defer cancel()
+	return git.Holds(ctx, folder, branch, base)
 }
 
 func branchOf(ctx context.Context, folder string) (string, error) {
