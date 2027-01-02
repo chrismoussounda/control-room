@@ -75,3 +75,7 @@ pnpm --dir web dev
 `agent serve` still offers the agent's API on the loopback interface, without a login, for work on the agent alone; `agent sessions` prints the session table.
 
 Code structure, branches, commits and pull requests: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
