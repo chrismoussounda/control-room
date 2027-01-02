@@ -107,3 +107,27 @@ With this hook in the `settings.json` of every profile folder, each command is c
 `user-yes` wants a yes given in Régie (`agent ask push`, `pr` or `merge`) in the last seven days, for the very commit that is pushed, proposed or merged, and for the branch it is pushed to or the base it goes into. The command has to be written out in full, as in `git push origin feat/name` or `gh pr merge 12`. The rule reports what it cannot read for sure, such as a bare `git push`, a branch in a variable, a push after a commit on the same line or `gh pr merge --auto`, and every tag or deletion of a remote branch. A yes said elsewhere is not known to it, so keep `block` at false if you also say yes in the conversation.
 
 A repository that is not in the list is left alone.
+
+### Reminder at the start of a session
+
+Rules that no command can check are put in Markdown files, beside `rules.json`:
+
+- `reminders/everywhere.md`, for every session;
+- `reminders/owner/repository.md`, in small letters, for the sessions of that repository.
+
+With this hook, a session gets the file of its project, then the one for every project, when it starts and after its context was cleared or compacted:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe rules-hook", "timeout": 10 }]
+      }
+    ]
+  }
+}
+```
+
+The two files together hold 10,000 characters at most, the limit of Claude Code. Over it, the session gets neither and the terminal shows an error. Leave out what `CLAUDE.md` already says. The files stay on the machine.
