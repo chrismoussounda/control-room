@@ -66,6 +66,11 @@ export const en: typeof fr = {
       shell: "Running a command",
       waiting: "Waiting for you",
     },
+    waitingFor: {
+      input: "Waiting for your answer",
+      permission: "Asks for a permission",
+      dialog: "Shows a dialog",
+    },
     context: "{{count}}k",
     noContext: "Unknown",
     answer: "Answer",

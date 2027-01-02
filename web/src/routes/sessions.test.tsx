@@ -215,7 +215,7 @@ it("shows the question a session waits on, and leads to its terminal", async () 
 
   expect(await screen.findByText("Which one?")).toBeInTheDocument();
   expect(screen.getByText("Blue")).toBeInTheDocument();
-  expect(screen.getByText("input needed")).toBeInTheDocument();
+  expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
   expect(screen.queryByText(/has not written its request/)).toBeNull();
   expect(screen.getByRole("link", { name: "Answer" })).toHaveAttribute(
     "href",

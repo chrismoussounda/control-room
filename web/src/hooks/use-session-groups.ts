@@ -7,6 +7,7 @@ import type { MachineSession } from "./use-sessions";
 import { useSharedWork } from "./use-shared-work";
 import { useSinceLabel } from "./use-since-label";
 import { useStatusLabel } from "./use-status-label";
+import { useWaitingLabel } from "./use-waiting-label";
 
 const clockTick = 30_000;
 
@@ -18,6 +19,7 @@ export function useSessionGroups(
   const now = useNow(clockTick);
   const sinceLabel = useSinceLabel();
   const statusLabel = useStatusLabel();
+  const waitingLabel = useWaitingLabel();
   const sharedWork = useSharedWork();
 
   return useMemo(
@@ -38,8 +40,9 @@ export function useSessionGroups(
               id: session.terminalId,
             },
             detail:
-              (group === "waiting" && session.waitingFor) ||
-              statusLabel(session.status),
+              group === "waiting" && session.waitingFor
+                ? waitingLabel(session.waitingFor)
+                : statusLabel(session.status),
             folder: folder === session.name ? undefined : folder,
             shared: sharedWork(session.machine.id, session),
             profile: session.profile,
@@ -51,6 +54,15 @@ export function useSessionGroups(
           };
         }),
       })),
-    [sessions, showMachine, t, now, sinceLabel, statusLabel, sharedWork],
+    [
+      sessions,
+      showMachine,
+      t,
+      now,
+      sinceLabel,
+      statusLabel,
+      waitingLabel,
+      sharedWork,
+    ],
   );
 }

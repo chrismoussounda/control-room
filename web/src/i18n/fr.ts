@@ -62,7 +62,12 @@ export const fr = {
       idle: "En pause",
       busy: "Au travail",
       shell: "Commande en cours",
-      waiting: "Attend ta réponse",
+      waiting: "Attend votre réponse",
+    },
+    waitingFor: {
+      input: "Attend votre réponse",
+      permission: "Demande une permission",
+      dialog: "Affiche une boîte de dialogue",
     },
     context: "{{count}}k",
     noContext: "Inconnu",

@@ -13,6 +13,7 @@ import { useSharedWork } from "@/hooks/use-shared-work";
 import { useStatusLabel } from "@/hooks/use-status-label";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
+import { useWaitingLabel } from "@/hooks/use-waiting-label";
 import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { AsidePanel } from "./aside-panel";
@@ -37,6 +38,7 @@ export function SessionScreen({
 }) {
   const { t } = useTranslation();
   const statusLabel = useStatusLabel();
+  const waitingLabel = useWaitingLabel();
   const sharedWork = useSharedWork();
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
@@ -205,7 +207,11 @@ export function SessionScreen({
         waiting &&
         (session.waitingFor || unseenRequest) && (
           <div className="mb-4 border-l-2 border-primary pl-3 break-words">
-            <p className="font-semibold">{session.waitingFor}</p>
+            {session.waitingFor && (
+              <p className="font-semibold">
+                {waitingLabel(session.waitingFor)}
+              </p>
+            )}
             {unseenRequest && (
               <p className="text-sm">
                 {t(

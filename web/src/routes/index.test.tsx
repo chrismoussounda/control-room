@@ -60,7 +60,7 @@ it("lists the sessions, the ones waiting for the user first", async () => {
   const [waiting] = within(yours).getAllByRole("listitem");
   for (const text of [
     "shop",
-    "input needed",
+    "Waiting for your answer",
     "Profile claude-profile4",
     "storefront",
     "Since 3 min",
