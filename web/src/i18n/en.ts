@@ -126,7 +126,13 @@ export const en: typeof fr = {
       inTerminal: "See the choices in the terminal",
       queued: "Sent. Claude reads it as soon as it can.",
       now: "Send now",
+      notAYes: "Does not count as your yes.",
       failure: {
+        command: "Only text goes through here. Take over to run a command.",
+        unseen:
+          "Sent, but not in the conversation yet: the session may hold it until you accept it there. Look again before you send it a second time.",
+        unreachable:
+          "This session takes no messages from here. Take over to write to it.",
         changed:
           "Not sent: the session has just moved on. Read it again first.",
         typed:

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiError, sessionsApi, type QuickChoice } from "@/lib/api";
+import { isCommand } from "@/lib/command-search";
 import { queryKeys } from "@/lib/query-keys";
 import type { Session } from "@/lib/session-schema";
 import { useDraftStore } from "@/stores/drafts";
@@ -10,7 +11,16 @@ import type { Held } from "./use-session-messages";
 const answerLimit = 5_000;
 
 export type ReplyFailure =
-  "typed" | "changed" | "closed" | "long" | "offline" | "stuck" | "agent";
+  | "typed"
+  | "unseen"
+  | "command"
+  | "changed"
+  | "closed"
+  | "unreachable"
+  | "long"
+  | "offline"
+  | "stuck"
+  | "agent";
 
 export function failureOf(error: Error | null): ReplyFailure | undefined {
   if (!error) return undefined;
@@ -18,6 +28,7 @@ export function failureOf(error: Error | null): ReplyFailure | undefined {
   if (status === 409) return "changed";
   if (status === 404) return "closed";
   if (status === 413) return "long";
+  if (status === 422) return "unreachable";
   if (status === 503) return "offline";
   if (status === 504) return "stuck";
   return "agent";
@@ -30,6 +41,7 @@ export function useReply(machine: string, session: Session) {
   const writeDraft = useDraftStore((state) => state.write);
   const changeSent = useSentStore((state) => state.change);
   const [queued, setQueued] = useState(false);
+  const [refused, setRefused] = useState(false);
 
   const hurry = useMutation({
     mutationFn: (since: Date) =>
@@ -109,12 +121,15 @@ export function useReply(machine: string, session: Session) {
     write(text: string) {
       writeDraft(key, () => text);
       setQueued(false);
+      setRefused(false);
       choose.reset();
       answer.reset();
       if (!say.isPending) say.reset();
     },
     send({ now = false } = {}) {
       if (!canSend) return;
+      // Without a terminal the text arrives as a message, which Claude Code never runs as a command.
+      if (!session.terminalId && isCommand(draft)) return setRefused(true);
       choose.reset();
       answer.reset();
       writeDraft(key, () => "");
@@ -131,15 +146,19 @@ export function useReply(machine: string, session: Session) {
     sendNow: () => hurry.mutate(session.statusSince),
     isHurrying: hurry.isPending,
     failure:
-      say.data?.entered === false || answer.data?.entered === false
-        ? "typed"
-        : (failureOf(say.error) ??
-          (anotherQuestion
-            ? undefined
-            : failureOf(choose.error ?? answer.error)) ??
-          (failureOf(hurry.error) === "changed"
-            ? undefined
-            : failureOf(hurry.error))),
+      refused && !session.terminalId
+        ? "command"
+        : say.data?.entered === false || answer.data?.entered === false
+          ? session.terminalId
+            ? "typed"
+            : "unseen"
+          : (failureOf(say.error) ??
+            (anotherQuestion
+              ? undefined
+              : failureOf(choose.error ?? answer.error)) ??
+            (failureOf(hurry.error) === "changed"
+              ? undefined
+              : failureOf(hurry.error))),
     answer(text: string, free: number) {
       say.reset();
       choose.reset();

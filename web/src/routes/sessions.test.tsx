@@ -579,6 +579,45 @@ it("sends a message from the conversation, and keeps one that was refused", asyn
   expect(asked).toEqual([{ text: "Go on\nplease" }, { text: "Go on\nplease" }]);
 });
 
+it("writes to a session opened by hand without taking it over", async () => {
+  sessionAnswers(() => latest);
+  const asked = replyAnswers([202, 422]);
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  const box = await screen.findByRole("textbox", { name: "Message to Claude" });
+  expect(screen.getByRole("button", { name: "Take over" })).toBeEnabled();
+  expect(screen.getByText(/not count as your yes/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Interrupt" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Mode/ })).toBeNull();
+
+  await user.type(box, "/compact now{Enter}");
+  expect(screen.getByRole("alert")).toHaveTextContent("Only text goes through");
+  expect(box).toHaveValue("/compact now");
+  await user.clear(box);
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await user.type(box, "one{Enter}");
+  expect(await screen.findByText(/not in the conversation yet/)).toBeVisible();
+  await user.type(box, "two{Enter}");
+  expect(await screen.findByText(/takes no messages from here/)).toBeVisible();
+  expect(box).toHaveValue("two");
+
+  await user.type(box, "{Control>}{Enter}{/Control}");
+  expect(await screen.findByText(/Claude reads it as soon/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
+  await user.type(box, "{Control>}{Enter}{/Control}");
+  expect(asked).toEqual([{ text: "one" }, { text: "two" }, { text: "two" }]);
+});
+
+it("has no message box under a question of a session opened by hand", async () => {
+  sessionAnswers(() => latest, { status: "waiting" });
+  renderApp("/machines/m1/sessions/a");
+
+  await screen.findByRole("button", { name: "Take over" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
 it("interrupts a session at work, once", async () => {
   sessionAnswers(() => latest, { terminalId: "t1" });
   const asked = replyAnswers([]);

@@ -25,7 +25,7 @@ export function ReplyBar({
 }: {
   machineId: string;
   session: Session;
-  terminalId: string;
+  terminalId: string | undefined;
   question: Question | undefined;
   aside: ReturnType<typeof useAside>;
 }) {
@@ -71,7 +71,7 @@ export function ReplyBar({
           isSending={reply.isAnswering}
         />
       )}
-      {waiting && !question && (
+      {waiting && !question && terminalId && (
         <Link
           to="/machines/$machineId/terminals/$id"
           params={{ machineId, id: terminalId }}
@@ -80,7 +80,7 @@ export function ReplyBar({
           {t("conversation.reply.inTerminal")}
         </Link>
       )}
-      {!waiting && (
+      {!waiting && terminalId && (
         <CommandMenu
           machineId={machineId}
           sessionId={session.id}
@@ -112,11 +112,12 @@ export function ReplyBar({
               if (event.nativeEvent.isComposing || event.keyCode === 229)
                 return;
               event.preventDefault();
-              if (now && reply.queued && !reply.canSend) reply.sendNow();
-              else send({ now });
+              if (terminalId && now && reply.queued && !reply.canSend)
+                reply.sendNow();
+              else send({ now: now && terminalId !== undefined });
             }}
           />
-          {interrupt.offered && (
+          {terminalId && interrupt.offered && (
             <Button
               type="button"
               variant="outline"
@@ -133,7 +134,13 @@ export function ReplyBar({
       )}
       {!waiting && (
         <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <ModeButton machineId={machineId} sessionId={session.id} />
+          {terminalId ? (
+            <ModeButton machineId={machineId} sessionId={session.id} />
+          ) : (
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {t("conversation.reply.notAYes")}
+            </p>
+          )}
           <button
             type="button"
             className="ml-auto min-h-11 text-sm text-muted-foreground underline underline-offset-4"
@@ -148,14 +155,16 @@ export function ReplyBar({
           <p role="status" className="text-muted-foreground">
             {t("conversation.reply.queued")}
           </p>
-          <button
-            type="button"
-            className="min-h-11 shrink-0 font-semibold underline underline-offset-4 disabled:opacity-50"
-            disabled={reply.isHurrying}
-            onClick={reply.sendNow}
-          >
-            {t("conversation.reply.now")}
-          </button>
+          {terminalId && (
+            <button
+              type="button"
+              className="min-h-11 shrink-0 font-semibold underline underline-offset-4 disabled:opacity-50"
+              disabled={reply.isHurrying}
+              onClick={reply.sendNow}
+            >
+              {t("conversation.reply.now")}
+            </button>
+          )}
         </div>
       )}
     </>

@@ -63,7 +63,10 @@ export function SessionScreen({
     waiting && requestIsUnseen(messages.conversation, messages.entries);
   const terminalId = session?.terminalId ?? takeOver.startingIn;
   const hasReplyBar = Boolean(
-    session?.terminalId && session.status && !dialog && !asked,
+    session?.status &&
+    (session.terminalId || (!waiting && !takeOver.startingIn)) &&
+    !dialog &&
+    !asked,
   );
 
   return (
@@ -215,7 +218,7 @@ export function SessionScreen({
         ref={barRef}
         className={cn(
           "sticky bottom-0 z-10",
-          session?.terminalId &&
+          (session?.terminalId || hasReplyBar) &&
             "-mx-4 mt-auto border-t border-rule bg-background px-4 md:mx-0 md:px-0",
         )}
       >
@@ -229,7 +232,7 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && hasReplyBar && (
+        {session && hasReplyBar && (
           <ReplyBar
             aside={aside}
             machineId={machineId}

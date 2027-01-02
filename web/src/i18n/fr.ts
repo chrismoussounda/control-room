@@ -125,7 +125,14 @@ export const fr = {
       inTerminal: "Voir les choix dans le terminal",
       queued: "Envoyé. Claude le lira dès que possible.",
       now: "Envoyer maintenant",
+      notAYes: "Ne vaut pas un accord.",
       failure: {
+        command:
+          "Seul du texte passe par ici. Prenez la main pour lancer une commande.",
+        unseen:
+          "Envoyé, mais pas encore dans la conversation : la session le garde peut-être jusqu'à votre accord là-bas. Regardez à nouveau avant de renvoyer.",
+        unreachable:
+          "Cette session ne reçoit pas de messages d'ici. Prenez la main pour lui écrire.",
         changed: "Pas envoyé : la session vient d'avancer. Relisez-la d'abord.",
         typed:
           "Écrit dans le terminal mais pas envoyé, car Claude a posé une question entre-temps. Terminez là-bas.",
