@@ -19,6 +19,12 @@ func (h *Hub) fileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/files", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, path(r, "/files"))
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/changes", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, path(r, "/changes"))
+	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/changes/diff", func(w http.ResponseWriter, r *http.Request) {
+		h.relayWhole(w, r, "", path(r, "/changes/diff"))
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/file", func(w http.ResponseWriter, r *http.Request) {
 		// A page of a project opened at this address would act for the user.
 		w.Header().Set("Content-Disposition", "attachment")

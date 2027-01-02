@@ -15,6 +15,7 @@ import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as MachinesIndexRouteImport } from './routes/machines.index'
 import { Route as MachinesMachineIdApprovalsIdRouteImport } from './routes/machines.$machineId.approvals.$id'
 import { Route as MachinesMachineIdBrowserIdRouteImport } from './routes/machines.$machineId.browser.$id'
+import { Route as MachinesMachineIdChangesNameRouteImport } from './routes/machines.$machineId.changes.$name'
 import { Route as MachinesMachineIdFilesNameRouteImport } from './routes/machines.$machineId.files.$name'
 import { Route as MachinesMachineIdProjectsNameRouteImport } from './routes/machines.$machineId.projects.$name'
 import { Route as MachinesMachineIdSessionsIdRouteImport } from './routes/machines.$machineId.sessions.$id'
@@ -51,6 +52,12 @@ const MachinesMachineIdBrowserIdRoute =
   MachinesMachineIdBrowserIdRouteImport.update({
     id: '/machines/$machineId/browser/$id',
     path: '/machines/$machineId/browser/$id',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const MachinesMachineIdChangesNameRoute =
+  MachinesMachineIdChangesNameRouteImport.update({
+    id: '/machines/$machineId/changes/$name',
+    path: '/machines/$machineId/changes/$name',
     getParentRoute: () => rootRouteImport,
   } as any)
 const MachinesMachineIdFilesNameRoute =
@@ -91,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/machines/': typeof MachinesIndexRoute
   '/machines/$machineId/approvals/$id': typeof MachinesMachineIdApprovalsIdRoute
   '/machines/$machineId/browser/$id': typeof MachinesMachineIdBrowserIdRoute
+  '/machines/$machineId/changes/$name': typeof MachinesMachineIdChangesNameRoute
   '/machines/$machineId/files/$name': typeof MachinesMachineIdFilesNameRoute
   '/machines/$machineId/projects/$name': typeof MachinesMachineIdProjectsNameRoute
   '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
@@ -104,6 +112,7 @@ export interface FileRoutesByTo {
   '/machines': typeof MachinesIndexRoute
   '/machines/$machineId/approvals/$id': typeof MachinesMachineIdApprovalsIdRoute
   '/machines/$machineId/browser/$id': typeof MachinesMachineIdBrowserIdRoute
+  '/machines/$machineId/changes/$name': typeof MachinesMachineIdChangesNameRoute
   '/machines/$machineId/files/$name': typeof MachinesMachineIdFilesNameRoute
   '/machines/$machineId/projects/$name': typeof MachinesMachineIdProjectsNameRoute
   '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
@@ -118,6 +127,7 @@ export interface FileRoutesById {
   '/machines/': typeof MachinesIndexRoute
   '/machines/$machineId/approvals/$id': typeof MachinesMachineIdApprovalsIdRoute
   '/machines/$machineId/browser/$id': typeof MachinesMachineIdBrowserIdRoute
+  '/machines/$machineId/changes/$name': typeof MachinesMachineIdChangesNameRoute
   '/machines/$machineId/files/$name': typeof MachinesMachineIdFilesNameRoute
   '/machines/$machineId/projects/$name': typeof MachinesMachineIdProjectsNameRoute
   '/machines/$machineId/sessions/$id': typeof MachinesMachineIdSessionsIdRoute
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/machines/'
     | '/machines/$machineId/approvals/$id'
     | '/machines/$machineId/browser/$id'
+    | '/machines/$machineId/changes/$name'
     | '/machines/$machineId/files/$name'
     | '/machines/$machineId/projects/$name'
     | '/machines/$machineId/sessions/$id'
@@ -146,6 +157,7 @@ export interface FileRouteTypes {
     | '/machines'
     | '/machines/$machineId/approvals/$id'
     | '/machines/$machineId/browser/$id'
+    | '/machines/$machineId/changes/$name'
     | '/machines/$machineId/files/$name'
     | '/machines/$machineId/projects/$name'
     | '/machines/$machineId/sessions/$id'
@@ -159,6 +171,7 @@ export interface FileRouteTypes {
     | '/machines/'
     | '/machines/$machineId/approvals/$id'
     | '/machines/$machineId/browser/$id'
+    | '/machines/$machineId/changes/$name'
     | '/machines/$machineId/files/$name'
     | '/machines/$machineId/projects/$name'
     | '/machines/$machineId/sessions/$id'
@@ -173,6 +186,7 @@ export interface RootRouteChildren {
   MachinesIndexRoute: typeof MachinesIndexRoute
   MachinesMachineIdApprovalsIdRoute: typeof MachinesMachineIdApprovalsIdRoute
   MachinesMachineIdBrowserIdRoute: typeof MachinesMachineIdBrowserIdRoute
+  MachinesMachineIdChangesNameRoute: typeof MachinesMachineIdChangesNameRoute
   MachinesMachineIdFilesNameRoute: typeof MachinesMachineIdFilesNameRoute
   MachinesMachineIdProjectsNameRoute: typeof MachinesMachineIdProjectsNameRoute
   MachinesMachineIdSessionsIdRoute: typeof MachinesMachineIdSessionsIdRoute
@@ -224,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MachinesMachineIdBrowserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/machines/$machineId/changes/$name': {
+      id: '/machines/$machineId/changes/$name'
+      path: '/machines/$machineId/changes/$name'
+      fullPath: '/machines/$machineId/changes/$name'
+      preLoaderRoute: typeof MachinesMachineIdChangesNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/machines/$machineId/files/$name': {
       id: '/machines/$machineId/files/$name'
       path: '/machines/$machineId/files/$name'
@@ -269,6 +290,7 @@ const rootRouteChildren: RootRouteChildren = {
   MachinesIndexRoute: MachinesIndexRoute,
   MachinesMachineIdApprovalsIdRoute: MachinesMachineIdApprovalsIdRoute,
   MachinesMachineIdBrowserIdRoute: MachinesMachineIdBrowserIdRoute,
+  MachinesMachineIdChangesNameRoute: MachinesMachineIdChangesNameRoute,
   MachinesMachineIdFilesNameRoute: MachinesMachineIdFilesNameRoute,
   MachinesMachineIdProjectsNameRoute: MachinesMachineIdProjectsNameRoute,
   MachinesMachineIdSessionsIdRoute: MachinesMachineIdSessionsIdRoute,

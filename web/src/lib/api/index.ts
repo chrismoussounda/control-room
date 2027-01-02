@@ -3,6 +3,7 @@ export { appApi } from "./app";
 export { authApi } from "./auth";
 export { browserApi } from "./browser";
 export { busyApi } from "./busy";
+export { changesApi } from "./changes";
 export { channelApi } from "./channel";
 export { ApiError } from "./errors";
 export { filesApi, type FilePlace } from "./files";

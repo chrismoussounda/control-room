@@ -1,11 +1,9 @@
 package approvals
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 
@@ -154,28 +152,6 @@ func (p Place) Commits(ctx context.Context) ([]Commit, error) {
 }
 
 func (p Place) Diff(ctx context.Context) (Diff, error) {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	command := git.Command(ctx, p.Folder, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
-		"--src-prefix=a/", "--dst-prefix=b/", p.BaseCommit+"..."+p.Commit)
-	output, err := command.StdoutPipe()
-	if err != nil {
-		return Diff{}, err
-	}
-	if err := command.Start(); err != nil {
-		return Diff{}, fmt.Errorf("run git: %w", err)
-	}
-	text, err := io.ReadAll(io.LimitReader(output, diffLimit+1))
-	cut := len(text) > diffLimit
-	if cut {
-		text = text[:bytes.LastIndexByte(text[:diffLimit], '\n')+1]
-		stop()
-	}
-	if ended := command.Wait(); err == nil && !cut {
-		err = ended
-	}
-	if err != nil {
-		return Diff{}, fmt.Errorf("read the diff: %v", err) //nolint:errorlint // as git.Failure
-	}
-	return Diff{Text: strings.ToValidUTF8(string(text), "\uFFFD"), Cut: cut}, nil
+	text, cut, err := git.Diff(ctx, p.Folder, diffLimit, p.BaseCommit+"..."+p.Commit)
+	return Diff{Text: text, Cut: cut}, err
 }
