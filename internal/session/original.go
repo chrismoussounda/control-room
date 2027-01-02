@@ -189,6 +189,11 @@ func resumeDir(transcriptPath, cwd string) (string, error) {
 	if isProjectOf(project, cwd) {
 		return cwd, nil
 	}
+	return startDir(transcriptPath)
+}
+
+func startDir(transcriptPath string) (string, error) {
+	project := filepath.Base(filepath.Dir(transcriptPath))
 	file, err := os.Open(transcriptPath) //nolint:gosec // path is built from folder listings under the profile folder
 	if err != nil {
 		return "", err

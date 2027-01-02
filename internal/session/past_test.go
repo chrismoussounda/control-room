@@ -66,7 +66,7 @@ func TestPastConversationsOfAProject(t *testing.T) {
 }
 
 func TestPastConversationsOfProfilesThatShareThem(t *testing.T) {
-	lister, _ := listerWith(t, titled("ai-title", "aiTitle", "one"))
+	lister, _ := listerWith(t, inFolder(`C:\work\shop`), titled("ai-title", "aiTitle", "one"))
 	second := filepath.Join(lister.Home, ".claude-2")
 	if err := os.MkdirAll(filepath.Join(second, "sessions"), 0o750); err != nil {
 		t.Fatal(err)
@@ -78,6 +78,40 @@ func TestPastConversationsOfProfilesThatShareThem(t *testing.T) {
 	}
 	if len(found) != 1 || !slices.Equal(found[0].Profiles, []string{"claude-1", "claude-2"}) {
 		t.Errorf("got %+v", found)
+	}
+}
+
+func TestPastConversationsLeaveOutWhatIsNotResumableHere(t *testing.T) {
+	lister, _ := listerWith(t, inFolder(`C:\work\shop`), typed("here"))
+	profile := filepath.Join(lister.Home, ".claude-1")
+	writeTranscript(t, profile, "C--work-shop", "same-name", inFolder(`C:\work.shop`), typed("of another folder"))
+	now := time.Now()
+	write := func(age time.Duration, id, folder string, lines ...string) {
+		t.Helper()
+		path := writeTranscript(t, profile, projectName(folder), id, append([]string{inFolder(folder)}, lines...)...)
+		if err := os.Chtimes(path, now.Add(-age), now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bank, club := t.TempDir(), t.TempDir()
+	write(2*time.Hour, "moved", `C:\work\shop`, typed("old"))
+	write(time.Hour, "moved", bank, typed("new"))
+	write(0, "moved", club, titled("ai-title", "aiTitle", "copied"))
+	write(2*time.Hour, "left at once", `C:\work\shop`, typed("kept"))
+	write(time.Hour, "left at once", bank, typed("<command-name>/exit</command-name>"))
+	write(3*time.Hour, "folder gone", `C:\work\shop`, typed("kept"))
+	write(time.Hour, "folder gone", filepath.Join(bank, "deleted"), typed("new"))
+
+	found, err := lister.Past(t.Context(), `C:\work\shop`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, one := range found {
+		got = append(got, one.ID)
+	}
+	if want := []string{"abc", "left at once", "folder gone"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

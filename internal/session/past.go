@@ -80,7 +80,7 @@ func (l Lister) openIDs(ctx context.Context) (map[string]bool, error) {
 }
 
 func (l Lister) past(ctx context.Context, folder string, most int, wanted func(id string) bool) ([]Past, error) {
-	files, err := l.pastFiles(folder, wanted)
+	files, copies, err := l.pastFiles(folder, wanted)
 	if err != nil {
 		return nil, err
 	}
@@ -96,12 +96,13 @@ func (l Lister) past(ctx context.Context, folder string, most int, wanted func(i
 		if seen[file.id] {
 			continue
 		}
-		dir, err := resumeDir(file.path, folder)
+		// Not resumeDir: two folders such as my-shop and my.shop have the same project name.
+		dir, err := startDir(file.path)
 		if err != nil || !inside(folder, dir) {
 			continue
 		}
 		end := endOf(file.path)
-		if end.title == "" {
+		if end.title == "" || wentOnElsewhere(file, copies[file.id]) {
 			continue
 		}
 		seen[file.id] = true
@@ -113,6 +114,7 @@ func (l Lister) past(ctx context.Context, folder string, most int, wanted func(i
 type transcriptEnd struct {
 	title  string
 	tokens int
+	talks  bool
 
 	size int64
 	at   time.Time
@@ -149,6 +151,7 @@ func readEnd(path string) (transcriptEnd, error) {
 			return end, err
 		}
 		end.tokens, _ = lastContextSize(tail)
+		end.talks = talks(tail)
 		if end.title = titleIn(tail); end.title != "" {
 			return end, nil
 		}
@@ -161,21 +164,62 @@ func readEnd(path string) (transcriptEnd, error) {
 	return end, nil
 }
 
-func (l Lister) pastFiles(folder string, wanted func(id string) bool) ([]pastFile, error) {
+func talks(tail []byte) bool {
+	for line := range bytes.Lines(tail) {
+		for _, message := range lineMessages(line, 0) {
+			switch message.Kind {
+			case MessageAssistant, MessageTool, MessageResult:
+				return true
+			case MessageUser:
+				if message.OpensTurn {
+					return true
+				}
+			default:
+			}
+		}
+	}
+	return false
+}
+
+// A session resumed from another folder goes on in a second transcript, under that folder.
+// One closed before anything was said there holds nothing to go on with.
+func wentOnElsewhere(file pastFile, copies []string) bool {
+	own, err := os.Stat(file.path)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(copies, func(path string) bool {
+		if path == file.path {
+			return false
+		}
+		info, err := os.Stat(path)
+		if err != nil || !info.ModTime().After(own.ModTime()) {
+			return false
+		}
+		dir, err := startDir(path)
+		if err != nil {
+			return false
+		}
+		// A worktree, for one, is often deleted after its work.
+		_, err = os.Stat(dir)
+		return err == nil && endOf(path).talks
+	})
+}
+
+// The copies of each conversation are those of every folder.
+func (l Lister) pastFiles(folder string, wanted func(id string) bool) (files []pastFile, copies map[string][]string, err error) {
 	places, err := l.transcriptPlaces()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var files []pastFile
+	copies = map[string][]string{}
 	for _, place := range places {
 		projects, err := os.ReadDir(place.dir)
 		if err != nil {
 			continue
 		}
 		for _, project := range projects {
-			if !mayHold(project.Name(), folder) {
-				continue
-			}
+			holds := mayHold(project.Name(), folder)
 			entries, err := os.ReadDir(filepath.Join(place.dir, project.Name()))
 			if err != nil {
 				continue
@@ -185,19 +229,23 @@ func (l Lister) pastFiles(folder string, wanted func(id string) bool) ([]pastFil
 				if !isTranscript || !entry.Type().IsRegular() || !wanted(id) {
 					continue
 				}
+				path := filepath.Join(place.dir, project.Name(), entry.Name())
+				copies[id] = append(copies[id], path)
+				if !holds {
+					continue
+				}
 				info, err := entry.Info()
 				if err != nil {
 					continue
 				}
 				files = append(files, pastFile{
-					id: id, path: filepath.Join(place.dir, project.Name(), entry.Name()),
-					at: info.ModTime().UTC(), profiles: place.profiles,
+					id: id, path: path, at: info.ModTime().UTC(), profiles: place.profiles,
 				})
 			}
 		}
 	}
 	slices.SortStableFunc(files, func(a, b pastFile) int { return b.at.Compare(a.at) })
-	return files, nil
+	return files, copies, nil
 }
 
 type transcriptPlace struct {
