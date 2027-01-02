@@ -49,7 +49,9 @@ var choices = map[string]string{"1": "1", "2": "2", "3": "3", "4": "4", "enter":
 
 const (
 	// Ctrl+U takes one line, then the line break before it.
-	clearKey    = "\x15"
+	clearKey = "\x15"
+	// Ctrl+K takes what comes after the cursor.
+	forwardKey  = "\x0b"
 	keysPerLine = 2
 	leastClear  = 100
 	// Cleared well within the time a reply may take.
@@ -261,7 +263,7 @@ func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) erro
 	if _, err := s.leaveSubagent(ctx, held); err != nil {
 		return err
 	}
-	if err := s.clear(ctx, held.TerminalID, d.owed); err != nil {
+	if err := s.empty(ctx, held.TerminalID, d.owed); err != nil {
 		return err
 	}
 	// A question that opened during a long clear would take the text for its answer.
@@ -295,11 +297,23 @@ func keysToClear(text string) int {
 
 // An early interrupt puts the message before back in the field.
 func (s *Service) clear(ctx context.Context, terminalID string, owed int) error {
+	return s.repeat(ctx, terminalID, clearKey, owed)
+}
+
+// The user can have left the cursor in the middle of a draft.
+func (s *Service) empty(ctx context.Context, terminalID string, owed int) error {
+	if err := s.clear(ctx, terminalID, owed); err != nil {
+		return err
+	}
+	return s.repeat(ctx, terminalID, forwardKey, leastClear)
+}
+
+func (s *Service) repeat(ctx context.Context, terminalID, key string, owed int) error {
 	for left := min(max(leastClear, owed), mostClear); left > 0; left -= clearBurst {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.Type(terminalID, []byte(strings.Repeat(clearKey, clearBurst))); err != nil {
+		if err := s.Type(terminalID, []byte(strings.Repeat(key, clearBurst))); err != nil {
 			return err
 		}
 		time.Sleep(clearGap)

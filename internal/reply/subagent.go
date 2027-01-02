@@ -170,7 +170,7 @@ func (s *Service) sayTo(ctx context.Context, d *desk, sessionID string, to targe
 	if err := s.view(ctx, held.TerminalID, to); err != nil {
 		return err
 	}
-	if err := s.clear(ctx, held.TerminalID, 0); err != nil {
+	if err := s.empty(ctx, held.TerminalID, 0); err != nil {
 		return err
 	}
 	if err := s.stillViewed(ctx, sessionID, to); err != nil {
@@ -215,7 +215,7 @@ func (s *Service) clearMain(ctx context.Context, terminalID string, owed int) er
 	if p, shown := panelOn(screen); !shown || p.viewed != mainRow || !p.typing() {
 		return nil
 	}
-	return s.clear(ctx, terminalID, owed)
+	return s.empty(ctx, terminalID, owed)
 }
 
 func (s *Service) view(ctx context.Context, terminalID string, to target) error {
@@ -271,7 +271,7 @@ func (s *Service) open(ctx context.Context, terminalID string, row int) (panel, 
 	}
 	// In a draft of several lines, the arrows move from line to line.
 	if p.typing() {
-		if err := s.clear(ctx, terminalID, 0); err != nil {
+		if err := s.empty(ctx, terminalID, 0); err != nil {
 			return panel{}, err
 		}
 	}

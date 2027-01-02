@@ -52,7 +52,9 @@ func (p *terminalPanel) screen(string) ([]string, error) {
 func (p *terminalPanel) press(_ string, input []byte) error {
 	switch key := string(input); {
 	case strings.Trim(key, clearKey) == "":
-		p.field = ""
+		p.field = strings.TrimPrefix(p.field, before(p.field))
+	case strings.Trim(key, forwardKey) == "":
+		p.field = before(p.field)
 	case (key == down || key == up) && strings.Contains(p.field, "\n") && (p.cursor < 0 || p.cursor == p.viewed):
 	case key == down && p.cursor < len(p.rows)-1:
 		p.cursor++
@@ -78,6 +80,12 @@ func (p *terminalPanel) press(_ string, input []byte) error {
 	return nil
 }
 
+// The cursor stands at the bar, if there is one.
+func before(field string) string {
+	start, _, _ := strings.Cut(field, "|")
+	return start
+}
+
 func subagent(id, description string, state session.SubagentState) session.SubagentReport {
 	return session.SubagentReport{Subagent: session.Subagent{ID: id, Description: description}, State: state}
 }
@@ -101,7 +109,7 @@ func TestWritingToASubagent(t *testing.T) {
 		{"on a row that tells something else", "a2", terminalPanel{cursor: -1}, "reads the long…: go", nil},
 		{"with its view open", "a1", terminalPanel{cursor: -1, viewed: 2}, "counts: go", nil},
 		{"with the cursor left below", "a1", terminalPanel{cursor: 3}, "counts: go", nil},
-		{"with a draft of several lines in the field", "a1", terminalPanel{cursor: -1, field: "a\nb"}, "counts: go", nil},
+		{"with a draft of several lines in the field", "a1", terminalPanel{cursor: -1, field: "a\n|b"}, "counts: go", nil},
 		{"with the view of a stopped one open", "a1", terminalPanel{cursor: 1, viewed: 1}, "counts: go", nil},
 		{"in a terminal that shrinks once it is sent", "a1", terminalPanel{cursor: -1, onSent: func(p *terminalPanel) { p.small = true }}, "counts: go", nil},
 		{"with a title cut where another one starts the same", "a7", terminalPanel{cursor: -1}, "", ErrNoPanel},
