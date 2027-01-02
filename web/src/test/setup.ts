@@ -10,6 +10,7 @@ import { server } from "./server";
 configure({ asyncUtilTimeout: 3000 });
 
 // jsdom lays nothing out, so nothing ever changes size.
+Object.defineProperty(document, "fonts", { value: new EventTarget() });
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

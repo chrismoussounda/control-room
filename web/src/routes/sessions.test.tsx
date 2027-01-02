@@ -1465,6 +1465,19 @@ it("keeps the reader's place when a text at the end is shown whole", async () =>
   vi.restoreAllMocks();
 });
 
+it("stays at the end when a font arrives late", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest));
+  renderApp("/machines/m1/sessions/a");
+  await screen.findByRole("textbox", { name: "Message to Claude" });
+  layout({ height: 3024, scrollY: 2300 });
+  vi.mocked(window.scrollTo).mockClear();
+
+  document.fonts.dispatchEvent(new Event("loadingdone"));
+
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 3024);
+  vi.restoreAllMocks();
+});
+
 it("offers to load again a picture that did not come", async () => {
   const page = toolPage({ kind: "user", text: "See", images: 1 });
   sessionAnswers((query) => (query.has("after") ? nothingNew : page));
