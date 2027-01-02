@@ -4,6 +4,7 @@ Claude Code talks to the agent through its settings. Each part is optional; put 
 
 - Add a hook only once the agent has its command: an older agent refuses it with an exit code that can block every command of the session.
 - An agent started with `-config` keeps its state beside that file. Give the hook the same one, as in `agent.exe busy-hook -config D:/regie/work.json`.
+- The agents of a machine linked to several hubs, in the folders `regie`, `regie-vps` and so on of your settings folder, share the busy mode and its list: the hook needs no `-config`, and either page turns it on or off.
 
 ## Limits of each profile
 
