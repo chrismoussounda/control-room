@@ -112,7 +112,7 @@ func TestOriginalOfProfilesThatShareTheirSessions(t *testing.T) {
 		t.Errorf("got %+v, %v, want the profile that holds the transcript", got, err)
 	}
 	writeTranscript(t, second, "C--work-shop", "def", typed("said under the second"))
-	if got := texts(must(t)(lister.LatestMessages("def"))); got != "said under the second" {
+	if got := texts(must(t)(lister.LatestMessages(Conversation{Session: "def"}))); got != "said under the second" {
 		t.Errorf("conversation of the second profile: %q", got)
 	}
 	if err := os.RemoveAll(filepath.Join(second, "projects")); err != nil {
@@ -123,10 +123,10 @@ func TestOriginalOfProfilesThatShareTheirSessions(t *testing.T) {
 		t.Errorf("transcripts shared too: %+v, %v", got, err)
 	}
 
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	for i := range 20 {
 		appendTo(t, path, typed("more")+"\n")
-		next := must(t)(lister.MessagesAfter("abc", Position{page.Transcript, page.To}))
+		next := must(t)(lister.MessagesAfter(Conversation{Session: "abc"}, Position{page.Transcript, page.To}))
 		if next.Reset {
 			t.Fatalf("read %d: the shared file changed its name", i)
 		}

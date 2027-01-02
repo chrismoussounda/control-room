@@ -17,8 +17,8 @@ type Picture struct {
 	Data []byte
 }
 
-func (l Lister) Picture(sessionID, transcriptName, messageID string, index int) (Picture, error) {
-	return readTranscript(l, sessionID, func(t transcript) (Picture, error) {
+func (l Lister) Picture(of Conversation, transcriptName, messageID string, index int) (Picture, error) {
+	return readTranscript(l, of, func(t transcript) (Picture, error) {
 		message, err := t.message(transcriptName, messageID, inPage)
 		if errors.Is(err, ErrNoMessage) || (err == nil && (index < 0 || index >= len(message.pictures))) {
 			return Picture{}, ErrNoPicture

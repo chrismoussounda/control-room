@@ -12,7 +12,7 @@ func TestPicturesOfAMessage(t *testing.T) {
 		typed("before"),
 		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[`+drawing+`,`+picture+`]},{"type":"text","text":"see"},`+picture+`]}}`,
 	)
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	result, said := page.Messages[1], page.Messages[2]
 	if result.Images != 2 || said.Images != 1 {
 		t.Fatalf("images: %d and %d", result.Images, said.Images)
@@ -33,7 +33,7 @@ func TestPicturesOfAMessage(t *testing.T) {
 		{"no message", page.Transcript, "x", 0, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := lister.Picture("abc", tt.transcript, tt.message, tt.index)
+			got, err := lister.Picture(Conversation{Session: "abc"}, tt.transcript, tt.message, tt.index)
 			if tt.found && (err != nil || got.Type != "image/png" || string(got.Data) != "png") {
 				t.Fatalf("%+v, %v", got, err)
 			}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -10,11 +11,12 @@ import (
 )
 
 type MessageReader interface {
-	LatestMessages(sessionID string) (session.Page, error)
-	MessagesAfter(sessionID string, at session.Position) (session.Page, error)
-	MessagesBefore(sessionID string, at session.Position) (session.Page, error)
-	WholeMessage(sessionID, transcript, messageID string) (session.Message, error)
-	Picture(sessionID, transcript, messageID string, index int) (session.Picture, error)
+	LatestMessages(of session.Conversation) (session.Page, error)
+	MessagesAfter(of session.Conversation, at session.Position) (session.Page, error)
+	MessagesBefore(of session.Conversation, at session.Position) (session.Page, error)
+	WholeMessage(of session.Conversation, transcript, messageID string) (session.Message, error)
+	Subagents(ctx context.Context, sessionID string) ([]session.SubagentReport, error)
+	Picture(of session.Conversation, transcript, messageID string, index int) (session.Picture, error)
 }
 
 func messageRoutes(mux *http.ServeMux, deps Deps) {
@@ -24,7 +26,7 @@ func messageRoutes(mux *http.ServeMux, deps Deps) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the index is not a number"})
 			return
 		}
-		picture, err := deps.Messages.Picture(r.PathValue("id"), r.URL.Query().Get("transcript"), r.PathValue("message"), index)
+		picture, err := deps.Messages.Picture(conversationOf(r), r.URL.Query().Get("transcript"), r.PathValue("message"), index)
 		switch {
 		case errors.Is(err, session.ErrNoTranscript), errors.Is(err, session.ErrNoPicture):
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
@@ -38,7 +40,7 @@ func messageRoutes(mux *http.ServeMux, deps Deps) {
 		}
 	})
 	mux.HandleFunc("GET /api/sessions/{id}/messages/{message}", func(w http.ResponseWriter, r *http.Request) {
-		message, err := deps.Messages.WholeMessage(r.PathValue("id"), r.URL.Query().Get("transcript"), r.PathValue("message"))
+		message, err := deps.Messages.WholeMessage(conversationOf(r), r.URL.Query().Get("transcript"), r.PathValue("message"))
 		switch {
 		case errors.Is(err, session.ErrNoTranscript), errors.Is(err, session.ErrNoMessage):
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
@@ -48,6 +50,15 @@ func messageRoutes(mux *http.ServeMux, deps Deps) {
 		default:
 			writeJSON(w, http.StatusOK, message)
 		}
+	})
+	mux.HandleFunc("GET /api/sessions/{id}/subagents", func(w http.ResponseWriter, r *http.Request) {
+		subagents, err := deps.Messages.Subagents(r.Context(), r.PathValue("id"))
+		if err != nil {
+			slog.ErrorContext(r.Context(), "list the subagents of a session", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list the subagents"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string][]session.SubagentReport{"subagents": subagents})
 	})
 	mux.HandleFunc("GET /api/sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		page, err := readMessages(deps.Messages, r)
@@ -65,18 +76,22 @@ func messageRoutes(mux *http.ServeMux, deps Deps) {
 	})
 }
 
+func conversationOf(r *http.Request) session.Conversation {
+	return session.Conversation{Session: r.PathValue("id"), Subagent: r.URL.Query().Get("subagent")}
+}
+
 func readMessages(messages MessageReader, r *http.Request) (session.Page, error) {
-	id, query := r.PathValue("id"), r.URL.Query()
+	of, query := conversationOf(r), r.URL.Query()
 	read, offset := messages.MessagesAfter, query.Get("after")
 	if query.Has("before") {
 		read, offset = messages.MessagesBefore, query.Get("before")
 	}
 	if offset == "" {
-		return messages.LatestMessages(id)
+		return messages.LatestMessages(of)
 	}
 	at, err := strconv.ParseInt(offset, 10, 64)
 	if err != nil {
 		return session.Page{}, err
 	}
-	return read(id, session.Position{Transcript: query.Get("transcript"), Offset: at})
+	return read(of, session.Position{Transcript: query.Get("transcript"), Offset: at})
 }

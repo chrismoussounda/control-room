@@ -76,7 +76,7 @@ func TestLineMessages(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := json.Marshal(lineMessages([]byte(tt.line), 7))
+			got, err := json.Marshal(lineMessages([]byte(tt.line), 7, false))
 			if err != nil {
 				t.Fatal(err)
 			}

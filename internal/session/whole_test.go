@@ -15,7 +15,7 @@ func TestWholeMessage(t *testing.T) {
 		typed(long),
 		typed(endless),
 	)
-	page := must(t)(lister.LatestMessages("abc"))
+	page := must(t)(lister.LatestMessages(Conversation{Session: "abc"}))
 	if len(page.Messages) != 4 {
 		t.Fatalf("%d messages", len(page.Messages))
 	}
@@ -24,7 +24,7 @@ func TestWholeMessage(t *testing.T) {
 		if !short.Cut || short.Whole {
 			t.Fatalf("%s in its page: cut %t, whole %t", short.ID, short.Cut, short.Whole)
 		}
-		message, err := lister.WholeMessage("abc", page.Transcript, short.ID)
+		message, err := lister.WholeMessage(Conversation{Session: "abc"}, page.Transcript, short.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestWholeMessage(t *testing.T) {
 	}
 
 	for _, at := range [][2]string{{"other", said.ID}, {page.Transcript, "3-0"}, {page.Transcript, "x"}, {page.Transcript, "0-9"}} {
-		if _, err := lister.WholeMessage("abc", at[0], at[1]); !errors.Is(err, ErrNoMessage) {
+		if _, err := lister.WholeMessage(Conversation{Session: "abc"}, at[0], at[1]); !errors.Is(err, ErrNoMessage) {
 			t.Errorf("%v: %v", at, err)
 		}
 	}

@@ -48,7 +48,7 @@ func ContextTokens(profileDir, sessionID string) int {
 
 // A session resumed from another folder leaves a transcript under each project folder.
 func newestTranscript(profileDir, sessionID string) string {
-	if sessionID == "" || filepath.Base(sessionID) != sessionID {
+	if !plainName(sessionID) {
 		return ""
 	}
 	projectsDir := filepath.Join(profileDir, "projects")
