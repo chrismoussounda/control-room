@@ -23,14 +23,14 @@ const (
 var errSaidNo = errors.New("the user said no")
 
 func askCommand(ctx context.Context, args []string, output io.Writer) error {
-	usage := errors.New("usage: agent ask <push|pr|merge> [-base name] [-title text] [-body-file file] [-checks text]\n" + adminUsage)
+	usage := errors.New("usage: agent ask <push|pr|merge> [-base name] [-title text] [-body-file file] [-checks text]\n" + commandUsage)
 	if len(args) == 0 {
 		return usage
 	}
-	if args[0] == string(approvals.Admin) {
-		return askAdmin(ctx, args[1:], output)
-	}
 	action := approvals.Action(args[0])
+	if action == approvals.Admin || action == approvals.Act {
+		return askAboutCommand(ctx, action, args[1:], output)
+	}
 	switch action {
 	case approvals.Push, approvals.PullRequest, approvals.Merge:
 	default:
