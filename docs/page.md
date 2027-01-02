@@ -14,6 +14,7 @@
 - The name of a session opens its conversation. Long texts are shortened; **Show all** reads the rest, up to 512 KB. Pictures open full screen.
 - Each tool call shows a few lines and opens on the rest: a command with its output, an edit as a diff, a checklist.
 - While the session works, a line at the end tells what it does, for how long and with how many output tokens.
+- A circle under the message box shows what runs out first: the context, the five hours or the week. Tap it for the rest. It needs the [status line](hooks.md#limits-of-each-profile).
 - **Side question**, or `/btw`, asks Claude something apart from the work: a copy of the conversation answers, without tools, and the session never knows. It uses the plan as a message does.
 
 ### Write to a session

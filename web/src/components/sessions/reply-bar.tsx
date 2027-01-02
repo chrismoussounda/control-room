@@ -14,6 +14,7 @@ import type { Session } from "@/lib/session-schema";
 import { CommandMenu } from "./command-menu";
 import { FreeAnswer } from "./free-answer";
 import { ModeButton } from "./mode-button";
+import { UsageRing } from "./usage-ring";
 import { SendButton } from "./send-button";
 
 export function ReplyBar({
@@ -141,9 +142,10 @@ export function ReplyBar({
               {t("conversation.reply.notAYes")}
             </p>
           )}
+          <UsageRing machineId={machineId} sessionId={session.id} />
           <button
             type="button"
-            className="ml-auto min-h-11 text-sm text-muted-foreground underline underline-offset-4"
+            className="min-h-11 text-sm text-muted-foreground underline underline-offset-4"
             onClick={aside.show}
           >
             {t("conversation.aside.open")}

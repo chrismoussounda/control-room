@@ -27,6 +27,8 @@ export const queryKeys = {
   push: ["push"] as const,
   mode: (machine: string, session: string) =>
     ["mode", machine, session] as const,
+  usage: (machine: string, session: string) =>
+    ["usage", machine, session] as const,
   asked: (machine: string, session: string, since: number) =>
     ["asked", machine, session, since] as const,
   asides: (machine: string, session: string) =>

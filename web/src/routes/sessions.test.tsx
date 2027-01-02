@@ -579,6 +579,39 @@ it("sends a message from the conversation, and keeps one that was refused", asyn
   expect(asked).toEqual([{ text: "Go on\nplease" }, { text: "Go on\nplease" }]);
 });
 
+it("shows what presses most of what the session uses, and the rest on a press", async () => {
+  sessionAnswers(() => latest, { terminalId: "t1" });
+  const window = (used: number) => ({ used, resetsAt: "2100-01-01T10:00:00Z" });
+  server.use(
+    http.get("*/api/machines/m1/sessions/a/usage", () =>
+      HttpResponse.json({
+        profile: "main",
+        model: "Opus",
+        effort: "high",
+        tokens: 90_000,
+        window: 200_000,
+        handoffAt: 100_000,
+        at,
+        limits: { fiveHour: window(61.6), sevenDay: window(12) },
+      }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/sessions/a");
+
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Context before the handoff: 90 %",
+    }),
+  );
+  const panel = await screen.findByRole("dialog", { name: "Use" });
+  expect(within(panel).getByText("90k of 100k tokens")).toBeVisible();
+  expect(within(panel).getByText("62 %")).toBeVisible();
+  expect(within(panel).getByText("12 %")).toBeVisible();
+  expect(within(panel).getByText("Opus · high")).toBeVisible();
+  expect(within(panel).getByText(/^cold/)).toBeVisible();
+});
+
 it("writes to a session opened by hand without taking it over", async () => {
   sessionAnswers(() => latest);
   const asked = replyAnswers([202, 422]);

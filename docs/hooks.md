@@ -18,6 +18,7 @@ Claude Code gives its limits to a status line only, after the first answer of a 
 }
 ```
 
+- The same command gives the circle under the message box: the context of the session, its two limits, and how long its cache stays warm. Add `-handoff 200000` to measure the context against the size at which you hand a session over to a new one, and not against its whole window.
 - A profile with no open session keeps the last figures it had.
 - The best profile is the one with the most room. Each session at work counts for ten points of the five hours, and a week that resets soon is used first.
 - `agent best-profile` prints its name, for a script. It ends with an error when no profile has known limits and room left.
