@@ -5,6 +5,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { groupOf } from "@/lib/session-order";
 import type { Session } from "@/lib/session-schema";
 import type { Terminal } from "@/lib/terminal-schema";
+import { useResumedStore } from "@/stores/resumed";
 import { useTerminal } from "./use-terminals";
 import { useTwoPress } from "./use-two-press";
 
@@ -27,6 +28,9 @@ export function useTakeOver(
   current: Session | undefined,
 ) {
   const queryClient = useQueryClient();
+  const key = `${machine}/${session}`;
+  const resumed = useResumedStore((state) => state.terminals[key]);
+  const forget = useResumedStore((state) => state.forget);
   const confirm = useTwoPress<true>();
   const armed = confirm.armed === true;
   const take = useMutation({
@@ -47,14 +51,17 @@ export function useTakeOver(
     },
   });
 
-  const started = useTerminal(machine, take.data?.id);
+  const startedIn = take.data?.id ?? resumed;
+  const started = useTerminal(machine, startedIn);
   const stopped = started.missing || started.terminal?.exited === true;
 
   const { reset } = take;
-  const arrived = take.isSuccess && current?.terminalId !== undefined;
+  const arrived = startedIn !== undefined && current?.terminalId !== undefined;
   useEffect(() => {
-    if (arrived) reset();
-  }, [arrived, reset]);
+    if (!arrived) return;
+    reset();
+    forget(key);
+  }, [arrived, reset, forget, key]);
 
   function press() {
     if (!armed && groupOf(current?.status ?? "") === "idle")
@@ -67,7 +74,8 @@ export function useTakeOver(
     press,
     isPending: take.isPending,
     // Claude can stop at a question of its own before it lists the session: only its terminal shows it.
-    startingIn: arrived || stopped ? undefined : take.data?.id,
+    startingIn: arrived || stopped ? undefined : startedIn,
+    resuming: resumed !== undefined,
     failure: stopped && !arrived ? ("stopped" as const) : failureOf(take.error),
   };
 }

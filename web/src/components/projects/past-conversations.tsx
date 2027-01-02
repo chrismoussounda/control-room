@@ -1,0 +1,106 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { SectionHeading } from "@/components/layout/section-heading";
+import { Button } from "@/components/ui/button";
+import { useConversations } from "@/hooks/use-conversations";
+import { useNow } from "@/hooks/use-now";
+import { useSinceLabel } from "@/hooks/use-since-label";
+import { thousands } from "@/lib/format";
+
+const shownAtFirst = 3;
+
+export function PastConversations({
+  machineId,
+  project,
+}: {
+  machineId: string;
+  project: string;
+}) {
+  const { t } = useTranslation();
+  const now = useNow(60_000);
+  const sinceLabel = useSinceLabel();
+  const past = useConversations(machineId, project);
+  const [all, setAll] = useState(false);
+  const { conversations } = past;
+  if (conversations.length === 0 && !past.failed) return null;
+
+  return (
+    <section aria-labelledby="past-title">
+      <SectionHeading
+        id="past-title"
+        title={t("projects.past.title")}
+        count={conversations.length}
+      />
+      {past.failed && (
+        <p role="status" className="py-3 text-sm text-muted-foreground">
+          {t("projects.past.failed")}
+        </p>
+      )}
+      <ul aria-labelledby="past-title">
+        {conversations.slice(0, all ? undefined : shownAtFirst).map((one) => {
+          const tokens = thousands(one.tokens);
+          const profile = past.profileFor(one);
+          return (
+            <li key={one.id} className="border-b py-2">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to="/machines/$machineId/sessions/$id"
+                    params={{ machineId, id: one.id }}
+                    className="line-clamp-2 break-words underline-offset-4 hover:underline"
+                  >
+                    {one.title}
+                  </Link>
+                  <p className="text-sm break-words text-muted-foreground">
+                    {[
+                      sinceLabel(now, one.at),
+                      tokens && t("projects.past.tokens", { tokens }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    {profile && (
+                      <>
+                        {" · "}
+                        <span className="whitespace-nowrap">{profile}</span>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="h-11 shrink-0 px-3"
+                  aria-label={t("projects.past.resumeOne", {
+                    title: one.title,
+                  })}
+                  disabled={!profile || past.resuming !== undefined}
+                  onClick={() => past.resume(one)}
+                >
+                  {t(
+                    past.resuming === one.id
+                      ? "projects.past.resuming"
+                      : "projects.past.resume",
+                  )}
+                </Button>
+              </div>
+              {past.failure && past.failedOn === one.id && (
+                <p role="alert" className="pt-1 text-sm text-destructive">
+                  {t(`projects.past.failure.${past.failure}`)}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {!all && conversations.length > shownAtFirst && (
+        <button
+          type="button"
+          className="min-h-11 text-sm font-semibold underline underline-offset-4"
+          onClick={() => setAll(true)}
+        >
+          {t("projects.past.all", { count: conversations.length })}
+        </button>
+      )}
+    </section>
+  );
+}

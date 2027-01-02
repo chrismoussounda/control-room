@@ -9,6 +9,7 @@ import { useProject } from "@/hooks/use-projects";
 import { useSinceLabel } from "@/hooks/use-since-label";
 import { folderName } from "@/lib/format";
 import { HandoffReader } from "./handoff-reader";
+import { PastConversations } from "./past-conversations";
 import { Pulls } from "./pulls";
 import { Repositories } from "./repositories";
 
@@ -113,6 +114,14 @@ export function ProjectScreen({
           )}
           <Pulls pulls={pulls} />
         </section>
+      )}
+
+      {place && (
+        <PastConversations
+          key={machineId}
+          machineId={machineId}
+          project={name}
+        />
       )}
 
       <section aria-labelledby="handoff-title">

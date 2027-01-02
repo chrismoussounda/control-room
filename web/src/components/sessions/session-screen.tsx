@@ -84,7 +84,11 @@ export function SessionScreen({
             )}
           >
             {takeOver.startingIn
-              ? t("conversation.takingOver")
+              ? t(
+                  takeOver.resuming
+                    ? "conversation.resuming"
+                    : "conversation.takingOver",
+                )
               : session
                 ? statusLabel(session.status)
                 : offline

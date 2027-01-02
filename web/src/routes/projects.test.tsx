@@ -37,6 +37,7 @@ const pay = {
 function projectsAnswer({
   projects = { m1: [shop, notes] } as Record<string, unknown[]>,
   pulls = [pay, { ...pay, repository: "acme/other", number: 8 }],
+  past = [] as unknown[],
   handoff = {
     file: "backups/HANDOFF-2.md",
     at: minutesAgo(10),
@@ -56,6 +57,9 @@ function projectsAnswer({
     ),
     http.get("*/api/machines/m1/projects/shop/handoff", () =>
       HttpResponse.json(handoff),
+    ),
+    http.get("*/api/machines/:machine/projects/:project/conversations", () =>
+      HttpResponse.json({ conversations: past }),
     ),
   );
 }
@@ -233,3 +237,71 @@ it("names the machine whose projects cannot be read", async () => {
     ),
   ).toBeVisible();
 }, 15_000);
+
+it("resumes a past conversation and stays in it while it starts", async () => {
+  hubAnswers({ profiles: { m1: ["main", "second"] } });
+  projectsAnswer({
+    past: ["Pay by card", "two", "three", "four"].map((title, index) => ({
+      id: `p${index}`,
+      title,
+      at: minutesAgo(30),
+      tokens: 120_000,
+      profiles: ["second"],
+    })),
+  });
+  const terminal = {
+    id: "t9",
+    title: "second · shop",
+    startedAt: minutesAgo(0),
+    exited: false,
+    exitCode: 0,
+  };
+  const asked: unknown[] = [];
+  const answers = [409];
+  server.use(
+    http.post(
+      "*/api/machines/m1/projects/shop/conversations/p0/resume",
+      async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json(terminal, { status: answers.shift() ?? 201 });
+      },
+    ),
+    http.get("*/api/machines/m1/terminals", () =>
+      HttpResponse.json({ terminals: [terminal] }),
+    ),
+    http.get("*/api/machines/m1/sessions/p0/messages", () =>
+      HttpResponse.json({
+        transcript: "t",
+        from: 0,
+        to: 1,
+        reset: false,
+        messages: [
+          { id: "0-0", kind: "user", at: minutesAgo(30), text: "Add the card" },
+        ],
+      }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/projects/shop");
+
+  const list = await screen.findByRole("list", { name: "Past conversations" });
+  expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  expect(await within(list).findAllByText("second")).toHaveLength(3);
+  expect(within(list).getAllByText(/^30 min · 120k tokens/)).toHaveLength(3);
+  await user.click(screen.getByRole("button", { name: "Show all 4" }));
+  expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+
+  const resume = within(list).getByRole("button", {
+    name: "Resume: Pay by card",
+  });
+  await user.click(resume);
+  expect(await within(list).findByText(/is open again/)).toBeVisible();
+  await user.click(resume);
+  expect(await screen.findByText("Add the card")).toBeVisible();
+  expect(screen.getByText("Resuming…")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Terminal" })).toHaveAttribute(
+    "href",
+    "/machines/m1/terminals/t9",
+  );
+  expect(asked).toEqual([{ profile: "second" }, { profile: "second" }]);
+});
