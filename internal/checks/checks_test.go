@@ -177,10 +177,19 @@ func TestAPlanThatCannotBeFollowedIsRefused(t *testing.T) {
 	if _, err := ReadPlan(t.Context(), root, "HEAD"); !errors.Is(err, ErrNoPlan) {
 		t.Fatal(err)
 	}
-	commitPlan(t, root, `{"last":[{"name":"a","run":"x","folder":"web","memory":300},{"name":"b","run":"x"}]}`)
+	commitPlan(t, root, `{"last":[{"name":"a","run":"x","folder":"web","memory":300,"disk":900},{"name":"b","run":"x"}]}`)
 	write(t, root, planFile, `{}`)
-	if plan, err := ReadPlan(t.Context(), root, "HEAD"); err != nil || len(plan.Last) != 2 || plan.Last[0].Memory != 300 || plan.Last[1].Memory != defaultMemory {
+	if plan, err := ReadPlan(t.Context(), root, "HEAD"); err != nil || len(plan.Last) != 2 || plan.Last[0].Memory != 300 || plan.Last[0].Disk != 900 || plan.Last[1].Memory != defaultMemory {
 		t.Fatalf("%+v, %v", plan, err)
+	}
+}
+
+func TestTheRoomACheckAsksKeepsItsResult(t *testing.T) {
+	check := Check{Name: "a", Run: "x", Memory: 300}
+	larger := check
+	larger.Memory, larger.Disk = 700, 900
+	if key("tree", check) != key("tree", larger) {
+		t.Error("another room loses the result")
 	}
 }
 
