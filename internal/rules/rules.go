@@ -25,11 +25,15 @@ const (
 	NoForcePush Rule = "no-force-push"
 	NoTrailer   Rule = "no-ai-trailer"
 	UserYes     Rule = "user-yes"
+	PullText    Rule = "pull-request-text"
+	UpToDate    Rule = "up-to-date"
 )
 
 type Project struct {
 	Rules []Rule `json:"rules"`
 	Block bool   `json:"block,omitempty"`
+	// Headings that the text of a pull request has, each on its line.
+	Headings []string `json:"headings,omitempty"`
 }
 
 type Book struct {
@@ -42,6 +46,7 @@ type Book struct {
 	ByName     func(ctx context.Context, folder string) (bool, error)
 	Branch     func(ctx context.Context, folder string) (string, error)
 	HasYes     func(action approvals.Action, commit, branch, base string) (bool, error)
+	Holds      func(ctx context.Context, folder, branch, base string) (bool, error)
 }
 
 type Head struct {
@@ -147,6 +152,21 @@ func (b *Book) Judge(ctx context.Context, event busy.Event) (Verdict, error) {
 			project := projects[at]
 			if isSigned(project, folder, rest) {
 				tell(project, NoTrailer, "No trace of an AI in a pull request: drop the line.")
+			}
+			isNew := rest[1] == "create" || rest[1] == "new"
+			if slices.Contains(project.Rules, PullText) && (isNew || rest[1] == "edit") {
+				if why := project.textToFix(folder, rest[2:], isNew); why != "" {
+					tell(project, PullText, why)
+				}
+			}
+			if slices.Contains(project.Rules, UpToDate) && isNew {
+				why := "Run this on its own line: what comes before it can change the branch."
+				if !moved[here] && !sent[here] && !lost {
+					why = b.behind(ctx, folder, at, rest[2:])
+				}
+				if why != "" {
+					tell(project, UpToDate, why)
+				}
 			}
 			switch rest[1] {
 			case "checkout", "co":
