@@ -291,7 +291,7 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 		Resumer:   taker,
 		Past:      lister,
 		Usage:     usesUnder(lister),
-		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Inbox: messageService(lister).Say},
+		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Inbox: messageService(lister).Say, Subagents: lister.Subagents},
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),

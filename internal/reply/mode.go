@@ -82,6 +82,9 @@ func (s *Service) nextMode(ctx context.Context, sessionID string) (Mode, error) 
 	if err := s.leaveAside(ctx, held); err != nil {
 		return "", err
 	}
+	if _, err := s.leaveSubagent(ctx, held); err != nil {
+		return "", err
+	}
 	before, err := s.Screen(held.TerminalID)
 	if err != nil {
 		return "", err

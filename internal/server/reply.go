@@ -81,10 +81,11 @@ func replyStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, session.ErrNoInbox):
 		return http.StatusUnprocessableEntity
-	case errors.Is(err, session.ErrNotOpen), errors.Is(err, terminal.ErrNotFound), errors.Is(err, terminal.ErrExited):
+	case errors.Is(err, reply.ErrNoSubagent), errors.Is(err, session.ErrNotOpen), errors.Is(err, terminal.ErrNotFound), errors.Is(err, terminal.ErrExited):
 		return http.StatusNotFound
 	case errors.Is(err, reply.ErrWaiting), errors.Is(err, reply.ErrAnswered), errors.Is(err, reply.ErrNoTerminal),
-		errors.Is(err, reply.ErrStarting), errors.Is(err, reply.ErrNotAtWork), errors.Is(err, reply.ErrNoMode), errors.Is(err, reply.ErrNoDialog):
+		errors.Is(err, reply.ErrStarting), errors.Is(err, reply.ErrNotAtWork), errors.Is(err, reply.ErrNoMode), errors.Is(err, reply.ErrNoDialog),
+		errors.Is(err, reply.ErrNoPanel), errors.Is(err, reply.ErrAlike):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

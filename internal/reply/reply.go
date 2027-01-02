@@ -68,7 +68,8 @@ type Service struct {
 	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
 	// Inbox reaches a session that runs in no terminal of the agent.
-	Inbox func(ctx context.Context, sessionID, text string) error
+	Inbox     func(ctx context.Context, sessionID, text string) error
+	Subagents func(ctx context.Context, sessionID string) ([]session.SubagentReport, error)
 
 	Patience time.Duration
 
@@ -83,10 +84,11 @@ type desk struct {
 }
 
 type Request struct {
-	Text   string    `json:"text"`
-	Choice string    `json:"choice"`
-	Free   int       `json:"free"`
-	Since  time.Time `json:"since"`
+	Text     string    `json:"text"`
+	Choice   string    `json:"choice"`
+	Free     int       `json:"free"`
+	Since    time.Time `json:"since"`
+	Subagent string    `json:"subagent"`
 }
 
 const (
@@ -103,10 +105,13 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 	if req.Free != 0 && (text == "" || req.Free < leastFree || req.Free > mostFree) {
 		return ErrInvalid
 	}
+	if req.Subagent != "" && (text == "" || req.Free != 0 || s.Subagents == nil) {
+		return ErrInvalid
+	}
 	// A client that hangs up must not leave its text typed and not sent.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.patience())
 	defer cancel()
-	if text != "" && req.Free == 0 && s.Inbox != nil {
+	if text != "" && req.Free == 0 && req.Subagent == "" && s.Inbox != nil {
 		found, err := s.Find(ctx, sessionID)
 		// Whose account runs it does not matter here.
 		if errors.Is(err, session.ErrNotResumable) || err == nil && found.TerminalID == "" {
@@ -130,6 +135,10 @@ func (s *Service) Send(ctx context.Context, sessionID string, req Request) error
 		}
 		if req.Free != 0 {
 			sent <- s.answer(ctx, d, sessionID, req.Free, text, req.Since)
+			return
+		}
+		if req.Subagent != "" {
+			sent <- s.toSubagent(ctx, d, sessionID, req.Subagent, text)
 			return
 		}
 		sent <- s.say(ctx, d, sessionID, text)
@@ -158,21 +167,21 @@ func (s *Service) take(ctx context.Context, sessionID string) (*desk, error) {
 func (d *desk) leave() { <-d.turn }
 
 func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string, since time.Time) error {
-	held, err := s.held(ctx, sessionID)
+	held, err := s.pressable(ctx, sessionID, choice, since)
 	if err != nil {
 		return err
 	}
-	ofWork := choice == escape || choice == sendNow || choice == background
-	if ofWork {
-		// On a session at rest, Escape twice opens the rewind menu.
-		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
-			return ErrNotAtWork
-		}
-	} else if !held.StatusSince.Equal(since) || !s.accepts(held, choice) {
-		return ErrAnswered
-	}
 	if err := s.leaveAside(ctx, held); err != nil {
 		return err
+	}
+	moved, err := s.leaveSubagent(ctx, held)
+	if err != nil {
+		return err
+	}
+	if moved {
+		if held, err = s.pressable(ctx, sessionID, choice, since); err != nil {
+			return err
+		}
 	}
 	if choice == sendNow || choice == background {
 		return s.Type(held.TerminalID, []byte(choice))
@@ -186,6 +195,22 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	}
 	d.pressedAt, d.pressedFor = time.Now(), held.StatusSince
 	return nil
+}
+
+func (s *Service) pressable(ctx context.Context, sessionID, choice string, since time.Time) (session.Original, error) {
+	held, err := s.held(ctx, sessionID)
+	if err != nil {
+		return held, err
+	}
+	if choice == escape || choice == sendNow || choice == background {
+		// On a session at rest, Escape twice opens the rewind menu.
+		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
+			return held, ErrNotAtWork
+		}
+	} else if !held.StatusSince.Equal(since) || !s.accepts(held, choice) {
+		return held, ErrAnswered
+	}
+	return held, nil
 }
 
 func (s *Service) answer(ctx context.Context, d *desk, sessionID string, free int, text string, since time.Time) error {
@@ -231,6 +256,9 @@ func (s *Service) say(ctx context.Context, d *desk, sessionID, text string) erro
 		return err
 	}
 	if err := s.leaveAside(ctx, held); err != nil {
+		return err
+	}
+	if _, err := s.leaveSubagent(ctx, held); err != nil {
 		return err
 	}
 	if err := s.clear(ctx, held.TerminalID, d.owed); err != nil {
