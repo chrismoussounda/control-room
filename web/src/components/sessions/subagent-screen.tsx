@@ -6,6 +6,7 @@ import { EarlierMessages } from "./earlier-messages";
 import { MessageList } from "./message-list";
 import { NewestButton } from "./newest-button";
 import { SentMessages } from "./sent-messages";
+import { SubagentReply } from "./subagent-reply";
 import { WorkLine } from "./work-line";
 
 export function SubagentScreen({
@@ -77,6 +78,14 @@ export function SubagentScreen({
         className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-rule bg-background px-4 @3xl/page:mx-0 @3xl/page:px-0"
       >
         {!atBottom && <NewestButton onClick={toBottom} />}
+        {session?.status && state && (
+          <SubagentReply
+            machineId={machineId}
+            place={place}
+            session={session}
+            running={state === "running"}
+          />
+        )}
       </div>
     </section>
   );
