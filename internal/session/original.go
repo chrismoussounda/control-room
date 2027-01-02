@@ -111,7 +111,7 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 	}
 	from, err := l.resumable(found)
 	if err != nil {
-		return Original{}, err
+		return original, err
 	}
 	original.Profile, original.ResumeDir = from.Profile, from.Dir
 	return original, nil
