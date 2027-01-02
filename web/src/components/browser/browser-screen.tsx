@@ -53,8 +53,13 @@ export function BrowserScreen({
         }
       />
       {space && state !== "gone" && (
-        <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 border-b border-rule bg-background px-4 py-2 md:mx-0 md:px-0">
-          <p className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">
+        <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule bg-background px-4 py-2 md:mx-0 md:px-0">
+          <p
+            className={cn(
+              "min-w-0 truncate font-mono text-sm text-muted-foreground md:flex-1",
+              yours ? "flex-1" : "basis-full md:basis-0",
+            )}
+          >
             {space.url}
           </p>
           <Button
