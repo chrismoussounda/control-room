@@ -51,7 +51,8 @@ export function PastConversations({
                   <Link
                     to="/machines/$machineId/sessions/$id"
                     params={{ machineId, id: one.id }}
-                    className="line-clamp-2 break-words underline-offset-4 hover:underline"
+                    state={{ title: one.title }}
+                    className="relative -my-2.5 block py-2.5 underline-offset-4 hover:underline"
                   >
                     {one.title}
                   </Link>

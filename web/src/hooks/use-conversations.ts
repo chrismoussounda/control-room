@@ -29,14 +29,16 @@ export function useConversations(machine: string, project: string) {
   const resume = useMutation({
     mutationFn: (input: {
       session: string;
+      title: string;
       profile: string;
       handOver: boolean;
     }) => projectsApi.resume({ machine, project, ...input }),
-    onSuccess: (terminal, { session }) => {
+    onSuccess: (terminal, { session, title }) => {
       start(`${machine}/${session}`, terminal.id);
       void navigate({
         to: "/machines/$machineId/sessions/$id",
         params: { machineId: machine, id: session },
+        state: { title },
       });
     },
     onSettled: () =>
@@ -48,9 +50,14 @@ export function useConversations(machine: string, project: string) {
   return {
     conversations: past.data ?? [],
     failed: past.isError && !past.data,
-    resume: ({ id, advice }: PastConversation, handOver: boolean) => {
+    resume: ({ id, title, advice }: PastConversation, handOver: boolean) => {
       if (advice.profile)
-        resume.mutate({ session: id, profile: advice.profile, handOver });
+        resume.mutate({
+          session: id,
+          title,
+          profile: advice.profile,
+          handOver,
+        });
     },
     resuming: resume.isPending ? resume.variables.session : undefined,
     failure: failureOf(resume.error),

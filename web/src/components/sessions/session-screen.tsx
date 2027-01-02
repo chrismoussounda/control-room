@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAside } from "@/hooks/use-aside";
 import { useAsked } from "@/hooks/use-asked";
 import { useOpenDialog } from "@/hooks/use-open-dialog";
-import { useSession } from "@/hooks/use-session";
+import { usePastTitle, useSession } from "@/hooks/use-session";
 import { useSessionMessages } from "@/hooks/use-session-messages";
 import { useSentMessages } from "@/hooks/use-sent-messages";
 import { useSharedWork } from "@/hooks/use-shared-work";
@@ -39,6 +39,7 @@ export function SessionScreen({
   const { t } = useTranslation();
   const statusLabel = useStatusLabel();
   const waitingLabel = useWaitingLabel();
+  const pastTitle = usePastTitle();
   const sharedWork = useSharedWork();
   const { session, ended, offline } = useSession(machineId, id);
   const messages = useSessionMessages(machineId, id);
@@ -75,7 +76,7 @@ export function SessionScreen({
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
       <PageHead
         oneLine
-        title={session?.name || t("conversation.one")}
+        title={session?.name || pastTitle || t("conversation.one")}
         note={
           <p
             role="status"

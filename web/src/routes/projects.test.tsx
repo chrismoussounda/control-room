@@ -298,6 +298,10 @@ it("resumes a past conversation and stays in it while it starts", async () => {
   await user.click(resume);
   expect(await within(list).findByText(/is open again/)).toBeVisible();
   await user.click(resume);
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Pay by card" }),
+  ).toBeVisible();
   expect(await screen.findByText("Add the card")).toBeVisible();
   expect(screen.getByText("Resuming…")).toBeVisible();
   expect(screen.getByRole("link", { name: "Terminal" })).toHaveAttribute(
