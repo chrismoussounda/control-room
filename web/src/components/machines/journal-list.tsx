@@ -17,7 +17,7 @@ export function JournalList() {
       {entries.map((entry) => (
         <li
           key={entry.id}
-          className="grid grid-cols-1 gap-x-4 border-b py-2 text-sm md:grid-cols-[9rem_12rem_minmax(0,1fr)]"
+          className="grid grid-cols-1 gap-x-4 border-b py-2 text-sm @3xl/page:grid-cols-[9rem_12rem_minmax(0,1fr)]"
         >
           <span className="font-mono text-muted-foreground">{entry.at}</span>
           <span className="font-semibold">{entry.kind}</span>

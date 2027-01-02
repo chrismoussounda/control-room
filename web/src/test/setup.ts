@@ -1,3 +1,5 @@
+import { emptyDesk } from "@/lib/desk-model";
+import { useDeskStore } from "@/stores/desk";
 import { useDraftStore } from "@/stores/drafts";
 import { useSentStore } from "@/stores/sent-messages";
 import "@testing-library/jest-dom/vitest";
@@ -17,6 +19,16 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// jsdom's window is 1024 px wide, where the desk begins: a test asks for it with onADesk().
+window.matchMedia = (media) =>
+  Object.assign(new EventTarget(), {
+    media,
+    matches: false,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+  });
+
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: "error" });
   await i18n.changeLanguage("en");
@@ -29,6 +41,7 @@ afterEach(() => {
   sessionStorage.clear();
   useDraftStore.setState({ drafts: {} });
   useSentStore.setState({ sent: {} });
+  useDeskStore.setState(emptyDesk);
   server.resetHandlers();
 });
 

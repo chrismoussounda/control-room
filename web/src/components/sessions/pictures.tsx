@@ -14,7 +14,7 @@ export function Pictures({
   const open = useContext(OpenPicture);
   if (of.images === 0) return null;
   return (
-    <div className="flex max-w-34 shrink-0 flex-wrap content-start justify-end gap-2 md:max-w-70">
+    <div className="flex max-w-34 shrink-0 flex-wrap content-start justify-end gap-2 @3xl/page:max-w-70">
       {Array.from({ length: of.images }, (_, index) => (
         <Picture
           key={index}

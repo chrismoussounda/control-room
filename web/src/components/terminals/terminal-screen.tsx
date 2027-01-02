@@ -68,7 +68,7 @@ export function TerminalScreen({
           </button>
         )}
       </PageHead>
-      <div className="relative -mx-4 min-h-64 flex-1 bg-terminal md:mx-0 md:my-3">
+      <div className="relative -mx-4 min-h-64 flex-1 bg-terminal @3xl/page:mx-0 @3xl/page:my-3">
         <div
           ref={containerRef}
           aria-label={t("terminals.one")}

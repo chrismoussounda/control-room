@@ -1,9 +1,11 @@
 import { vi } from "vitest";
 
-export function onAPhone() {
+const windowMatching = (words: string) =>
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("max-width"),
+    matches: query.includes(words),
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-}
+
+export const onAPhone = () => windowMatching("max-width");
+export const onADesk = () => windowMatching("min-width");

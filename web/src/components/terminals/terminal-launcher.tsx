@@ -38,7 +38,7 @@ export function TerminalLauncher() {
     <form
       onSubmit={launcher.submit}
       aria-label={t("terminals.new")}
-      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b py-4 font-heading text-lg md:flex md:flex-wrap"
+      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b py-4 font-heading text-lg @3xl/page:flex @3xl/page:flex-wrap"
     >
       <span>{t("terminals.sentence.open")}</span>
       <select
@@ -68,7 +68,7 @@ export function TerminalLauncher() {
       {launcher.several && (
         <>
           <span>{t("terminals.sentence.on")}</span>
-          <span className="min-w-0 truncate pl-2 font-mono text-base md:px-1 md:text-sm">
+          <span className="min-w-0 truncate pl-2 font-mono text-base @3xl/page:px-1 @3xl/page:text-sm">
             {launcher.machine}
           </span>
         </>
@@ -76,7 +76,7 @@ export function TerminalLauncher() {
       <span>{t("terminals.sentence.in")}</span>
       <input
         aria-label={t("terminals.folder")}
-        className={`${blank} min-w-0 pl-2 md:min-w-48 md:flex-1 md:pl-1`}
+        className={`${blank} min-w-0 pl-2 @3xl/page:min-w-48 @3xl/page:flex-1 @3xl/page:pl-1`}
         value={launcher.cwd}
         onChange={(event) => launcher.setCwd(event.target.value)}
         placeholder={t("terminals.folderHint")}
@@ -92,13 +92,13 @@ export function TerminalLauncher() {
       </datalist>
       <Button
         type="submit"
-        className="col-span-2 mt-3 h-11 px-5 font-sans text-base font-semibold md:mt-0"
+        className="col-span-2 mt-3 h-11 px-5 font-sans text-base font-semibold @3xl/page:mt-0"
         disabled={launcher.isPending || !launcher.canOpen}
       >
         {t("terminals.open")}
       </Button>
       {launcher.signedOut && (
-        <p className="col-span-2 font-sans text-sm text-muted-foreground md:basis-full">
+        <p className="col-span-2 font-sans text-sm text-muted-foreground @3xl/page:basis-full">
           {t("terminals.signedOut")}
         </p>
       )}
@@ -112,7 +112,7 @@ export function TerminalLauncher() {
       {launcher.failure && (
         <p
           role="alert"
-          className="col-span-2 font-sans text-base font-semibold text-destructive md:basis-full"
+          className="col-span-2 font-sans text-base font-semibold text-destructive @3xl/page:basis-full"
         >
           {t(`terminals.failure.${launcher.failure}`)}
         </p>

@@ -76,7 +76,7 @@ const Entry = memo(function Entry({
   switch (message.kind) {
     case "user":
       return (
-        <div className="ml-6 bg-secondary px-3 py-2 md:ml-24">
+        <div className="ml-6 bg-secondary px-3 py-2 @3xl/page:ml-24">
           <p className="mb-1 text-xs text-muted-foreground">
             {t("conversation.you")} · {clockTime(message.at, i18n.language)}
           </p>

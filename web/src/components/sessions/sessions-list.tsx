@@ -2,15 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { SectionHeading } from "@/components/layout/section-heading";
 import type { useSessionGroups } from "@/hooks/use-session-groups";
-import type { SessionGroup } from "@/lib/session-order";
 import { cn } from "@/lib/utils";
+import { SessionMark } from "./session-mark";
 import { SharedWork } from "./shared-work";
-
-const marks: Record<SessionGroup, string> = {
-  waiting: "bg-primary",
-  active: "rounded-full bg-running",
-  idle: "border border-muted-foreground",
-};
 
 export function SessionsList({
   groups,
@@ -33,16 +27,13 @@ export function SessionsList({
           {rows.map((row) => (
             <li
               key={row.key}
-              className="grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 border-b py-3 md:grid-cols-[0.5rem_minmax(0,1fr)_11rem_4rem_6rem]"
+              className="grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 border-b py-3 @3xl/page:grid-cols-[0.5rem_minmax(0,1fr)_11rem_4rem_6rem]"
             >
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-2 size-2 self-start md:mt-0 md:self-center",
-                  marks[group],
-                )}
+              <SessionMark
+                group={group}
+                className="mt-2 self-start @3xl/page:mt-0 @3xl/page:self-center"
               />
-              <div className="contents md:block md:min-w-0 md:break-words">
+              <div className="contents @3xl/page:block @3xl/page:min-w-0 @3xl/page:break-words">
                 <Link
                   to="/machines/$machineId/sessions/$id"
                   params={row.conversation}
@@ -53,11 +44,13 @@ export function SessionsList({
                 >
                   {row.name}
                 </Link>
-                <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground md:contents">
+                <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-muted-foreground @3xl/page:contents">
                   <span
                     className={cn(
-                      "md:ml-3 md:text-base",
-                      waiting ? "text-foreground" : "md:text-muted-foreground",
+                      "@3xl/page:ml-3 @3xl/page:text-base",
+                      waiting
+                        ? "text-foreground"
+                        : "@3xl/page:text-muted-foreground",
                     )}
                   >
                     {row.detail}
@@ -70,13 +63,13 @@ export function SessionsList({
                         waiting ? "sessions.answerTo" : "sessions.openOf",
                         { name: row.name },
                       )}
-                      className="-my-3 inline-flex min-h-11 items-center px-1 font-semibold text-foreground underline underline-offset-4 md:ml-3"
+                      className="-my-3 inline-flex min-h-11 items-center px-1 font-semibold text-foreground underline underline-offset-4 @3xl/page:ml-3"
                     >
                       {t(waiting ? "sessions.answer" : "sessions.open")}
                     </Link>
                   )}
                   {row.machine && (
-                    <span className="md:ml-3 md:text-sm md:text-muted-foreground">
+                    <span className="@3xl/page:ml-3 @3xl/page:text-sm @3xl/page:text-muted-foreground">
                       <span className="sr-only">
                         {t("sessions.fields.machine")}{" "}
                       </span>
@@ -84,27 +77,27 @@ export function SessionsList({
                     </span>
                   )}
                   {row.folder && (
-                    <span className="font-mono md:ml-3 md:text-sm md:text-muted-foreground">
+                    <span className="font-mono @3xl/page:ml-3 @3xl/page:text-sm @3xl/page:text-muted-foreground">
                       {row.folder}
                     </span>
                   )}
                 </span>
               </div>
-              <p className="col-span-2 col-start-2 row-start-3 flex flex-wrap gap-x-4 text-xs text-muted-foreground md:contents md:text-sm">
+              <p className="col-span-2 col-start-2 row-start-3 flex flex-wrap gap-x-4 text-xs text-muted-foreground @3xl/page:contents @3xl/page:text-sm">
                 <span className="font-mono">
                   <span className="sr-only">
                     {t("sessions.fields.profile")}{" "}
                   </span>
                   {row.profile}
                 </span>
-                <span className="font-mono md:text-right">
+                <span className="font-mono @3xl/page:text-right">
                   <span className="sr-only">
                     {t("sessions.fields.context")}{" "}
                   </span>
                   {row.context}
                 </span>
               </p>
-              <p className="col-start-3 row-start-1 text-sm whitespace-nowrap text-muted-foreground md:col-start-auto md:row-start-auto md:text-right">
+              <p className="col-start-3 row-start-1 text-sm whitespace-nowrap text-muted-foreground @3xl/page:col-start-auto @3xl/page:row-start-auto @3xl/page:text-right">
                 <span className="sr-only">{t("sessions.fields.since")} </span>
                 {row.since}
               </p>

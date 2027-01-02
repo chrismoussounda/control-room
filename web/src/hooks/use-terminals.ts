@@ -1,4 +1,5 @@
 import {
+  type QueryClient,
   useMutation,
   useQueries,
   useQuery,
@@ -7,6 +8,7 @@ import {
 import { terminalsApi } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import type { Profiles, Terminal } from "@/lib/terminal-schema";
+import { useChannelStore } from "@/stores/channel";
 import { useMachineScope } from "./use-machines";
 
 const refreshEvery = 5_000;
@@ -31,6 +33,16 @@ export function useTerminals() {
   });
 }
 
+// The terminal of a listed session is reached from that session.
+export function useLooseTerminals() {
+  const terminals = useTerminals();
+  const sessions = useChannelStore((state) => state.sessions);
+  return terminals.filter(
+    ({ id, machine }) =>
+      !sessions[machine.id]?.some(({ terminalId }) => terminalId === id),
+  );
+}
+
 export function useTerminal(machine: string, id: string | undefined) {
   const { machines } = useMachineScope();
   const online = machines.some(
@@ -49,19 +61,25 @@ export function useTerminal(machine: string, id: string | undefined) {
   };
 }
 
+async function keepTerminal(
+  queryClient: QueryClient,
+  machine: string,
+  terminal: Terminal,
+) {
+  const queryKey = queryKeys.terminals(machine);
+  // An answer already on its way does not hold this terminal yet.
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData<Terminal[]>(
+    queryKey,
+    (known) =>
+      known && [...known.filter(({ id }) => id !== terminal.id), terminal],
+  );
+  void queryClient.invalidateQueries({ queryKey });
+}
+
 export function useKeepTerminal(machine: string) {
   const queryClient = useQueryClient();
-  return async (terminal: Terminal) => {
-    const queryKey = queryKeys.terminals(machine);
-    // An answer already on its way does not hold this terminal yet.
-    await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData<Terminal[]>(
-      queryKey,
-      (known) =>
-        known && [...known.filter(({ id }) => id !== terminal.id), terminal],
-    );
-    void queryClient.invalidateQueries({ queryKey });
-  };
+  return (terminal: Terminal) => keepTerminal(queryClient, machine, terminal);
 }
 
 export function useProfiles(
@@ -81,20 +99,29 @@ export function useProfiles(
   });
 }
 
-export function useCreateTerminal() {
+// What is given here runs even when the screen was hidden before the answer, unlike a callback of mutate().
+export function useCreateTerminal(
+  onCreated?: (machine: string, terminal: Terminal) => void,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: terminalsApi.create,
-    onSuccess: (_answer, { machine }) =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.terminals(machine) }),
+    onSuccess: async (terminal, { machine }) => {
+      await keepTerminal(queryClient, machine, terminal);
+      onCreated?.(machine, terminal);
+    },
   });
 }
 
-export function useCloseTerminal() {
+export function useCloseTerminal(onClosed?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: terminalsApi.close,
-    onSuccess: (_answer, { machine }) =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.terminals(machine) }),
+    onSuccess: (_answer, { machine }) => {
+      onClosed?.();
+      return queryClient.invalidateQueries({
+        queryKey: queryKeys.terminals(machine),
+      });
+    },
   });
 }

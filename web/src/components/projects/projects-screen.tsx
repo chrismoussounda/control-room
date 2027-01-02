@@ -94,7 +94,7 @@ export function ProjectsScreen() {
                       </strong>
                     )}
                   </p>
-                  <ul className="grid gap-1 pt-1 sm:grid-cols-2">
+                  <ul className="grid gap-1 pt-1 @min-[40rem]/page:grid-cols-2">
                     {project.places.map(({ machine, repositories }) => (
                       <li key={machine.id} className="flex gap-x-3 text-sm">
                         {several && (

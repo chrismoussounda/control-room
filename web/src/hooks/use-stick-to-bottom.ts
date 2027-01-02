@@ -3,13 +3,14 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { elementArea, windowArea } from "@/lib/scroll-area";
+import { usePane } from "./use-pane";
 
 const nearBottom = 80;
-
-const pageHeight = () => document.documentElement.scrollHeight;
 
 export function useStickToBottom(
   first: string | undefined,
@@ -19,6 +20,11 @@ export function useStickToBottom(
 ) {
   const [atBottom, setAtBottom] = useState(true);
   const router = useRouter();
+  const scroller = usePane()?.scroller;
+  const area = useMemo(
+    () => (scroller ? elementArea(scroller) : windowArea),
+    [scroller],
+  );
   const following = useRef(true);
   const before = useRef<{
     first?: string;
@@ -28,43 +34,35 @@ export function useStickToBottom(
   }>({ height: 0 });
 
   const barRef = useRef<HTMLDivElement>(null);
-  const toBottom = useCallback(() => window.scrollTo(0, pageHeight()), []);
+  const toBottom = useCallback(() => area.scrollTo(area.height()), [area]);
 
   const look = useCallback(() => {
-    const height = pageHeight();
+    const height = area.height();
     before.current.height = height;
-    following.current =
-      window.scrollY + window.innerHeight >= height - nearBottom;
+    following.current = area.end() >= height - nearBottom;
     setAtBottom(following.current);
-  }, []);
+  }, [area]);
 
-  useEffect(() => {
-    const onResize = () => {
-      if (following.current) toBottom();
-    };
-    window.addEventListener("scroll", look, { passive: true });
-    // Opening a tool call makes the page higher without a scroll; the event does not bubble.
-    window.addEventListener("toggle", look, true);
-    window.addEventListener("resize", onResize);
-    // A font that arrives late wraps the lines again, without a scroll or a resize.
-    document.fonts.addEventListener("loadingdone", onResize);
-    return () => {
-      window.removeEventListener("scroll", look);
-      window.removeEventListener("toggle", look, true);
-      window.removeEventListener("resize", onResize);
-      document.fonts.removeEventListener("loadingdone", onResize);
-    };
-  }, [look, toBottom]);
+  useEffect(
+    () =>
+      area.watch({
+        scroll: look,
+        resize: () => {
+          if (following.current) toBottom();
+        },
+      }),
+    [area, look, toBottom],
+  );
 
   useLayoutEffect(() => {
-    const height = pageHeight();
+    const height = area.height();
     const was = before.current;
     before.current = { first, last, foot, height };
     const older = was.first !== first;
     if (!older && was.last === last && was.foot === foot) look();
     else if (following.current) toBottom();
-    else if (older) window.scrollBy(0, height - was.height);
-  }, [first, last, content, foot, look, toBottom]);
+    else if (older) area.scrollBy(height - was.height);
+  }, [first, last, content, foot, area, look, toBottom]);
 
   // The router puts each page it opens at its top, after a conversation read before went to its end.
   useEffect(

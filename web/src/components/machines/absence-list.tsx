@@ -22,7 +22,7 @@ export function AbsenceList() {
         {entries.map((entry) => (
           <li
             key={entry.key}
-            className="grid grid-cols-1 gap-x-4 border-t py-2 text-sm md:grid-cols-[9rem_14rem_minmax(0,1fr)]"
+            className="grid grid-cols-1 gap-x-4 border-t py-2 text-sm @3xl/page:grid-cols-[9rem_14rem_minmax(0,1fr)]"
           >
             <span className="font-mono text-muted-foreground">{entry.at}</span>
             <span>

@@ -46,7 +46,7 @@ export function MachineLoad({ id, name }: { id: string; name: string }) {
                   >
                     {session.name}
                   </Link>
-                  <span className="min-w-0 font-mono break-all text-muted-foreground max-md:-mt-2 max-md:pb-2">
+                  <span className="min-w-0 font-mono break-all text-muted-foreground @max-3xl/page:-mt-2 @max-3xl/page:pb-2">
                     {[session.folder, session.program]
                       .filter(Boolean)
                       .join(" · ")}

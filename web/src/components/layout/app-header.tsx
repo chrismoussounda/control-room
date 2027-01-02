@@ -17,7 +17,7 @@ export function AppHeader() {
   const { t } = useTranslation();
   const status = useHubStatus();
   const signedIn = useSignedIn();
-  const { phone, picker } = usePageFrame();
+  const { phone, picker, onDesk } = usePageFrame();
   const showStatus =
     signedIn && status !== "unknown" && !(phone && status === "connected");
 
@@ -34,8 +34,13 @@ export function AppHeader() {
 
   return (
     <header className="border-b-2 border-rule">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 py-2 md:px-7">
-        <Link to="/" className="flex items-center gap-x-4">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 py-2 md:px-7 lg:max-w-none lg:px-4">
+        <Link
+          to="/"
+          // The desk answers with the tab in use: no second step in the history for it.
+          replace={onDesk}
+          className="flex items-center gap-x-4"
+        >
           <Mark />
           <span className="font-heading text-2xl font-semibold tracking-tight">
             {t("app.name")}

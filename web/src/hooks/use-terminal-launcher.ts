@@ -12,6 +12,7 @@ import { sessionFolders } from "@/lib/session-folders";
 import { useChannelStore } from "@/stores/channel";
 import { useMachineScope } from "./use-machines";
 import { useNow } from "./use-now";
+import { usePane } from "./use-pane";
 import { useCreateTerminal, useProfiles } from "./use-terminals";
 
 const clockEvery = 60_000;
@@ -28,7 +29,10 @@ function failureOf(error: Error | null): Failure | undefined {
 export function useTerminalLauncher() {
   const navigate = useNavigate();
   const { shown, several } = useMachineScope();
-  const create = useCreateTerminal();
+  const pane = usePane();
+  const create = useCreateTerminal(
+    pane && ((machine, { id }) => pane.openTerminal(machine, id)),
+  );
   const [chosen, setChosen] = useState<string>();
   const [wantsShell, setWantsShell] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -59,13 +63,15 @@ export function useTerminalLauncher() {
     if (!machine) return;
     create.mutate(
       { machine: machine.id, request: requestFor(current, cwd) },
-      {
-        onSuccess: (terminal) =>
-          void navigate({
-            to: "/machines/$machineId/terminals/$id",
-            params: { machineId: machine.id, id: terminal.id },
-          }),
-      },
+      pane
+        ? {}
+        : {
+            onSuccess: (terminal) =>
+              void navigate({
+                to: "/machines/$machineId/terminals/$id",
+                params: { machineId: machine.id, id: terminal.id },
+              }),
+          },
     );
   }
 

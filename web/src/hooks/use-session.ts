@@ -2,6 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import { findSession } from "@/lib/session-order";
 import { useChannelStore } from "@/stores/channel";
 import { useMachines } from "./use-machines";
+import { usePane } from "./use-pane";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -10,8 +11,11 @@ declare module "@tanstack/react-router" {
 }
 
 // A closed session is no longer in the list of its machine: its title comes with the link.
-export const usePastTitle = () =>
-  useLocation({ select: ({ state }) => state.title });
+export function usePastTitle() {
+  const pane = usePane();
+  const title = useLocation({ select: ({ state }) => state.title });
+  return pane ? pane.title : title;
+}
 
 export function useSession(machineId: string, id: string) {
   const session = useChannelStore((state) =>

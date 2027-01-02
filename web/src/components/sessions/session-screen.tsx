@@ -229,7 +229,7 @@ export function SessionScreen({
         className={cn(
           "sticky bottom-0 z-10",
           (session?.terminalId || hasReplyBar) &&
-            "-mx-4 mt-auto border-t border-rule bg-background px-4 md:mx-0 md:px-0",
+            "-mx-4 mt-auto border-t border-rule bg-background px-4 @3xl/page:mx-0 @3xl/page:px-0",
         )}
       >
         {!atBottom && (

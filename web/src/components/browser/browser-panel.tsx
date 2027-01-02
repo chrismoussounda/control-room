@@ -25,12 +25,12 @@ export function BrowserPanel() {
           return (
             <li
               key={`${space.machine.id}/${space.id}`}
-              className="border-b pb-3 md:flex md:items-baseline md:gap-x-4 md:pb-0"
+              className="border-b pb-3 @3xl/page:flex @3xl/page:items-baseline @3xl/page:gap-x-4 @3xl/page:pb-0"
             >
               <Link
                 to="/machines/$machineId/browser/$id"
                 params={{ machineId: space.machine.id, id: space.id }}
-                className="block pt-3 pb-1 font-semibold break-words underline-offset-4 hover:underline md:min-w-0 md:flex-1 md:pb-3"
+                className="block pt-3 pb-1 font-semibold break-words underline-offset-4 hover:underline @3xl/page:min-w-0 @3xl/page:flex-1 @3xl/page:pb-3"
               >
                 {title}
               </Link>
