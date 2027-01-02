@@ -45,23 +45,30 @@ func TestWhatACommandNeeds(t *testing.T) {
 		"# don't wait\nagent run -- pnpm lint\nnpx vitest run": 700,
 		`echo \"; npx vitest run`:                              700,
 	} {
-		if got, err := heavyMemory(folder, command, '\\'); err != nil || got != megabytes*megabyte {
+		if got, _, err := heavyNeeds(folder, command, '\\'); err != nil || got != megabytes*megabyte {
 			t.Errorf("%s: %d MB, %v, want %d", command, got>>20, err, megabytes)
 		}
 	}
 	root := filepath.Dir(filepath.Dir(folder))
 	for _, command := range []string{"cd " + filepath.Base(root) + " && npx vitest run", `cd "` + folder + `"; npx vitest run`} {
-		if got, err := heavyMemory(filepath.Dir(root), command, '\\'); err != nil || got != 700*megabyte {
+		if got, _, err := heavyNeeds(filepath.Dir(root), command, '\\'); err != nil || got != 700*megabyte {
 			t.Errorf("%s: %d MB, %v", command, got>>20, err)
 		}
 	}
-	if got, err := heavyMemory(t.TempDir(), "npx vitest run", '\\'); err != nil || got != 0 {
+	if got, _, err := heavyNeeds(t.TempDir(), "npx vitest run", '\\'); err != nil || got != 0 {
 		t.Errorf("without a list: %d, %v", got, err)
 	}
 	for _, broken := range []string{"{", `{"commands":[{"match":"(","memory":1}]}`} {
-		if _, err := heavyMemory(project(t, broken), "x", '\\'); err == nil {
+		if _, _, err := heavyNeeds(project(t, broken), "x", '\\'); err == nil {
 			t.Errorf("%s was read without a word", broken)
 		}
+	}
+}
+
+func TestACommandCanNeedDiskOnly(t *testing.T) {
+	memory, disk, err := heavyNeeds(project(t, `{"commands":[{"match":"^docker build","disk":3000}]}`), "docker build .", '\\')
+	if err != nil || memory != 0 || disk != 3000*megabyte {
+		t.Errorf("%d MB, %d MB of disk, %v", memory>>20, disk>>20, err)
 	}
 }
 
@@ -70,7 +77,7 @@ func TestAPatternCanBeTiedToTheProgram(t *testing.T) {
 	for command, megabytes := range map[string]uint64{
 		"cd app; CI=1 npx vitest": 200, "grep -rn vitest .": 0, "agent run -- npx vitest > vitest.log; tail vitest.log": 0,
 	} {
-		if got, err := heavyMemory(folder, command, '`'); err != nil || got != megabytes*megabyte {
+		if got, _, err := heavyNeeds(folder, command, '`'); err != nil || got != megabytes*megabyte {
 			t.Errorf("%s: %d MB, %v", command, got>>20, err)
 		}
 	}

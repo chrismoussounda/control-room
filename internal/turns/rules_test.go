@@ -20,6 +20,11 @@ func started(id string, megabytes uint64, since time.Duration, needs ...string) 
 	return job
 }
 
+func onDisk(megabytes uint64, job Job) Job {
+	job.Disk = megabytes * megabyte
+	return job
+}
+
 func putFirst(job Job) Job {
 	job.First = true
 	return job
@@ -67,10 +72,19 @@ func TestWhoCanStart(t *testing.T) {
 		"kept through another wait":             {9000, []Job{heldBy(7, started("walk", 0, time.Hour, "phone")), waiting("both", 0, time.Hour, "phone", "port"), waiting("next", 0, time.Hour, "port", "db"), by(7, waiting("me", 0, 0, "db"))}, ""},
 		"a job without needs holds nothing":     {9000, []Job{heldBy(7, started("tests", 10, time.Hour)), started("walk", 0, time.Hour, "phone"), waiting("both", 0, time.Hour, "phone", "port"), by(7, waiting("me", 0, 0, "port"))}, "port is kept for: both"},
 		"behind one the user put first":         {1500, []Job{started("build", 10, time.Hour), putFirst(waiting("big", 4000, time.Minute)), waiting("me", 1000, 0)}, "needs 1000 MB, 0 MB can be given"},
+		"room on the disk":                      {600, []Job{onDisk(1000, waiting("me", 100, 0))}, ""},
+		"the disk is full":                      {600, []Job{onDisk(1001, waiting("me", 100, 0))}, "needs 1001 MB of disk, 1000 MB can be given"},
+		"a job that just started fills it":      {9000, []Job{onDisk(600, started("build", 0, time.Minute)), onDisk(600, waiting("me", 0, 0))}, "needs 600 MB of disk, 400 MB can be given"},
+		"the disk fills slowly":                 {9000, []Job{onDisk(600, started("build", 0, 14*time.Minute)), onDisk(600, waiting("me", 0, 0))}, "needs 600 MB of disk, 400 MB can be given"},
+		"but not for ever":                      {9000, []Job{onDisk(600, started("build", 0, 16*time.Minute)), onDisk(600, waiting("me", 0, 0))}, ""},
+		"behind one that waits for the disk":    {9000, []Job{onDisk(10, started("build", 0, time.Hour)), onDisk(4000, waiting("big", 100, time.Hour)), onDisk(1, waiting("me", 100, 0))}, "needs 1 MB of disk, 0 MB can be given"},
+		"without disk, it goes before that one": {9000, []Job{onDisk(10, started("build", 0, time.Hour)), onDisk(4000, waiting("big", 100, time.Hour)), waiting("me", 100, 0)}, ""},
+		"what it asks besides is kept for it":   {1500, []Job{onDisk(10, started("build", 0, time.Hour)), onDisk(4000, waiting("big", 600, time.Hour)), waiting("me", 600, 0)}, "needs 600 MB, 400 MB can be given"},
+		"no running job gives disk back":        {9000, []Job{started("build", 10, time.Hour), onDisk(4000, waiting("big", 100, time.Hour)), onDisk(1000, waiting("me", 100, 0))}, ""},
 		"unknown":                               {9000, nil, "it is not in the list"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := waitsFor("me", test.jobs, test.free*megabyte, now); got != test.want {
+			if got := waitsFor("me", test.jobs, room{int64(test.free) * megabyte, 1500 * megabyte}, now); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 		})

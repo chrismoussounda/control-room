@@ -18,13 +18,14 @@ const (
 	stopPatience = 7 * time.Second
 )
 
-var ErrNeverFits = errors.New("this machine has not that much memory")
+var ErrNeverFits = errors.New("this machine has not that much room")
 
 // In a file, because each job waits in a process of its own.
 type Book struct {
 	file   sharedlist.File[Job]
 	Alive  func(pid int, procStart string) bool
 	Memory func() (load.Room, error)
+	Disk   func() (load.Room, error)
 	End    func(ctx context.Context, pid int, procStart string) error
 }
 
@@ -35,17 +36,21 @@ func Beside(config string) *Book {
 // The job keeps its place in the list while the process that asks lives. Once started, it lives as long
 // as holder.
 func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time) (reason string, err error) {
-	memory, err := b.Memory()
-	if errors.Is(err, errors.ErrUnsupported) {
-		// What cannot be shared is still watched.
-		memory, err = load.Room{Free: math.MaxInt64, Total: math.MaxInt64}, nil
-	}
+	memory, err := measured(b.Memory)
 	if err != nil {
+		return "", err
+	}
+	disk, err := measured(b.Disk)
+	if err != nil && job.Disk > 0 {
 		return "", err
 	}
 	if job.Memory > 0 && job.Memory+Spare > memory.Total {
 		return "", fmt.Errorf("%w: %d MB asked, %d MB in all", ErrNeverFits, job.Memory>>20, memory.Total>>20)
 	}
+	if job.Disk > 0 && job.Disk+Spare > disk.Total {
+		return "", fmt.Errorf("%w: %d MB of disk asked, %d MB in all", ErrNeverFits, job.Disk>>20, disk.Total>>20)
+	}
+	free := room{int64(memory.Free), int64(disk.Free)} //nolint:gosec // no machine has that much
 	err = b.change(ctx, func(jobs []Job) []Job {
 		at := slices.IndexFunc(jobs, func(other Job) bool { return other.ID == job.ID })
 		if at >= 0 && jobs[at].StartedAt != nil {
@@ -56,13 +61,24 @@ func (b *Book) Take(ctx context.Context, job Job, holder Process, now time.Time)
 			job.AskedAt, job.StartedAt = now.UTC(), nil
 			jobs = append(jobs, job)
 		}
-		if reason = waitsFor(job.ID, jobs, memory.Free, now); reason == "" {
+		// An older agent that changes the list drops what it does not know.
+		jobs[at].Memory, jobs[at].Disk = job.Memory, job.Disk
+		if reason = waitsFor(job.ID, jobs, free, now); reason == "" {
 			started := now.UTC()
 			jobs[at].StartedAt, jobs[at].Process = &started, holder
 		}
 		return jobs
 	})
 	return reason, err
+}
+
+func measured(measure func() (load.Room, error)) (load.Room, error) {
+	found, err := measure()
+	if errors.Is(err, errors.ErrUnsupported) {
+		// What cannot be shared is still watched.
+		return load.Room{Free: math.MaxInt64, Total: math.MaxInt64}, nil
+	}
+	return found, err
 }
 
 func (b *Book) Start(ctx context.Context, job Job, holder Process, now time.Time) error {

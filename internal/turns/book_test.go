@@ -26,6 +26,7 @@ func testBook(t *testing.T, freeMegabytes uint64) (*Book, map[Process]bool) {
 	book.Memory = func() (load.Room, error) {
 		return load.Room{Free: freeMegabytes * megabyte, Total: 16000 * megabyte}, nil
 	}
+	book.Disk = func() (load.Room, error) { return load.Room{Free: 9000 * megabyte, Total: 99000 * megabyte}, nil }
 	return book, dead
 }
 
@@ -190,11 +191,52 @@ func TestAMachineThatCannotBeMeasuredStillWatchesTheNeeds(t *testing.T) {
 
 func TestAJobBiggerThanTheMachineIsRefused(t *testing.T) {
 	book, _ := testBook(t, 2000)
-	if _, err := book.Take(t.Context(), Job{ID: "big", Memory: 20000 * megabyte, Process: first}, first, now); !errors.Is(err, ErrNeverFits) {
-		t.Fatalf("got %v", err)
+	for _, job := range []Job{{ID: "big", Memory: 20000 * megabyte, Process: first}, {ID: "wide", Disk: 200000 * megabyte, Process: first}} {
+		if _, err := book.Take(t.Context(), job, first, now); !errors.Is(err, ErrNeverFits) {
+			t.Fatalf("%s: got %v", job.ID, err)
+		}
 	}
 	if got := ids(t, book); got != "" {
 		t.Errorf("jobs: %s", got)
+	}
+}
+
+func TestAJobWaitsForTheDisk(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	job := Job{ID: "image", Disk: 9000 * megabyte, Process: first}
+	if reason, err := book.Take(t.Context(), job, first, now); err != nil || reason != "needs 9000 MB of disk, 8500 MB can be given" {
+		t.Errorf("got %q, %v", reason, err)
+	}
+	book.Disk = func() (load.Room, error) { return load.Room{}, errors.ErrUnsupported }
+	if reason, err := book.Take(t.Context(), job, first, now); err != nil || reason != "" {
+		t.Errorf("on a machine that does not tell: %q, %v", reason, err)
+	}
+}
+
+func TestAWaitingJobKeepsWhatItAsksWhenAnOlderAgentDropsIt(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	job := Job{ID: "image", Disk: 9000 * megabyte, Process: first}
+	for range 2 {
+		if reason, err := book.Take(t.Context(), job, first, now); err != nil || reason == "" {
+			t.Fatalf("got %q, %v", reason, err)
+		}
+		if err := book.change(t.Context(), func(jobs []Job) []Job {
+			jobs[0].Disk = 0
+			return jobs
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestADiskThatCannotBeMeasuredStopsOnlyWhoAsksForIt(t *testing.T) {
+	book, _ := testBook(t, 2000)
+	book.Disk = func() (load.Room, error) { return load.Room{}, errors.New("no answer") }
+	if reason := ask(t, book, "tests", 1000, first, first); reason != "" {
+		t.Errorf("waits: %s", reason)
+	}
+	if _, err := book.Take(t.Context(), Job{ID: "image", Disk: megabyte, Process: first}, first, now); err == nil {
+		t.Error("started without knowing the room")
 	}
 }
 

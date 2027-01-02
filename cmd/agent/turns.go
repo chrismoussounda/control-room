@@ -269,6 +269,13 @@ func turnHook(ctx context.Context, args []string, input io.Reader, output io.Wri
 func openBook(config string) *turns.Book {
 	book := turns.Beside(config)
 	book.Alive, book.Memory, book.End = session.Alive, load.Memory, session.End
+	book.Disk = func() (load.Room, error) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return load.Room{}, err
+		}
+		return load.Disk(home)
+	}
 	return book
 }
 

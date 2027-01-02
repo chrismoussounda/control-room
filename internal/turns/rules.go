@@ -8,8 +8,10 @@ import (
 
 const (
 	Spare = 500 << 20
-	// A job that has started does not use all it asked yet, so the free memory still shows it.
+	// A job that has started does not use all it asked yet, so what is free still shows it.
 	warmup = 3 * time.Minute
+	// The disk fills more slowly, as an image is built or files come down.
+	diskWarmup = 15 * time.Minute
 	// patience is how long smaller jobs may pass before one that does not fit yet.
 	patience   = 5 * time.Minute
 	briefLimit = 30 * time.Minute
@@ -25,6 +27,7 @@ type Job struct {
 	ID        string     `json:"id"`
 	What      string     `json:"what"`
 	Memory    uint64     `json:"memory"`
+	Disk      uint64     `json:"disk,omitempty"`
 	Needs     []string   `json:"needs"`
 	Process   Process    `json:"process"`
 	Session   Process    `json:"session"`
@@ -38,51 +41,89 @@ type Job struct {
 	Stopped   bool `json:"stopped,omitempty"`
 }
 
+type room struct{ memory, disk int64 }
+
+func asked(job Job) room {
+	return room{int64(job.Memory), int64(job.Disk)} //nolint:gosec // no machine has that much
+}
+
+func (r room) minus(other room) room { return room{r.memory - other.memory, r.disk - other.disk} }
+
+func (r room) lacks(asked room) string {
+	switch {
+	case asked.memory > 0 && asked.memory > r.memory:
+		return fmt.Sprintf("needs %d MB, %d MB can be given", asked.memory>>20, max(r.memory, 0)>>20)
+	case asked.disk > 0 && asked.disk > r.disk:
+		return fmt.Sprintf("needs %d MB of disk, %d MB can be given", asked.disk>>20, max(r.disk, 0)>>20)
+	}
+	return ""
+}
+
+// keep leaves to those behind a job only what it does not wait for. It fails when no running job can
+// give back what is missing: waiting for it would serve nobody.
+func (r room) keep(asked, running room) (left room, ok bool) {
+	left = r.minus(asked)
+	if asked.memory > 0 && asked.memory > r.memory {
+		if running.memory == 0 {
+			return r, false
+		}
+		left.memory = 0
+	}
+	if asked.disk > 0 && asked.disk > r.disk {
+		if running.disk == 0 {
+			return r, false
+		}
+		left.disk = 0
+	}
+	return left, true
+}
+
 // The list is in the order the jobs came.
-func waitsFor(id string, jobs []Job, free uint64, now time.Time) string {
-	room := int64(free) - Spare //nolint:gosec // no machine has that much memory
+func waitsFor(id string, jobs []Job, free room, now time.Time) string {
+	left := free.minus(room{Spare, Spare})
 	taken := claims{}
-	running := false
+	running := room{}
 	for _, job := range jobs {
 		if job.StartedAt == nil {
 			continue
 		}
-		// Waiting for a job that holds no memory would free none.
-		running = running || job.Memory > 0
+		running.memory += asked(job).memory
+		running.disk += asked(job).disk
 		taken.held = append(taken.held, job)
 		if now.Sub(*job.StartedAt) < warmup {
-			room -= int64(job.Memory) //nolint:gosec // as above
+			left.memory -= asked(job).memory
+		}
+		if now.Sub(*job.StartedAt) < diskWarmup {
+			left.disk -= asked(job).disk
 		}
 	}
 	for _, job := range jobs {
 		if job.StartedAt != nil {
 			continue
 		}
-		memory := int64(job.Memory) //nolint:gosec // as above
 		blocked := taken.block(job)
 		patient := !job.First && now.Sub(job.AskedAt) <= patience
-		fits := memory == 0 || memory <= room
+		lacks := left.lacks(asked(job))
 		if job.ID == id {
-			switch {
-			case blocked != "":
+			if blocked != "" {
 				return blocked
-			case !fits:
-				return fmt.Sprintf("needs %d MB, %d MB can be given", memory>>20, max(room, 0)>>20)
 			}
-			return ""
+			return lacks
 		}
 		switch {
-		case blocked == "" && fits:
+		case blocked == "" && lacks == "":
 			// It starts at its next look: what it takes is no longer there for those behind it.
 			taken.kept = append(taken.kept, job)
-			room -= memory
+			left = left.minus(asked(job))
 		case patient:
 		case blocked != "":
 			// Else those behind it could take its other needs in turn, for as long as they come.
 			taken.kept = append(taken.kept, job)
-		case running:
-			taken.kept = append(taken.kept, job)
-			room = 0
+		default:
+			if kept, ok := left.keep(asked(job), running); ok {
+				taken.kept = append(taken.kept, job)
+				left = kept
+			}
 		}
 	}
 	return "it is not in the list"
