@@ -26,6 +26,14 @@ var (
 	ErrBadName = errors.New("a file cannot have this name here")
 )
 
+// errKept is a file that is there but not shown; the one who asks is not told.
+var errKept error = keptBack{}
+
+type keptBack struct{}
+
+func (keptBack) Error() string { return ErrNoFile.Error() }
+func (keptBack) Unwrap() error { return ErrNoFile }
+
 type Entry struct {
 	Name   string    `json:"name"`
 	Folder bool      `json:"folder,omitempty"`
@@ -56,13 +64,20 @@ func (f Finder) open(project, at string) (*os.Root, string, error) {
 	if i < 0 {
 		return nil, "", ErrUnknown
 	}
-	at = path.Clean(cmp.Or(at, "."))
-	if !fs.ValidPath(at) || strings.ContainsAny(at, `\:`) || at != "." && slices.ContainsFunc(strings.Split(at, "/"), hidden) {
-		return nil, "", ErrNoFile
-	}
 	root, err := os.OpenRoot(found[i].Folder)
 	if err != nil {
 		return nil, "", err
+	}
+	if at, err = placeIn(root, at); err != nil {
+		return nil, "", errors.Join(err, root.Close())
+	}
+	return root, at, nil
+}
+
+func placeIn(root *os.Root, at string) (string, error) {
+	at = path.Clean(cmp.Or(at, "."))
+	if !fs.ValidPath(at) || strings.ContainsAny(at, `\:`) || at != "." && slices.ContainsFunc(strings.Split(at, "/"), hidden) {
+		return "", errKept
 	}
 	// A link can give a secret another name.
 	for end := range len(at) + 1 {
@@ -70,10 +85,10 @@ func (f Finder) open(project, at string) (*os.Root, string, error) {
 			continue
 		}
 		if info, err := root.Lstat(at[:end]); err == nil && isLink(info) {
-			return nil, "", errors.Join(ErrNoFile, root.Close())
+			return "", errKept
 		}
 	}
-	return root, at, nil
+	return at, nil
 }
 
 // Windows calls a junction irregular.
@@ -122,6 +137,14 @@ func (f Finder) File(project, file string) ([]byte, error) {
 		return nil, err
 	}
 	defer root.Close() //nolint:errcheck // only read
+	return readIn(root, at)
+}
+
+func readIn(root *os.Root, file string) ([]byte, error) {
+	at, err := placeIn(root, file)
+	if err != nil {
+		return nil, err
+	}
 	opened, err := root.Open(at)
 	if err != nil {
 		return nil, missing(err)
@@ -138,7 +161,7 @@ func (f Finder) File(project, file string) ([]byte, error) {
 	case len(content) > readLimit:
 		return nil, ErrTooBig
 	case privateKey.Match(content):
-		return nil, ErrNoFile
+		return nil, errKept
 	}
 	return content, nil
 }

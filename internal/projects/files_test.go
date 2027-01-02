@@ -62,6 +62,17 @@ func TestFilesShowNoSecret(t *testing.T) {
 	}
 }
 
+func linkFolder(t *testing.T, to, link string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		if err := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", link, to).Run(); err != nil {
+			t.Skip("no junction here:", err)
+		}
+	} else if err := os.Symlink(to, link); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestFilesDoNotFollowALinkOut(t *testing.T) {
 	finder, shop := newShop(t)
 	if runtime.GOOS != "windows" {
@@ -73,13 +84,7 @@ func TestFilesDoNotFollowALinkOut(t *testing.T) {
 		}
 	}
 	link := filepath.Join(shop, "out")
-	if runtime.GOOS == "windows" {
-		if err := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", link, finder.Root).Run(); err != nil {
-			t.Skip("no junction here:", err)
-		}
-	} else if err := os.Symlink(finder.Root, link); err != nil {
-		t.Fatal(err)
-	}
+	linkFolder(t, finder.Root, link)
 	if content, err := finder.File("shop", "out/outside.txt"); err == nil {
 		t.Errorf("read %q", content)
 	}
