@@ -7,16 +7,28 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useFile } from "@/hooks/use-files";
 import { useSizeLabel } from "@/hooks/use-size-label";
 import type { FilePlace } from "@/lib/api";
-import { isMarkdown, lastName, linesOf } from "@/lib/file-view";
+import {
+  isMarkdown,
+  lastName,
+  linesOf,
+  rangeAround,
+  withMoreAfter,
+  withMoreBefore,
+} from "@/lib/file-view";
 
-export function FileScreen({ file }: { file: FilePlace }) {
+const showLine = (element: HTMLElement | null) =>
+  element?.scrollIntoView({ block: "center" });
+
+export function FileScreen({ file, line }: { file: FilePlace; line?: number }) {
   const { t } = useTranslation();
   const sizeLabel = useSizeLabel();
   const { content, picture, size, isPending, failure, download } =
     useFile(file);
-  const [pages, setPages] = useState(1);
+  const [range, setRange] = useState(() => rangeAround(line));
   const text =
-    content?.kind === "text" ? linesOf(content.text, pages) : undefined;
+    content?.kind === "text" ? linesOf(content.text, range) : undefined;
+
+  const asPage = isMarkdown(file.at) && !line;
 
   return (
     <div className="pb-10">
@@ -63,22 +75,38 @@ export function FileScreen({ file }: { file: FilePlace }) {
       {content?.kind === "other" && (
         <p className="py-6 text-sm text-muted-foreground">{t("files.other")}</p>
       )}
-      {text && isMarkdown(file.at) && (
+      {text && asPage && (
         <div className="pt-4">
-          <MessageMarkdown text={text.shown.join("\n")} />
+          <MessageMarkdown
+            text={text.shown.map((one) => one.text).join("\n")}
+          />
         </div>
       )}
-      {text && !isMarkdown(file.at) && (
+      {text && text.before > 0 && (
+        <Button
+          variant="outline"
+          className="mt-4 h-11 w-full"
+          onClick={() => setRange(withMoreBefore)}
+        >
+          {t("files.before", { count: text.before })}
+        </Button>
+      )}
+      {text && !asPage && (
         <ol className="-mx-4 mt-3 overflow-x-auto font-mono text-xs leading-5 @3xl/page:mx-0">
-          {text.shown.map((line, index) => (
-            <li key={index} className="flex w-max min-w-full">
+          {text.shown.map(({ number, text: content }) => (
+            <li
+              key={number}
+              ref={number === line ? showLine : undefined}
+              aria-current={number === line || undefined}
+              className="flex w-max min-w-full aria-[current=true]:bg-primary/15"
+            >
               <span
                 aria-hidden
                 className="sticky left-0 w-11 shrink-0 bg-background pr-2 text-right text-muted-foreground select-none"
               >
-                {index + 1}
+                {number}
               </span>
-              <code className="pr-4 whitespace-pre">{line}</code>
+              <code className="pr-4 whitespace-pre">{content}</code>
             </li>
           ))}
         </ol>
@@ -87,7 +115,7 @@ export function FileScreen({ file }: { file: FilePlace }) {
         <Button
           variant="outline"
           className="mt-4 h-11 w-full"
-          onClick={() => setPages(pages + 1)}
+          onClick={() => setRange(withMoreAfter)}
         >
           {t("files.more", { count: text.left })}
         </Button>

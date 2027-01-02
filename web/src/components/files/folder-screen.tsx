@@ -10,6 +10,7 @@ import { useSinceLabel } from "@/hooks/use-since-label";
 import { useSizeLabel } from "@/hooks/use-size-label";
 import type { FilePlace } from "@/lib/api";
 import { joinPath, lastName } from "@/lib/file-view";
+import { SearchForm } from "./search-form";
 
 export function FolderScreen({ folder }: { folder: FilePlace }) {
   const { t } = useTranslation();
@@ -54,6 +55,7 @@ export function FolderScreen({ folder }: { folder: FilePlace }) {
           {t(isSending ? "files.sending" : "files.send")}
         </button>
       </PageHead>
+      {!at && <SearchForm machine={machine} project={project} />}
       {outcome && outcome.sent > 0 && (
         <p role="status" className="pt-3 text-sm">
           {t("files.sent", { count: outcome.sent })}

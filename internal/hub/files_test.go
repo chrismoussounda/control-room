@@ -23,6 +23,9 @@ func TestFilesPassThroughTheHub(t *testing.T) {
 	agentAPI.HandleFunc("GET /api/projects/{project}/changes/diff", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, strings.Repeat("+", 2<<20)+r.URL.Query().Get("at"))
 	})
+	agentAPI.HandleFunc("GET /api/projects/{project}/search", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.URL.Query().Get("for"))
+	})
 	var got int
 	agentAPI.HandleFunc("POST /api/projects/{project}/file", func(w http.ResponseWriter, r *http.Request) {
 		content, _ := io.ReadAll(r.Body)
@@ -39,6 +42,9 @@ func TestFilesPassThroughTheHub(t *testing.T) {
 		t.Errorf("list: %d %s", status, body)
 	}
 
+	if status, body := f.do(http.MethodGet, strings.TrimSuffix(path, "file")+"search?for=a%26b+c", ""); status != http.StatusOK || body != "a&b c" {
+		t.Errorf("search: %d %s", status, body)
+	}
 	changes := strings.TrimSuffix(path, "file") + "changes/diff?at=C%3A%5Cshop"
 	if status, body := f.do(http.MethodGet, changes, ""); status != http.StatusOK || !strings.HasSuffix(body, `+C:\shop`) {
 		t.Errorf("changes: %d, %d bytes", status, len(body))
