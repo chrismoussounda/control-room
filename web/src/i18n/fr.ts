@@ -557,8 +557,15 @@ export const fr = {
   approvals: {
     title: "À valider",
     loading: "Lecture de la demande",
-    actions: { push: "Push", pr: "PR", merge: "Merge", admin: "Admin" },
+    actions: {
+      push: "Push",
+      pr: "PR",
+      merge: "Merge",
+      admin: "Admin",
+      action: "Action",
+    },
     project: "Projet",
+    folder: "Dossier",
     branch: "Branche",
     base: "Comparée à",
     checks: "Vérifications déclarées par la session",
@@ -577,12 +584,18 @@ export const fr = {
     },
     word: "Un mot pour la session (facultatif)",
     yes: "Oui",
+    yesPasskey: "Oui, avec ma passkey",
     no: "Non",
     confirm: {
       push: "Confirmer le push",
       pr: "Confirmer la PR",
       merge: "Confirmer le merge",
       admin: "Confirmer : je l'ai lancée",
+      action: "Confirmer l'action",
+    },
+    action: {
+      hint: "Lisez-la : après votre oui, la session la lance elle-même, une seule fois.",
+      given: "Oui envoyé à la session, pour cette commande seulement.",
     },
     admin: {
       command: "Commande à lancer",
@@ -610,8 +623,10 @@ export const fr = {
       "Ce push réécrit l'historique : {{count}} commits disparaîtront de la branche distante.",
     failure: {
       gone: "La session n'attend plus cette réponse.",
-      changed: "La branche a changé depuis la demande. Rien n'a été accepté.",
+      changed:
+        "La branche ou la demande a changé entre-temps. Rien n'a été accepté.",
       answered: "Cette demande a déjà reçu une réponse.",
+      passkey: "La passkey n'a pas été confirmée. Rien n'a été accepté.",
       offline: "La machine ne répond pas.",
       agent: "La demande n'a pas pu être lue ou la réponse envoyée.",
     },

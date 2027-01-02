@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { passkey } from "@/lib/passkey";
 import { hubAnswers } from "@/test/hub";
 import { renderApp } from "@/test/render-app";
 import { server } from "@/test/server";
@@ -219,4 +220,73 @@ it("shows an admin command to copy and tells the session once it was run", async
     await screen.findByText("The session knows that you ran the command."),
   ).toBeVisible();
   expect(answers).toEqual([{ yes: true, word: "" }]);
+});
+
+it("runs an action only after the passkey, and says when it was not shown", async () => {
+  const action = {
+    ...request,
+    action: "action",
+    title: "Reload the proxy",
+    branch: "",
+    commit: "",
+    base: "",
+    passkey: true,
+  };
+  const sent: unknown[] = [];
+  answersWith(200);
+  server.use(
+    http.get("*/api/machines/m1/approvals/a1", () =>
+      HttpResponse.json({
+        ...action,
+        body: "To go back: restore the old file",
+        command: "systemctl reload caddy",
+        folder: "/srv/prod/shop",
+        checks: "",
+        seal: "s1",
+        commitCount: 0,
+        fileCount: 0,
+        replaces: 0,
+        commits: [],
+        diff: { text: "" },
+      }),
+    ),
+    http.post(
+      "*/api/machines/m1/approvals/a1/passkey/begin",
+      async ({ request: asked }) => {
+        sent.push(await asked.json());
+        return HttpResponse.json({ publicKey: { challenge: "c" } });
+      },
+    ),
+    http.post(
+      "*/api/machines/m1/approvals/a1/passkey/finish",
+      async ({ request: asked }) => {
+        sent.push(await asked.json());
+        return HttpResponse.json({});
+      },
+    ),
+  );
+  const prompt = vi
+    .spyOn(passkey, "get")
+    .mockRejectedValueOnce(new DOMException("closed", "NotAllowedError"))
+    .mockResolvedValueOnce({ id: "k" });
+  const user = userEvent.setup();
+  renderApp("/machines/m1/approvals/a1");
+
+  expect(await screen.findByText("systemctl reload caddy")).toBeVisible();
+  expect(screen.getByText("To go back: restore the old file")).toBeVisible();
+  expect(screen.getByText("/srv/prod/shop")).toBeVisible();
+  expect(screen.queryByText("Branch")).toBeNull();
+  const yes = { name: "Yes, with my passkey" };
+  await user.click(screen.getByRole("button", yes));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The passkey was not confirmed. Nothing was accepted.",
+  );
+  await user.click(screen.getByRole("button", yes));
+  expect(
+    await screen.findByText("Yes sent to the session, for this command only."),
+  ).toBeVisible();
+  expect(prompt).toHaveBeenCalledWith({ challenge: "c" });
+  const asked = { word: "", seal: "s1" };
+  expect(sent).toEqual([asked, asked, { id: "k" }]);
+  expect(answers).toEqual([]);
 });

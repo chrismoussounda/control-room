@@ -7,7 +7,7 @@ import { oneTimeCodeSchema, type OneTimeCode } from "@/lib/machine-schema";
 import { passkey } from "@/lib/passkey";
 import { call, post } from "./http";
 
-async function options(path: string, body?: unknown) {
+export async function passkeyOptions(path: string, body?: unknown) {
   const response = await call(path, post(body));
   return passkeyOptionsSchema.parse(await response.json()).publicKey;
 }
@@ -19,13 +19,15 @@ export const authApi = {
   },
 
   async register(code: string): Promise<void> {
-    const publicKey = await options("/api/auth/register/begin", { code });
+    const publicKey = await passkeyOptions("/api/auth/register/begin", {
+      code,
+    });
     const credential = await passkey.create(publicKey);
     await call("/api/auth/register/finish", post(credential));
   },
 
   async login(): Promise<void> {
-    const publicKey = await options("/api/auth/login/begin");
+    const publicKey = await passkeyOptions("/api/auth/login/begin");
     const credential = await passkey.get(publicKey);
     await call("/api/auth/login/finish", post(credential));
   },

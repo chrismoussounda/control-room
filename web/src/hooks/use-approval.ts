@@ -7,9 +7,19 @@ import { useTwoPress } from "./use-two-press";
 
 function failureOf(
   error: Error | null,
-): "gone" | "changed" | "answered" | "offline" | "agent" | undefined {
+):
+  | "gone"
+  | "changed"
+  | "answered"
+  | "passkey"
+  | "offline"
+  | "agent"
+  | undefined {
   if (!error) return undefined;
+  // The browser says so when the prompt is closed or runs out of time.
+  if (error instanceof DOMException) return "passkey";
   if (!(error instanceof ApiError)) return "offline";
+  if (error.status === 400 || error.status === 403) return "passkey";
   if (error.status === 404) return "gone";
   if (error.status === 409) return "changed";
   if (error.status === 410) return "answered";
@@ -30,7 +40,14 @@ export function useApproval(machine: string, id: string) {
   });
   const answer = useMutation({
     mutationFn: (yes: boolean) =>
-      approvalsApi.answer({ machine, id, yes, word: word.trim() }),
+      yes && data?.passkey
+        ? approvalsApi.yesWithPasskey({
+            machine,
+            id,
+            word: word.trim(),
+            seal: data.seal,
+          })
+        : approvalsApi.answer({ machine, id, yes, word: word.trim() }),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({
@@ -51,7 +68,10 @@ export function useApproval(machine: string, id: string) {
     armed: confirm.armed === true,
     disabled: answer.isPending,
     given: answer.isSuccess ? (answer.variables ? "yes" : "no") : undefined,
-    sayYes: () => confirm.press(true, () => answer.mutate(true)),
+    sayYes: () =>
+      data?.passkey
+        ? answer.mutate(true)
+        : confirm.press(true, () => answer.mutate(true)),
     sayNo: () => answer.mutate(false),
   } as const;
 }

@@ -4,12 +4,14 @@ import { MessageMarkdown } from "@/components/sessions/message-markdown";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/hooks/use-copy";
 
-export function AdminCommand({
+export function ApprovalCommand({
   command,
   reason,
+  hint,
 }: {
   command: string;
   reason: string;
+  hint: string;
 }) {
   const { t } = useTranslation();
   const { state, copy } = useCopy();
@@ -33,9 +35,7 @@ export function AdminCommand({
           title={t("approvals.admin.command")}
         />
         <div className="border-b py-4">
-          <p className="pb-3 text-sm text-muted-foreground">
-            {t("approvals.admin.hint")}
-          </p>
+          <p className="pb-3 text-sm text-muted-foreground">{hint}</p>
           <pre className="border bg-muted p-3 font-mono text-sm break-all whitespace-pre-wrap">
             {command}
           </pre>

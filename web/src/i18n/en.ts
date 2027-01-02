@@ -552,8 +552,15 @@ export const en: typeof fr = {
   approvals: {
     title: "To approve",
     loading: "Reading the request",
-    actions: { push: "Push", pr: "PR", merge: "Merge", admin: "Admin" },
+    actions: {
+      push: "Push",
+      pr: "PR",
+      merge: "Merge",
+      admin: "Admin",
+      action: "Action",
+    },
     project: "Project",
+    folder: "Folder",
     branch: "Branch",
     base: "Compared with",
     checks: "Checks, as told by the session",
@@ -572,12 +579,18 @@ export const en: typeof fr = {
     },
     word: "A word for the session (optional)",
     yes: "Yes",
+    yesPasskey: "Yes, with my passkey",
     no: "No",
     confirm: {
       push: "Confirm the push",
       pr: "Confirm the PR",
       merge: "Confirm the merge",
       admin: "Confirm: I ran it",
+      action: "Confirm the action",
+    },
+    action: {
+      hint: "Read it: after your yes, the session runs it by itself, once.",
+      given: "Yes sent to the session, for this command only.",
     },
     admin: {
       command: "Command to run",
@@ -606,8 +619,9 @@ export const en: typeof fr = {
     failure: {
       gone: "The session no longer waits for this answer.",
       changed:
-        "The branch has changed since the request. Nothing was accepted.",
+        "The branch or the request has changed since it was asked. Nothing was accepted.",
       answered: "This request already has an answer.",
+      passkey: "The passkey was not confirmed. Nothing was accepted.",
       offline: "The machine does not answer.",
       agent: "The request could not be read, or the answer sent.",
     },

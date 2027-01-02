@@ -10,6 +10,8 @@ import {
   type Check,
   type CheckLog,
 } from "@/lib/check-schema";
+import { passkey } from "@/lib/passkey";
+import { passkeyOptions } from "./auth";
 import { call, machinePath, post } from "./http";
 
 const approvalPath = (machine: string, id: string) =>
@@ -48,5 +50,19 @@ export const approvalsApi = {
       `${approvalPath(input.machine, input.id)}/answer`,
       post({ yes: input.yes, word: input.word }),
     );
+  },
+
+  async yesWithPasskey(input: {
+    machine: string;
+    id: string;
+    word: string;
+    seal: string;
+  }): Promise<void> {
+    const path = `${approvalPath(input.machine, input.id)}/passkey`;
+    const publicKey = await passkeyOptions(`${path}/begin`, {
+      word: input.word,
+      seal: input.seal,
+    });
+    await call(`${path}/finish`, post(await passkey.get(publicKey)));
   },
 };
