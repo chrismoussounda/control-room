@@ -42,7 +42,7 @@ const pastConversationSchema = z.object({
   title: z.string(),
   at: z.coerce.date(),
   tokens: z.number(),
-  profiles: z.array(z.string()),
+  advice: z.object({ profile: z.string().optional(), handOver: z.boolean() }),
 });
 
 export const pastConversationsSchema = z.object({

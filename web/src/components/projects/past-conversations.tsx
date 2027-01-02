@@ -22,6 +22,7 @@ export function PastConversations({
   const sinceLabel = useSinceLabel();
   const past = useConversations(machineId, project);
   const [all, setAll] = useState(false);
+  const [choosing, setChoosing] = useState<string>();
   const { conversations } = past;
   if (conversations.length === 0 && !past.failed) return null;
 
@@ -40,7 +41,9 @@ export function PastConversations({
       <ul aria-labelledby="past-title">
         {conversations.slice(0, all ? undefined : shownAtFirst).map((one) => {
           const tokens = thousands(one.tokens);
-          const profile = past.profileFor(one);
+          const { profile, handOver } = one.advice;
+          const busy = !profile || past.resuming !== undefined;
+          const open = choosing === one.id;
           return (
             <li key={one.id} className="border-b py-2">
               <div className="flex items-center gap-3">
@@ -59,11 +62,11 @@ export function PastConversations({
                     ]
                       .filter(Boolean)
                       .join(" · ")}
-                    {profile && (
-                      <>
-                        {" · "}
-                        <span className="whitespace-nowrap">{profile}</span>
-                      </>
+                    {" · "}
+                    {profile ? (
+                      <span className="whitespace-nowrap">{profile}</span>
+                    ) : (
+                      t("projects.past.noRoom")
                     )}
                   </p>
                 </div>
@@ -73,8 +76,13 @@ export function PastConversations({
                   aria-label={t("projects.past.resumeOne", {
                     title: one.title,
                   })}
-                  disabled={!profile || past.resuming !== undefined}
-                  onClick={() => past.resume(one)}
+                  aria-expanded={handOver ? open : undefined}
+                  disabled={busy}
+                  onClick={() =>
+                    handOver
+                      ? setChoosing(open ? undefined : one.id)
+                      : past.resume(one, false)
+                  }
                 >
                   {t(
                     past.resuming === one.id
@@ -83,6 +91,28 @@ export function PastConversations({
                   )}
                 </Button>
               </div>
+              {open && handOver && (
+                <div className="pt-2">
+                  <p className="text-sm">{t("projects.past.long")}</p>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button
+                      className="h-11 flex-1"
+                      disabled={busy}
+                      onClick={() => past.resume(one, true)}
+                    >
+                      {t("projects.past.handOver")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-11 flex-1"
+                      disabled={busy}
+                      onClick={() => past.resume(one, false)}
+                    >
+                      {t("projects.past.resumeAll")}
+                    </Button>
+                  </div>
+                </div>
+              )}
               {past.failure && past.failedOn === one.id && (
                 <p role="alert" className="pt-1 text-sm text-destructive">
                   {t(`projects.past.failure.${past.failure}`)}

@@ -58,10 +58,11 @@ export const projectsApi = {
     project: string;
     session: string;
     profile: string;
+    handOver: boolean;
   }): Promise<Terminal> {
     const response = await call(
       `${conversationsPath(input.machine, input.project)}/${encodeURIComponent(input.session)}/resume`,
-      post({ profile: input.profile }),
+      post({ profile: input.profile, handOver: input.handOver }),
     );
     return terminalSchema.parse(await response.json());
   },

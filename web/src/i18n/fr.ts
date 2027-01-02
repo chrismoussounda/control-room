@@ -327,6 +327,10 @@ export const fr = {
       tokens: "{{tokens}}k tokens",
       resume: "Reprendre",
       resumeOne: "Reprendre : {{title}}",
+      noRoom: "aucun profil n'a de place",
+      long: "Cette conversation est longue, et la continuer consomme beaucoup de votre forfait. Claude peut plutôt écrire le handoff ; ouvrez ensuite une nouvelle session, plus haut.",
+      handOver: "Écrire le handoff",
+      resumeAll: "Tout reprendre",
       resuming: "Ouverture…",
       all: "Tout afficher ({{count}})",
       failure: {

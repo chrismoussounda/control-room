@@ -326,6 +326,10 @@ export const en: typeof fr = {
       tokens: "{{tokens}}k tokens",
       resume: "Resume",
       resumeOne: "Resume: {{title}}",
+      noRoom: "no profile has room left",
+      long: "This conversation is long, and going on with it uses a lot of your plan. Claude can write the handoff instead; then open a new session above.",
+      handOver: "Write the handoff",
+      resumeAll: "Resume it all",
       resuming: "Opening…",
       all: "Show all {{count}}",
       failure: {

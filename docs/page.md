@@ -59,6 +59,8 @@ bin/agent connect -projects C:/work
 - Pull requests are read with the GitHub CLI (`gh`), signed in on that machine.
 - **New session** opens Claude in the folder of the project, on the profile with the most room or the one you pick.
 - **Past conversations** lists the last 20 held in its folder, on the machine shown. Open one to read it, or **Resume** it in a terminal of the agent, on the profile with the most room among those that hold it.
+  - A long conversation (half of the `-handoff` tokens of the [status line](hooks.md#limits-of-each-profile), or 100k without it) first offers to **write the handoff**, which costs less than going on with it. While its cache lasts, it opens on the profile that ran it.
+  - When no profile has room left, nothing is opened.
 - **Files** reads, downloads or sends a file of up to 7 MB. It never replaces one, and names that usually hold secrets, such as `.env` or `*.key`, are not shown.
 - `-only shop,notes` shows these projects and no other.
 

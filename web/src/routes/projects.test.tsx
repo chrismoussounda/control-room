@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
@@ -246,8 +246,8 @@ it("resumes a past conversation and stays in it while it starts", async () => {
       id: `p${index}`,
       title,
       at: minutesAgo(30),
-      tokens: 120_000,
-      profiles: ["second"],
+      tokens: 80_000,
+      advice: { profile: "second", handOver: false },
     })),
   });
   const terminal = {
@@ -288,7 +288,7 @@ it("resumes a past conversation and stays in it while it starts", async () => {
   const list = await screen.findByRole("list", { name: "Past conversations" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(3);
   expect(await within(list).findAllByText("second")).toHaveLength(3);
-  expect(within(list).getAllByText(/^30 min · 120k tokens/)).toHaveLength(3);
+  expect(within(list).getAllByText(/^30 min · 80k tokens/)).toHaveLength(3);
   await user.click(screen.getByRole("button", { name: "Show all 4" }));
   expect(within(list).getAllByRole("listitem")).toHaveLength(4);
 
@@ -304,7 +304,51 @@ it("resumes a past conversation and stays in it while it starts", async () => {
     "href",
     "/machines/m1/terminals/t9",
   );
-  expect(asked).toEqual([{ profile: "second" }, { profile: "second" }]);
+  const request = { profile: "second", handOver: false };
+  expect(asked).toEqual([request, request]);
+});
+
+it("offers to hand a long conversation over before resuming it all", async () => {
+  hubAnswers({ profiles: { m1: ["main", "second"] } });
+  const long = { title: "Long", at: minutesAgo(30), tokens: 180_000 };
+  projectsAnswer({
+    past: [
+      { ...long, id: "p0", advice: { profile: "second", handOver: true } },
+      { ...long, id: "p1", title: "Stuck", advice: { handOver: true } },
+    ],
+  });
+  const asked: unknown[] = [];
+  server.use(
+    http.post(
+      "*/api/machines/m1/projects/shop/conversations/p0/resume",
+      async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json({ error: "no" }, { status: 500 });
+      },
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/machines/m1/projects/shop");
+
+  const resume = await screen.findByRole("button", { name: "Resume: Long" });
+  await user.click(resume);
+  expect(asked).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Write the handoff" }));
+  expect(await screen.findByText(/could not be resumed/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Resume it all" }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { profile: "second", handOver: true },
+      { profile: "second", handOver: false },
+    ]),
+  );
+  await user.click(resume);
+  expect(
+    screen.queryByRole("button", { name: "Resume it all" }),
+  ).not.toBeInTheDocument();
+
+  expect(screen.getByText(/no profile has room left/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Resume: Stuck" })).toBeDisabled();
 });
 
 it("opens a new session in the folder of the project and goes to its conversation", async () => {

@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ApiError, projectsApi } from "@/lib/api";
-import { resumeProfile } from "@/lib/resume-profile";
 import { queryKeys } from "@/lib/query-keys";
 import type { PastConversation } from "@/lib/project-schema";
 import { useResumedStore } from "@/stores/resumed";
-import { useProfiles } from "./use-terminals";
 
 const refreshEvery = 60_000;
 
@@ -23,15 +21,17 @@ export function useConversations(machine: string, project: string) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const start = useResumedStore((state) => state.start);
-  const profiles = useProfiles([{ id: machine, online: true }])[machine];
   const past = useQuery({
     queryKey: queryKeys.conversations(machine, project),
     queryFn: () => projectsApi.conversations(machine, project),
     refetchInterval: refreshEvery,
   });
   const resume = useMutation({
-    mutationFn: (input: { session: string; profile: string }) =>
-      projectsApi.resume({ machine, project, ...input }),
+    mutationFn: (input: {
+      session: string;
+      profile: string;
+      handOver: boolean;
+    }) => projectsApi.resume({ machine, project, ...input }),
     onSuccess: (terminal, { session }) => {
       start(`${machine}/${session}`, terminal.id);
       void navigate({
@@ -48,10 +48,9 @@ export function useConversations(machine: string, project: string) {
   return {
     conversations: past.data ?? [],
     failed: past.isError && !past.data,
-    profileFor: (one: PastConversation) => resumeProfile(one, profiles),
-    resume: (one: PastConversation) => {
-      const profile = resumeProfile(one, profiles);
-      if (profile) resume.mutate({ session: one.id, profile });
+    resume: ({ id, advice }: PastConversation, handOver: boolean) => {
+      if (advice.profile)
+        resume.mutate({ session: id, profile: advice.profile, handOver });
     },
     resuming: resume.isPending ? resume.variables.session : undefined,
     failure: failureOf(resume.error),
