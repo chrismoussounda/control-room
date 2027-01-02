@@ -44,6 +44,63 @@ func waiting(t *testing.T, d *desk) string {
 	return ids
 }
 
+func TestAYesIsKeptForItsCommit(t *testing.T) {
+	d := testDesk(t)
+	for id, yes := range map[string]bool{"a": true, "b": false} {
+		if _, err := d.Answer(t.Context(), id, Answer{Yes: yes, At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		action Action
+		commit string
+		branch string
+		want   bool
+	}{{Push, "c1", "a", true}, {Push, "c1", "", true}, {Push, "c1", "b", false}, {Push, "c2", "a", false}, {Merge, "c1", "a", false}} {
+		if got, err := d.HasYes(tt.action, tt.commit, tt.branch, ""); err != nil || got != tt.want {
+			t.Errorf("%s %s %s: %v, %v", tt.action, tt.commit, tt.branch, got, err)
+		}
+	}
+	old := Request{ID: "old", Action: PullRequest, Place: Place{Commit: "c3"}}
+	if err := d.keep(t.Context(), old, Answer{Yes: true, At: time.Now().Add(-givenFor)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := d.HasYes(PullRequest, "c3", "", ""); got {
+		t.Error("an old yes still counts")
+	}
+	again := Request{Action: Push, Place: Place{Branch: "a", Commit: "c1"}}
+	if err := d.keep(t.Context(), again, Answer{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := d.HasYes(Push, "c1", "a", ""); got {
+		t.Error("a no leaves the yes before it")
+	}
+}
+
+func TestAYesIsKeptForItsBase(t *testing.T) {
+	d := testDesk(t)
+	say := func(base string, yes bool) {
+		t.Helper()
+		if err := d.keep(t.Context(), Request{Action: Merge, Place: Place{Branch: "a", Commit: "c1", Base: base}}, Answer{Yes: yes, At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	has := func(base string, want bool) {
+		t.Helper()
+		if got, err := d.HasYes(Merge, "c1", "", base); err != nil || got != want {
+			t.Errorf("%s: %v, %v", base, got, err)
+		}
+	}
+	say("origin/main", true)
+	has("main", true)
+	has("develop", false)
+	say("develop", true)
+	has("main", true)
+	has("develop", true)
+	say("develop", false)
+	has("main", false)
+}
+
 func TestAnAnswerReachesTheOneWhoWaits(t *testing.T) {
 	d := testDesk(t)
 	for id, yes := range map[string]bool{"a": true, "b": false} {

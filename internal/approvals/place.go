@@ -95,6 +95,11 @@ func Look(ctx context.Context, folder string, action Action, base string) (Place
 			return Place{}, err
 		}
 		place.Base = candidate
+		if candidate == "origin/HEAD" {
+			if main, err := git.Output(ctx, folder, "symbolic-ref", "refs/remotes/origin/HEAD"); err == nil {
+				place.Base = strings.TrimPrefix(main, "refs/remotes/")
+			}
+		}
 		if _, err := git.Output(ctx, folder, "merge-base", place.BaseCommit, place.Commit); err != nil {
 			return Place{}, fmt.Errorf("%s has no history in common with %s: name another one with -base", place.Branch, candidate)
 		}

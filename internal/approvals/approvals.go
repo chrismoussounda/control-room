@@ -50,12 +50,13 @@ type Answer struct {
 
 type Book struct {
 	file  sharedlist.File[Request]
+	given sharedlist.File[Given]
 	Alive func(pid int, procStart string) bool
 	Head  func(ctx context.Context, folder, branch string) (string, error)
 }
 
 func Beside(config string) *Book {
-	return &Book{file: sharedlist.File[Request]{Path: config + ".approvals"}}
+	return &Book{file: sharedlist.File[Request]{Path: config + ".approvals"}, given: givenBeside(config)}
 }
 
 func (b *Book) Ask(ctx context.Context, request Request) error {
@@ -101,7 +102,10 @@ func (b *Book) Answer(ctx context.Context, id string, answer Answer) (Request, e
 			case requests[i].Answer != nil:
 				outcome = ErrAnswered
 			default:
-				requests[i].Answer, outcome = &answer, nil
+				// Kept first: the one who waits acts as soon as the answer is there.
+				if outcome = b.keep(context.WithoutCancel(ctx), request, answer); outcome == nil {
+					requests[i].Answer = &answer
+				}
 			}
 		}
 		return requests
