@@ -4,6 +4,7 @@ A control room for Claude Code: see, answer and drive every session of every pro
 
 - **Every session in one list**, the ones that wait for you first, with a notification on your phone.
 - **Conversations**: read them live, write to any open session, answer its questions, take it over.
+- **Side by side** on a computer: sessions, terminals and browser pages in tabs and panes that you split, size and maximise.
 - **Terminals** in the browser: a shell or a new Claude session, on the machine and the profile with the most room.
 - **Projects**: branches, commits not pushed, pull requests with their checks, and what the last handoff leaves to do.
 - **Requests**: a session asks for a push, a pull request or a merge, and waits for your yes.
@@ -12,7 +13,7 @@ A control room for Claude Code: see, answer and drive every session of every pro
 
 The page is in English and in French.
 
-![Every session in one list, on a computer](docs/images/sessions.png)
+![Three sessions side by side, on a computer](docs/images/sessions.png)
 
 | A conversation | A question of Claude | A project |
 |---|---|---|
