@@ -39,6 +39,9 @@ func (f fakeProjects) Save(_, _ string, content io.Reader) error {
 	return errors.Join(err, f.err)
 }
 
+func (f fakeProjects) Search(_ context.Context, _, text string) ([]projects.Match, bool, error) {
+	return []projects.Match{{File: "app.ts", Line: 3, Text: text}}, false, f.err
+}
 func (f fakeProjects) Changes(context.Context, string) ([]projects.Changes, int, error) {
 	return []projects.Changes{{Folder: "/work/shop", Files: 2}}, 3, f.err
 }
@@ -82,6 +85,8 @@ func TestProjectsAreShown(t *testing.T) {
 		{"/api/projects/shop/files", failed, http.StatusInternalServerError, "could not reach the file"},
 		{"/api/projects/shop/file?at=a", nil, http.StatusOK, "<html>"},
 		{"/api/projects/shop/file?at=.env", projects.ErrNoFile, http.StatusNotFound, "no such file"},
+		{"/api/projects/shop/search?for=a%26b", nil, http.StatusOK, `"line":3,"text":"a\u0026b"`},
+		{"/api/projects/shop/search", projects.ErrBadSearch, http.StatusBadRequest, "cannot be searched"},
 		{"/api/projects/shop/changes", nil, http.StatusOK, `"checkouts":3,"places":[{"folder":"/work/shop","files":2}]`},
 		{"/api/projects/shop/changes", projects.ErrUnknown, http.StatusNotFound, "no such project"},
 		{"/api/projects/shop/changes/diff?at=/work/shop", nil, http.StatusOK, "diff of /work/shop"},

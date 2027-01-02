@@ -20,6 +20,7 @@ type ProjectBook interface {
 	Files(project, folder string) (entries []projects.Entry, cut bool, err error)
 	File(project, file string) ([]byte, error)
 	Save(project, file string, content io.Reader) error
+	Search(ctx context.Context, project, text string) (matches []projects.Match, cut bool, err error)
 	Changes(ctx context.Context, project string) (places []projects.Changes, checkouts int, err error)
 	ChangesDiff(ctx context.Context, project, folder string) (projects.ChangesDiff, error)
 }
@@ -33,7 +34,7 @@ func projectRoutes(mux *http.ServeMux, deps Deps) {
 			status, message = http.StatusNotFound, err.Error()
 		case errors.Is(err, projects.ErrExists):
 			status, message = http.StatusConflict, err.Error()
-		case errors.Is(err, projects.ErrBadName):
+		case errors.Is(err, projects.ErrBadName), errors.Is(err, projects.ErrBadSearch):
 			status, message = http.StatusBadRequest, err.Error()
 		case errors.Is(err, projects.ErrTooBig), errors.As(err, &tooLarge):
 			status, message = http.StatusRequestEntityTooLarge, projects.ErrTooBig.Error()
@@ -67,6 +68,14 @@ func projectRoutes(mux *http.ServeMux, deps Deps) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /api/projects/{project}/search", func(w http.ResponseWriter, r *http.Request) {
+		matches, cut, err := deps.Projects.Search(r.Context(), r.PathValue("project"), r.URL.Query().Get("for"))
+		if err != nil {
+			refuseFile(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"matches": matches, "cut": cut})
 	})
 	mux.HandleFunc("GET /api/projects/{project}/changes", func(w http.ResponseWriter, r *http.Request) {
 		places, checkouts, err := deps.Projects.Changes(r.Context(), r.PathValue("project"))
