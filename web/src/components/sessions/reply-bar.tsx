@@ -6,16 +6,15 @@ import { QuickReplies } from "@/components/terminals/quick-replies";
 import { Button } from "@/components/ui/button";
 import type { useAside } from "@/hooks/use-aside";
 import { useInterrupt } from "@/hooks/use-interrupt";
-import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { useReply } from "@/hooks/use-reply";
 import { asideTyped } from "@/lib/aside-schema";
 import type { Question } from "@/lib/message-schema";
 import type { Session } from "@/lib/session-schema";
 import { CommandMenu } from "./command-menu";
 import { FreeAnswer } from "./free-answer";
+import { ReplyField } from "./reply-field";
 import { ModeButton } from "./mode-button";
 import { UsageRing } from "./usage-ring";
-import { SendButton } from "./send-button";
 
 export function ReplyBar({
   machineId,
@@ -31,7 +30,6 @@ export function ReplyBar({
   aside: ReturnType<typeof useAside>;
 }) {
   const { t } = useTranslation();
-  const phone = usePhoneLayout();
   const reply = useReply(machineId, session);
   const interrupt = useInterrupt(machineId, session);
   const send = (options?: { now: boolean }) => {
@@ -90,34 +88,19 @@ export function ReplyBar({
         />
       )}
       {!waiting && (
-        <form
-          aria-label={t("conversation.reply.title")}
-          className="flex items-end gap-2 py-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
+        <ReplyField
+          title={t("conversation.reply.title")}
+          label={t("conversation.reply.message")}
+          draft={reply.draft}
+          write={reply.write}
+          send={({ now }) => {
+            if (terminalId && now && reply.queued && !reply.canSend)
+              reply.sendNow();
+            else send({ now: now && terminalId !== undefined });
           }}
+          isSending={reply.isSending}
+          canSend={reply.canSend}
         >
-          <textarea
-            aria-label={t("conversation.reply.message")}
-            placeholder={t("conversation.reply.message")}
-            className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none border bg-background p-2 text-base"
-            rows={1}
-            value={reply.draft}
-            onChange={(event) => reply.write(event.target.value)}
-            onKeyDown={(event) => {
-              // A phone's keyboard has no Shift+Enter: there, Enter is a new line.
-              if (phone || event.key !== "Enter" || event.shiftKey) return;
-              const now = event.ctrlKey || event.metaKey;
-              // Safari ends the composition before the Enter that accepts a word: only 229 marks it.
-              if (event.nativeEvent.isComposing || event.keyCode === 229)
-                return;
-              event.preventDefault();
-              if (terminalId && now && reply.queued && !reply.canSend)
-                reply.sendNow();
-              else send({ now: now && terminalId !== undefined });
-            }}
-          />
           {terminalId && interrupt.offered && (
             <Button
               type="button"
@@ -130,8 +113,7 @@ export function ReplyBar({
               <Square aria-hidden />
             </Button>
           )}
-          <SendButton isSending={reply.isSending} canSend={reply.canSend} />
-        </form>
+        </ReplyField>
       )}
       {!waiting && (
         <div className="flex flex-wrap items-center justify-between gap-x-4">

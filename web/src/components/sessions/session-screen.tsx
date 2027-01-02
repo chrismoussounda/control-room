@@ -1,8 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useAside } from "@/hooks/use-aside";
 import { useAsked } from "@/hooks/use-asked";
 import { useOpenDialog } from "@/hooks/use-open-dialog";
@@ -17,7 +14,9 @@ import { useWaitingLabel } from "@/hooks/use-waiting-label";
 import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
 import { AsidePanel } from "./aside-panel";
+import { EarlierMessages } from "./earlier-messages";
 import { MessageList } from "./message-list";
+import { NewestButton } from "./newest-button";
 import { OpenDialog } from "./open-dialog";
 import { PageHead } from "@/components/layout/page-head";
 import { QuestionForm } from "./question-form";
@@ -150,30 +149,7 @@ export function SessionScreen({
         )}
       </PageHead>
 
-      {messages.hasOlder && (
-        <Button
-          variant="outline"
-          className="mt-4 h-11 self-center px-4 text-base"
-          disabled={messages.loadingOlder}
-          onClick={messages.loadOlder}
-        >
-          {t("conversation.older")}
-        </Button>
-      )}
-      {messages.olderFailed && (
-        <p role="alert" className="pt-2 text-center text-sm text-destructive">
-          {t("conversation.olderFailed")}
-        </p>
-      )}
-      {messages.isPending && (
-        <div
-          role="status"
-          aria-label={t("conversation.loading")}
-          className="pt-6"
-        >
-          <Skeleton className="h-12 w-full rounded-none" />
-        </div>
-      )}
+      <EarlierMessages messages={messages} />
       {messages.unwritten && sent.length === 0 ? (
         <p className="py-10 font-heading text-lg text-muted-foreground italic">
           {t("conversation.empty")}
@@ -232,16 +208,7 @@ export function SessionScreen({
             "-mx-4 mt-auto border-t border-rule bg-background px-4 @3xl/page:mx-0 @3xl/page:px-0",
         )}
       >
-        {!atBottom && (
-          <Button
-            variant="outline"
-            className="absolute bottom-full left-1/2 mb-4 h-11 -translate-x-1/2 px-4 text-base dark:bg-background"
-            onClick={toBottom}
-          >
-            <ArrowDown aria-hidden />
-            {t("conversation.newest")}
-          </Button>
-        )}
+        {!atBottom && <NewestButton onClick={toBottom} />}
         {session && hasReplyBar && (
           <ReplyBar
             aside={aside}
