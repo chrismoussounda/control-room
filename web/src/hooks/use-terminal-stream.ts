@@ -16,6 +16,7 @@ import { terminalTheme } from "@/lib/terminal-theme";
 import { blurWithKeyboard } from "@/lib/touch-keyboard";
 import { watchTouchScroll } from "@/lib/touch-scroll";
 import { useChannelStore } from "@/stores/channel";
+import { usePane } from "./use-pane";
 
 // What Claude Code scrolls for one report of the wheel; it speeds up when they come faster.
 const rowsPerReport = 3;
@@ -25,6 +26,7 @@ export type StreamState =
 
 export function useTerminalStream(machine: string, id: string) {
   const channel = useChannelStore((state) => state.channel);
+  const isActive = usePane()?.isActive;
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<StreamState>("connecting");
   const [exitCode, setExitCode] = useState<number>();
@@ -188,7 +190,7 @@ export function useTerminalStream(machine: string, id: string) {
     const keyboard = onTouchScreen()
       ? blurWithKeyboard(terminal.textarea!)
       : undefined;
-    if (!keyboard) terminal.focus();
+    if (!keyboard && (isActive?.() ?? true)) terminal.focus();
 
     return () => {
       observer.disconnect();
@@ -204,7 +206,7 @@ export function useTerminalStream(machine: string, id: string) {
       terminalRef.current = undefined;
       terminal.dispose();
     };
-  }, [channel, machine, id, holdCtrl]);
+  }, [channel, machine, id, isActive, holdCtrl]);
 
   return {
     containerRef,
