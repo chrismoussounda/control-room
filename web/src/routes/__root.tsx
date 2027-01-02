@@ -24,10 +24,12 @@ function RootLayout() {
   return (
     <div className="flex min-h-svh flex-col bg-background text-base text-foreground">
       <AppHeader />
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 md:px-7">
-        {gate.unreachable && <HubUnreachable retry={gate.retry} />}
-        {gate.signedIn && <NewVersion />}
-        {gate.showPage && <Outlet />}
+      <main className="@container/page flex flex-1 flex-col">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 @3xl/page:px-7">
+          {gate.unreachable && <HubUnreachable retry={gate.retry} />}
+          {gate.signedIn && <NewVersion />}
+          {gate.showPage && <Outlet />}
+        </div>
       </main>
       <AppFooter />
     </div>

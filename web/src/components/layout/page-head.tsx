@@ -24,8 +24,8 @@ export function PageHead({
     <div
       data-back={back ? "" : undefined}
       className={cn(
-        "group/head -mx-4 flex flex-wrap items-center gap-x-3 border-b border-rule bg-background pr-4 md:-mx-7 md:pr-7",
-        back ? "pl-1 md:pl-4" : "pl-4 md:pl-7",
+        "group/head -mx-4 flex flex-wrap items-center gap-x-3 border-b border-rule bg-background pr-4 @3xl/page:-mx-7 @3xl/page:pr-7",
+        back ? "pl-1 @3xl/page:pl-4" : "pl-4 @3xl/page:pl-7",
         sticky && "sticky top-0 z-10",
       )}
     >

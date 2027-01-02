@@ -69,7 +69,7 @@ export function FileScreen({ file }: { file: FilePlace }) {
         </div>
       )}
       {text && !isMarkdown(file.at) && (
-        <ol className="-mx-4 mt-3 overflow-x-auto font-mono text-xs leading-5 md:mx-0">
+        <ol className="-mx-4 mt-3 overflow-x-auto font-mono text-xs leading-5 @3xl/page:mx-0">
           {text.shown.map((line, index) => (
             <li key={index} className="flex w-max min-w-full">
               <span

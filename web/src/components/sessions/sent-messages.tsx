@@ -10,7 +10,7 @@ export function SentMessages({ sent }: { sent: SentMessage[] }) {
       className="grid gap-3 pb-4"
     >
       {sent.map(({ id, text, accepted }) => (
-        <li key={id} className="ml-6 bg-secondary px-3 py-2 md:ml-24">
+        <li key={id} className="ml-6 bg-secondary px-3 py-2 @3xl/page:ml-24">
           <p className="mb-1 text-xs text-muted-foreground">
             {t("conversation.you")} ·{" "}
             {t(
