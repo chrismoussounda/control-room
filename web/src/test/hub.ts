@@ -48,14 +48,17 @@ export function hubAnswers({
     http.get("*/api/machines/:machine/browser", ({ params }) =>
       HttpResponse.json({ spaces: spaces[String(params.machine)] ?? [] }),
     ),
-    // An agent too old to measure its machine does not know the route.
     http.get(
       "*/api/machines/:machine/sessions/:session/questions",
       () => new HttpResponse(null, { status: 404 }),
     ),
+    http.get("*/api/machines/:machine/sessions/:session/aside", () =>
+      HttpResponse.json({ exchanges: [] }),
+    ),
     http.get("*/api/machines/:machine/sessions/:session/mode", () =>
       HttpResponse.json({ mode: "" }),
     ),
+    // An agent too old to measure its machine does not know the route.
     http.get("*/api/machines/:machine/load", ({ params }) => {
       const load = loads[String(params.machine)];
       return load

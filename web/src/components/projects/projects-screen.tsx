@@ -15,12 +15,6 @@ export function ProjectsScreen() {
 
   return (
     <div className="pb-10">
-      <Link
-        to="/"
-        className="inline-block min-h-11 pt-3 text-sm text-muted-foreground underline underline-offset-4"
-      >
-        {t("terminals.back")}
-      </Link>
       <section aria-labelledby="projects-title">
         <SectionHeading
           id="projects-title"
@@ -63,14 +57,14 @@ export function ProjectsScreen() {
               );
               return (
                 <li
-                  key={`${project.machine.id}/${project.name}`}
+                  key={`${project.places[0].machine.id}/${project.name}`}
                   className="border-b py-3"
                 >
                   <div className="flex items-baseline gap-x-4">
                     <Link
                       to="/machines/$machineId/projects/$name"
                       params={{
-                        machineId: project.machine.id,
+                        machineId: project.places[0].machine.id,
                         name: project.name,
                       }}
                       className="min-w-0 flex-1 py-2 font-semibold break-words underline-offset-4 hover:underline"
@@ -78,7 +72,7 @@ export function ProjectsScreen() {
                       {project.name}
                     </Link>
                     <span className="text-sm whitespace-nowrap text-muted-foreground">
-                      {sinceLabel(now, project.handoffAt)}
+                      {sinceLabel(now, project.places[0].handoffAt)}
                     </span>
                   </div>
                   <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground empty:hidden">
@@ -99,9 +93,21 @@ export function ProjectsScreen() {
                         {t("projects.checks.failed")}
                       </strong>
                     )}
-                    {several && <span>{project.machine.name}</span>}
                   </p>
-                  <Repositories repositories={project.repositories} />
+                  <ul className="grid gap-1 pt-1 sm:grid-cols-2">
+                    {project.places.map(({ machine, repositories }) => (
+                      <li key={machine.id} className="flex gap-x-3 text-sm">
+                        {several && (
+                          <span className="w-20 shrink-0 truncate">
+                            {machine.name}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <Repositories repositories={repositories} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               );
             })}

@@ -32,11 +32,49 @@ type Original struct {
 	ResumeDir   string
 }
 
+// Resumable is where a copy of the conversation can start from.
+type Resumable struct {
+	Profile string
+	Dir     string
+	// Sharing holds the profiles that reach the conversation when nothing tells which one runs it.
+	Sharing []string
+}
+
+func (l Lister) Resumable(ctx context.Context, sessionID string) (Resumable, error) {
+	found, err := l.onSession(ctx, sessionID)
+	if err != nil {
+		return Resumable{}, err
+	}
+	from, err := l.resumable(found)
+	if !errors.Is(err, ErrNotResumable) {
+		return from, err
+	}
+	sharing, err := l.sharing(found.profileDir)
+	if err != nil {
+		return Resumable{}, err
+	}
+	from = Resumable{Profile: profileName(found.profileDir)}
+	for _, dir := range sharing {
+		from.Sharing = append(from.Sharing, profileName(dir))
+	}
+	from.Dir, err = resumeDir(newestTranscript(found.profileDir, sessionID), found.Cwd)
+	return from, err
+}
+
+func (l Lister) resumable(found openRecord) (Resumable, error) {
+	profileDir, err := l.profileOf(found.profileDir, found.SessionID)
+	if err != nil {
+		return Resumable{}, err
+	}
+	dir, err := resumeDir(newestTranscript(profileDir, found.SessionID), found.Cwd)
+	return Resumable{Profile: profileName(profileDir), Dir: dir}, err
+}
+
 // Several processes can be on the same session.
-func (l Lister) Original(ctx context.Context, sessionID string) (Original, error) {
+func (l Lister) onSession(ctx context.Context, sessionID string) (openRecord, error) {
 	open, err := l.open(ctx)
 	if err != nil {
-		return Original{}, err
+		return openRecord{}, err
 	}
 	var found *openRecord
 	for i, r := range open {
@@ -49,7 +87,15 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 		}
 	}
 	if found == nil {
-		return Original{}, ErrNotOpen
+		return openRecord{}, ErrNotOpen
+	}
+	return *found, nil
+}
+
+func (l Lister) Original(ctx context.Context, sessionID string) (Original, error) {
+	found, err := l.onSession(ctx, sessionID)
+	if err != nil {
+		return Original{}, err
 	}
 	original := Original{
 		ID:          sessionID,
@@ -63,15 +109,11 @@ func (l Lister) Original(ctx context.Context, sessionID string) (Original, error
 	if original.TerminalID != "" {
 		return original, nil
 	}
-	profileDir, err := l.profileOf(found.profileDir, sessionID)
+	from, err := l.resumable(found)
 	if err != nil {
 		return Original{}, err
 	}
-	original.Profile = profileName(profileDir)
-	original.ResumeDir, err = resumeDir(newestTranscript(profileDir, sessionID), found.Cwd)
-	if err != nil {
-		return Original{}, err
-	}
+	original.Profile, original.ResumeDir = from.Profile, from.Dir
 	return original, nil
 }
 

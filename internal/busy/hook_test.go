@@ -154,6 +154,23 @@ func TestSessionIsNotSentOnWithoutATrace(t *testing.T) {
 	}
 }
 
+func TestAQuestionComesBackAfterALongAbsence(t *testing.T) {
+	keeper := Beside(filepath.Join(t.TempDir(), "agent.json"))
+	entries := []Entry{{Kind: KindQuestion, Session: "s1", Detail: "Which colour?"}}
+	for range journalShown + 20 {
+		entries = append(entries, Entry{Kind: KindHeld, Session: "s2", Detail: "git push"})
+	}
+	for _, e := range entries {
+		if err := keeper.Record(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answer, err := keeper.Back(Event{Name: "UserPromptSubmit", Session: "s1"}, time.Now())
+	if text, _ := json.Marshal(answer); err != nil || !strings.Contains(string(text), "Which colour?") {
+		t.Errorf("got %s, %v", text, err)
+	}
+}
+
 func TestQuestionsComeBackOnce(t *testing.T) {
 	keeper := Beside(filepath.Join(t.TempDir(), "agent.json"))
 	now := time.Now()

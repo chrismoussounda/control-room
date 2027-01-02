@@ -9,7 +9,7 @@ import { SendButton } from "./send-button";
 export function AsidePanel({ aside }: { aside: ReturnType<typeof useAside> }) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
-  const { exchanges, isAnswering } = aside;
+  const { exchanges, isAnswering, asking, failure } = aside;
 
   return (
     <Dialog.Root
@@ -48,8 +48,25 @@ export function AsidePanel({ aside }: { aside: ReturnType<typeof useAside> }) {
                   )}
                 </li>
               ))}
+              {(asking ?? failure) && (
+                <li className="py-4">
+                  <p className="font-semibold break-words whitespace-pre-line">
+                    {asking ?? failure?.question}
+                  </p>
+                  <p
+                    role={asking ? "status" : "alert"}
+                    className="pt-2 text-muted-foreground"
+                  >
+                    {t(
+                      asking
+                        ? "conversation.aside.answering"
+                        : `conversation.aside.${failure?.why ?? "failed"}`,
+                    )}
+                  </p>
+                </li>
+              )}
             </ol>
-            {exchanges.length === 0 && (
+            {exchanges.length === 0 && !asking && !failure && (
               <p className="py-4 text-muted-foreground">
                 {t("conversation.aside.about")}
               </p>
@@ -61,8 +78,7 @@ export function AsidePanel({ aside }: { aside: ReturnType<typeof useAside> }) {
             onSubmit={(event) => {
               event.preventDefault();
               if (!text.trim() || isAnswering) return;
-              aside.ask(text.trim());
-              setText("");
+              if (aside.ask(text.trim())) setText("");
             }}
           >
             <textarea

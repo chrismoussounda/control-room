@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { PageHead } from "@/components/layout/page-head";
 import { useConfirmClose } from "@/hooks/use-confirm-close";
 import { useTerminalStream } from "@/hooks/use-terminal-stream";
 import { useTerminalSession } from "@/hooks/use-terminal-session";
@@ -28,20 +29,21 @@ export function TerminalScreen({
 
   return (
     <section className="flex flex-1 flex-col">
-      <div className="flex flex-wrap items-baseline gap-x-4 border-b border-rule">
-        <Link to="/" className={cn(control, "py-3 text-muted-foreground")}>
-          {t("terminals.back")}
-        </Link>
-        <h1 className="min-w-0 font-heading text-lg font-semibold break-words">
-          {terminal?.title ?? t("terminals.one")}
-        </h1>
-        <p role="status" className="ml-auto text-sm text-muted-foreground">
-          {missing || state === "gone"
-            ? t("terminals.missing")
-            : state === "exited"
-              ? t("terminals.exited", { code: exitCode ?? 0 })
-              : t(`terminals.state.${state}`)}
-        </p>
+      <PageHead
+        back={t("terminals.back")}
+        oneLine
+        sticky={false}
+        title={terminal?.title ?? t("terminals.one")}
+        note={
+          <p role="status" className="truncate text-sm text-muted-foreground">
+            {missing || state === "gone"
+              ? t("terminals.missing")
+              : state === "exited"
+                ? t("terminals.exited", { code: exitCode ?? 0 })
+                : t(`terminals.state.${state}`)}
+          </p>
+        }
+      >
         {session && (
           <Link
             to="/machines/$machineId/sessions/$id"
@@ -66,7 +68,7 @@ export function TerminalScreen({
             {closing.armed ? t("terminals.confirmClose") : t("terminals.close")}
           </button>
         )}
-      </div>
+      </PageHead>
       <div className="relative -mx-4 min-h-64 flex-1 bg-terminal md:mx-0 md:my-3">
         <div
           ref={containerRef}

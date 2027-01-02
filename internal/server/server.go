@@ -38,6 +38,7 @@ type Deps struct {
 	Turns     TurnBook
 	Approvals ApprovalBook
 	Questions QuestionBook
+	Aside     SideQuestions
 	Checks    CheckResults
 	Browser   SharedBrowser
 	Commands  CommandBook
@@ -81,6 +82,7 @@ func API(deps Deps) http.Handler {
 	turnRoutes(mux, deps)
 	approvalRoutes(mux, deps)
 	questionRoutes(mux, deps)
+	asideRoutes(mux, deps)
 	browserRoutes(mux, deps)
 	commandRoutes(mux, deps)
 	incomingRoutes(mux, deps)

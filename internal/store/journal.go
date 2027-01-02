@@ -17,6 +17,7 @@ const (
 	KindApprovalYes     = "approval_yes"
 	KindApprovalNo      = "approval_no"
 	KindMessageSent     = "message_sent"
+	KindFileSent        = "file_sent"
 
 	journalKept = 5000
 )

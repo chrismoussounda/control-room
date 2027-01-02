@@ -41,9 +41,11 @@ const (
 	now       = "now"
 	// Ctrl+X Ctrl+S: Ctrl+Enter reaches a program in few terminals.
 	sendNow = "\x18\x13"
+	// Ctrl+B sends the command under way to the background.
+	background = "\x02"
 )
 
-var choices = map[string]string{"1": "1", "2": "2", "3": "3", "4": "4", "enter": enter, interrupt: escape, now: sendNow}
+var choices = map[string]string{"1": "1", "2": "2", "3": "3", "4": "4", "enter": enter, interrupt: escape, now: sendNow, "background": background}
 
 const (
 	// Ctrl+U takes one line, then the line break before it.
@@ -65,7 +67,6 @@ type Service struct {
 	Find   func(ctx context.Context, sessionID string) (session.Original, error)
 	Type   func(terminalID string, input []byte) error
 	Screen func(terminalID string) ([]string, error)
-	Grow   func(terminalID string, cols, rows int) error
 
 	Patience time.Duration
 
@@ -149,7 +150,8 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	if err != nil {
 		return err
 	}
-	if choice == escape || choice == sendNow {
+	ofWork := choice == escape || choice == sendNow || choice == background
+	if ofWork {
 		// On a session at rest, Escape twice opens the rewind menu.
 		if held.Status != session.StatusBusy || !held.StatusSince.Equal(since) {
 			return ErrNotAtWork
@@ -157,12 +159,10 @@ func (s *Service) choose(ctx context.Context, d *desk, sessionID, choice string,
 	} else if !held.StatusSince.Equal(since) || !s.accepts(held, choice) {
 		return ErrAnswered
 	}
-	if choice == escape || choice == sendNow {
-		if err := s.leaveAside(ctx, held); err != nil {
-			return err
-		}
+	if err := s.leaveAside(ctx, held); err != nil {
+		return err
 	}
-	if choice == sendNow {
+	if choice == sendNow || choice == background {
 		return s.Type(held.TerminalID, []byte(choice))
 	}
 	// A second key, from another page, would reach what comes after this one.

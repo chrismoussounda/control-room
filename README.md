@@ -57,11 +57,13 @@ When the shared browser of a machine runs, the first page also lists its spaces.
 bin/agent connect -projects C:/work
 ```
 
-A project is a folder right under it with a `HANDOFF*.md` file, at its top or in `backups`. The page shows the first section of that file whose title says `Open now`, `Read first` or `Next`, so keep one such section at the top; the whole file is one tap away. The pull requests are read with the GitHub CLI (`gh`), signed in on that machine. The agent only reads. With `-only shop,notes` it shows these projects and no other, for a hub that must not get the rest. `autostart on` takes the same flags.
+A project is a folder right under it with a `HANDOFF*.md` file, at its top or in `backups`. The page shows the first section of that file whose title says `Open now`, `Read first` or `Next`, so keep one such section at the top; the whole file is one tap away. The pull requests are read with the GitHub CLI (`gh`), signed in on that machine. The agent only reads. With `-only shop,notes` it shows these projects and no other, for a hub that must not get the rest. `autostart on` takes the same flags. **Files** opens the folder of the project, to read, download or send a file of up to 7 MB: one that is already there is never replaced, and names that usually hold secrets, such as `.env` or `*.key`, are not shown.
 
 The name of a session opens its conversation, which follows what is said while the page is open; long texts are shortened, with **Show all** to read the rest, up to 512 KB. Pictures typed or read there show as thumbnails that open full screen. Each tool call shows what it did in a few lines and opens on the rest: a command with its output, an edit as a diff, a checklist. While the session works, a line at the end tells what it is doing, for how long and with how many output tokens; Claude Code writes its transcript block by block, so an answer appears one block at a time. A session opened by hand can only be read there until **Take over** moves it: the agent ends the original Claude process, leaves the programs it had started alone, and goes on with the same session in a terminal of its own, while the page stays on the conversation. A session at work or waiting for an answer asks for a second press, since what it is doing, or its question, is cut; Claude is then told to go on, or to ask again.
 
 The conversation of a session that runs in a terminal of the agent has a message box at its foot. What was left in the field of the terminal is dropped when a message is sent. A message shows as soon as it is sent, marked as on its way until Claude has it. One sent while Claude works is read as soon as it can be, and a button beside it interrupts what Claude is doing. When the session asks a question that the conversation shows, its options and Enter take the place of the box, with a field for an answer in your own words; the agent refuses an answer meant for an earlier question, and a message while a question is open. A permission, whose choices only the terminal shows, several questions asked at once, a question that is not in the conversation yet, and what a command such as `/context` prints, are read in the terminal, one link away in both directions.
+
+**Side question**, or `/btw` in the message box, asks Claude something apart from the work, on any open session: a copy of the conversation answers, without tools, and the session never knows. It uses the plan as a message does.
 
 The Machines page turns on notifications for the device it is opened on: the hub sends one when a session still waits after ten seconds, and a tap opens its terminal, or its conversation if it runs in none. The page can be installed as an app from the browser's menu. When the hub comes back with another version, the page offers to reload.
 
@@ -114,6 +116,38 @@ With this hook in the `settings.json` of every profile folder, the questions of 
 ```
 
 The question stays in the terminal too, and the first answer counts. Put the hook in only once the agent has the command.
+
+## Rules of a project
+
+`rules.json`, beside the config of the agent, lists the rules each repository follows:
+
+```json
+{
+  "projects": {
+    "owner/repository": {
+      "rules": ["one-open-pull-request", "no-force-push", "no-ai-trailer"],
+      "block": false
+    }
+  }
+}
+```
+
+With this hook in the `settings.json` of every profile folder, each command is checked before it runs. The session and the user are warned, or the command is refused when `block` is true:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "C:/path/to/bin/agent.exe rules-hook" }]
+      }
+    ]
+  }
+}
+```
+
+A repository that is not in the list is left alone.
 
 ## Heavy jobs
 

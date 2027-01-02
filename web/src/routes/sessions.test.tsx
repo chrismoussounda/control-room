@@ -274,25 +274,28 @@ it("asks a side question apart from the conversation", async () => {
   });
   const asked: unknown[] = [];
   let looks = 0;
-  let closed = 0;
+  let exchanges: Record<string, string>[] = [];
   server.use(
     http.get("*/api/machines/m1/sessions/a/commands", () =>
       HttpResponse.json({ commands: [] }),
     ),
     http.post("*/api/machines/m1/sessions/a/aside", async ({ request }) => {
       asked.push(await request.json());
-      return new HttpResponse(null, { status: 204 });
+      const one = { id: "x", question: "How many?" };
+      exchanges = [{ ...one, state: "answering", answer: "" }];
+      return HttpResponse.json(exchanges[0]);
     }),
-    http.get("*/api/machines/m1/sessions/a/aside", () =>
-      HttpResponse.json(
-        ++looks < 2
-          ? { state: "answering", answer: "" }
-          : { state: "done", answer: "It is **42**." },
-      ),
-    ),
-    http.delete("*/api/machines/m1/sessions/a/aside", () => {
-      closed++;
-      return new HttpResponse(null, { status: 204 });
+    http.get("*/api/machines/m1/sessions/a/aside", () => {
+      if (exchanges.length > 0 && ++looks > 1)
+        exchanges = [
+          {
+            id: "x",
+            question: "How many?",
+            state: "done",
+            answer: "It is **42**.",
+          },
+        ];
+      return HttpResponse.json({ exchanges });
     }),
   );
   renderApp("/machines/m1/sessions/a");
@@ -311,9 +314,22 @@ it("asks a side question apart from the conversation", async () => {
   await userEvent.click(
     within(panel).getByRole("button", { name: "Close the side questions" }),
   );
-  await waitFor(() => expect(closed).toBe(1));
   await userEvent.click(screen.getByRole("button", { name: "Side question" }));
   expect(await screen.findByText("How many?")).toBeInTheDocument();
+});
+
+it("offers a side question on a session opened by hand", async () => {
+  sessionAnswers((query) => (query.has("after") ? nothingNew : latest), {
+    status: "busy",
+  });
+  renderApp("/machines/m1/sessions/a");
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Side question" }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Side questions" }),
+  ).toBeVisible();
 });
 
 it("shows each question with its answer", async () => {
@@ -1082,6 +1098,42 @@ it("shows what a busy session is doing, since when and with how many tokens", as
   expect(work).toHaveTextContent(/2m \ds/);
   expect(work).toHaveTextContent("1.2K tokens");
   expect(screen.queryByText("No result yet")).not.toBeInTheDocument();
+});
+
+it("tells how long the command runs and sends it to the background", async () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const page = toolPage(
+    { kind: "user", text: "Go", at: ago(125_000), opensTurn: true },
+    {
+      kind: "tool",
+      at: ago(31_000),
+      toolId: "1",
+      tool: "Bash",
+      input: [{ name: "command", value: "sleep 200" }],
+    },
+  );
+  sessionAnswers((query) => (query.has("after") ? nothingNew : page), {
+    statusSince: ago(125_000),
+    terminalId: "t1",
+  });
+  const sent: unknown[] = [];
+  server.use(
+    http.post("*/api/machines/m1/sessions/a/reply", async ({ request }) => {
+      sent.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderApp("/machines/m1/sessions/a");
+
+  const work = await screen.findByRole("group", { name: "Work under way" });
+  await waitFor(() => expect(work).toHaveTextContent(/sleep 200\s*3\ds/));
+  expect(work).toHaveTextContent(/Turn 2m \ds/);
+  await userEvent.click(
+    within(work).getByRole("button", { name: "Run in the background" }),
+  );
+  await waitFor(() =>
+    expect(sent).toEqual([expect.objectContaining({ choice: "background" })]),
+  );
 });
 
 it("ends a turn with its length and shows no work once the session is idle", async () => {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -65,12 +66,15 @@ func address(m Message) string { return "regie:" + m.From + "/" + m.ID }
 var unsafeInName = strings.NewReplacer(`"`, "", "<", "", ">", "", "\n", " ", "\r", " ")
 
 // Seen in Claude Code 2.1.358; its docs only give the auth line.
+// A message could otherwise close its envelope and go on as the user or as Claude Code.
+var envelope = regexp.MustCompile(`(?i)<(\s*/?\s*(?:cross-session-message|system-reminder|task-notification))`)
+
 func frames(key string, m Message) []byte {
 	mode := ""
 	if m.Bypass {
 		mode = ` from-mode="bypass"`
 	}
-	text := m.Text
+	text := envelope.ReplaceAllString(m.Text, "&lt;$1")
 	if m.Answer != "" {
 		text += "\n\n(To answer, run: " + m.Answer + ")"
 	}

@@ -356,16 +356,6 @@ func (t *Terminal) Resize(cols, rows int) error {
 	return nil
 }
 
-func (t *Terminal) Grow(cols, rows int) error {
-	t.sizeMu.Lock()
-	had := [2]int{t.cols, t.rows}
-	t.sizeMu.Unlock()
-	if had[0] >= cols && had[1] >= rows {
-		return nil
-	}
-	return t.Resize(max(cols, had[0]), max(rows, had[1]))
-}
-
 func (t *Terminal) closePty() {
 	t.sizeMu.Lock()
 	defer t.sizeMu.Unlock()

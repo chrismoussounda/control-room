@@ -14,7 +14,7 @@ import (
 const incomingLimit = 1 << 20
 
 type MessageTaker interface {
-	Take(ctx context.Context, in message.Incoming) error
+	Take(ctx context.Context, in message.Incoming) (sessionID string, err error)
 }
 
 func incomingRoutes(mux *http.ServeMux, deps Deps) {
@@ -24,9 +24,9 @@ func incomingRoutes(mux *http.ServeMux, deps Deps) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the body is not a message"})
 			return
 		}
-		err := deps.Incoming.Take(r.Context(), in)
+		to, err := deps.Incoming.Take(r.Context(), in)
 		if err == nil {
-			w.WriteHeader(http.StatusNoContent)
+			writeJSON(w, http.StatusOK, map[string]string{"to": to})
 			return
 		}
 		status, text := incomingStatus(err), err.Error()
@@ -48,7 +48,7 @@ func incomingStatus(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, session.ErrNotOpen):
 		return http.StatusNotFound
-	case errors.Is(err, session.ErrNoInbox):
+	case errors.Is(err, session.ErrNoInbox), errors.Is(err, session.ErrSeveral):
 		return http.StatusConflict
 	case errors.Is(err, message.ErrTooMany):
 		return http.StatusTooManyRequests

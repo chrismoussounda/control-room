@@ -116,6 +116,8 @@ func Bypasses(transcript string) bool {
 	return false
 }
 
+var ErrSeveral = errors.New("several sessions have this name")
+
 func Named(sessions []Session, nameOrID string) (Session, error) {
 	var found []Session
 	for _, s := range sessions {
@@ -136,5 +138,5 @@ func Named(sessions []Session, nameOrID string) (Session, error) {
 	for i, s := range found {
 		ids[i] = s.ID
 	}
-	return Session{}, fmt.Errorf("%d sessions have this name, give the id of one: %s", len(found), strings.Join(ids, ", "))
+	return Session{}, fmt.Errorf("%w, give the id of one: %s", ErrSeveral, strings.Join(ids, ", "))
 }

@@ -1,18 +1,15 @@
 import { z } from "zod";
 
-export const asideSchema = z.object({
-  state: z.enum(["answering", "done", "stopped"]),
+const exchangeSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  state: z.enum(["answering", "done", "failed"]),
   answer: z.string(),
 });
 
-export type Aside = z.infer<typeof asideSchema>;
+export const asideSchema = z.object({ exchanges: z.array(exchangeSchema) });
 
-export interface AsideExchange {
-  id: number;
-  question: string;
-  state: Aside["state"] | "failed";
-  answer: string;
-}
+export type AsideExchange = z.infer<typeof exchangeSchema>;
 
 export function asideTyped(draft: string): string | undefined {
   const found = /^\/btw(?:\s+(.*))?$/s.exec(draft.trim());

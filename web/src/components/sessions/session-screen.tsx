@@ -3,6 +3,7 @@ import { ArrowDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAside } from "@/hooks/use-aside";
 import { useAsked } from "@/hooks/use-asked";
 import { useOpenDialog } from "@/hooks/use-open-dialog";
 import { useSession } from "@/hooks/use-session";
@@ -14,8 +15,10 @@ import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
 import { useTakeOver } from "@/hooks/use-take-over";
 import { cn } from "@/lib/utils";
 import { answerableQuestion, requestIsUnseen, workUnderWay } from "@/lib/turn";
+import { AsidePanel } from "./aside-panel";
 import { MessageList } from "./message-list";
 import { OpenDialog } from "./open-dialog";
+import { PageHead } from "@/components/layout/page-head";
 import { QuestionForm } from "./question-form";
 import { ReplyBar } from "./reply-bar";
 import { SentMessages } from "./sent-messages";
@@ -40,6 +43,7 @@ export function SessionScreen({
   const { dialog, ...answering } = useOpenDialog(machineId, session);
   const form = useAsked(machineId, session);
   const { asked } = form;
+  const aside = useAside(machineId, id);
   const work = workUnderWay(session, messages.conversation, messages.entries);
   const sent = useSentMessages(
     machineId,
@@ -58,31 +62,34 @@ export function SessionScreen({
   const unseenRequest =
     waiting && requestIsUnseen(messages.conversation, messages.entries);
   const terminalId = session?.terminalId ?? takeOver.startingIn;
+  const hasReplyBar = Boolean(
+    session?.terminalId && session.status && !dialog && !asked,
+  );
 
   return (
     <section className="flex flex-1 flex-col [overflow-anchor:none]">
-      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-baseline gap-x-4 border-b border-rule bg-background px-4 md:mx-0 md:px-0">
-        <Link to="/" className={cn(control, "text-muted-foreground")}>
-          {t("terminals.back")}
-        </Link>
-        <h1 className="order-last min-w-0 basis-full truncate pb-2 font-heading text-lg font-semibold md:order-none md:flex-1 md:basis-0 md:pb-0">
-          {session?.name || t("conversation.one")}
-        </h1>
-        <p
-          role="status"
-          className={cn(
-            "ml-auto text-sm md:ml-0",
-            waiting ? "font-semibold text-primary" : "text-muted-foreground",
-          )}
-        >
-          {takeOver.startingIn
-            ? t("conversation.takingOver")
-            : session
-              ? statusLabel(session.status)
-              : offline
-                ? t("conversation.offline")
-                : ended && t("conversation.ended")}
-        </p>
+      <PageHead
+        back={t("terminals.back")}
+        oneLine
+        title={session?.name || t("conversation.one")}
+        note={
+          <p
+            role="status"
+            className={cn(
+              "truncate text-sm",
+              waiting ? "font-semibold text-primary" : "text-muted-foreground",
+            )}
+          >
+            {takeOver.startingIn
+              ? t("conversation.takingOver")
+              : session
+                ? statusLabel(session.status)
+                : offline
+                  ? t("conversation.offline")
+                  : ended && t("conversation.ended")}
+          </p>
+        }
+      >
         {terminalId && (
           <Link
             to="/machines/$machineId/terminals/$id"
@@ -115,11 +122,14 @@ export function SessionScreen({
         {session && (
           <SharedWork
             notes={sharedWork(machineId, session)}
-            className="order-last basis-full pb-2"
+            className="basis-full pb-2 pl-3"
           />
         )}
         {(takeOver.armed || takeOver.failure) && (
-          <p role="alert" className="basis-full pb-2 text-sm text-destructive">
+          <p
+            role="alert"
+            className="basis-full pb-2 pl-3 text-sm text-destructive"
+          >
             {t(
               takeOver.failure && !takeOver.armed
                 ? `conversation.takeOverFailure.${takeOver.failure}`
@@ -129,7 +139,7 @@ export function SessionScreen({
             )}
           </p>
         )}
-      </div>
+      </PageHead>
 
       {messages.hasOlder && (
         <Button
@@ -176,7 +186,7 @@ export function SessionScreen({
         />
       )}
       <SentMessages sent={sent} />
-      {work && <WorkLine work={work} folder={session?.cwd ?? ""} />}
+      {work && <WorkLine work={work} machineId={machineId} session={session} />}
       {messages.failed && !messages.unwritten && (
         <p role="alert" className="pb-4 text-sm text-destructive">
           {t("conversation.failed")}
@@ -219,8 +229,9 @@ export function SessionScreen({
             {t("conversation.newest")}
           </Button>
         )}
-        {session?.terminalId && session.status && !dialog && !asked && (
+        {session?.terminalId && hasReplyBar && (
           <ReplyBar
+            aside={aside}
             machineId={machineId}
             session={session}
             terminalId={session.terminalId}
@@ -233,6 +244,16 @@ export function SessionScreen({
           />
         )}
       </div>
+      {session && !hasReplyBar && (
+        <button
+          type="button"
+          className="min-h-11 self-end text-sm text-muted-foreground underline underline-offset-4"
+          onClick={aside.show}
+        >
+          {t("conversation.aside.open")}
+        </button>
+      )}
+      <AsidePanel aside={aside} />
     </section>
   );
 }

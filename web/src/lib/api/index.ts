@@ -5,6 +5,7 @@ export { browserApi } from "./browser";
 export { busyApi } from "./busy";
 export { channelApi } from "./channel";
 export { ApiError } from "./errors";
+export { filesApi, type FilePlace } from "./files";
 export { jobsApi } from "./jobs";
 export { journalApi } from "./journal";
 export { machinesApi } from "./machines";

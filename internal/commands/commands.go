@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/git"
+	"github.com/chrismoussounda/control-room/internal/proc"
 	"github.com/chrismoussounda/control-room/internal/session"
 	"github.com/chrismoussounda/control-room/internal/terminal"
 )
@@ -39,10 +40,11 @@ type Book struct {
 	Ask      func(ctx context.Context, spec terminal.Spec) (io.Reader, error)
 
 	mu   sync.Mutex
-	held map[string]answer
+	held map[string]*answer
 }
 
 type answer struct {
+	mu   sync.Mutex
 	at   time.Time
 	list []Command
 }
@@ -56,11 +58,11 @@ func (b *Book) Of(ctx context.Context, sessionID string) ([]Command, error) {
 	if err != nil {
 		return nil, err
 	}
+	had := b.heldFor(found.Profile + "\n" + found.Cwd)
 	// Several questions at once would each start a Claude Code.
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	key := found.Profile + "\n" + found.Cwd
-	if had, known := b.held[key]; known && time.Since(had.at) < kept {
+	had.mu.Lock()
+	defer had.mu.Unlock()
+	if time.Since(had.at) < kept {
 		return had.list, nil
 	}
 	spec, err := b.Spec(terminal.Request{Kind: terminal.KindClaude, Profile: found.Profile, Cwd: found.Cwd})
@@ -77,11 +79,20 @@ func (b *Book) Of(ctx context.Context, sessionID string) ([]Command, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b.held == nil {
-		b.held = map[string]answer{}
-	}
-	b.held[key] = answer{time.Now(), list}
+	had.at, had.list = time.Now(), list
 	return list, nil
+}
+
+func (b *Book) heldFor(key string) *answer {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.held == nil {
+		b.held = map[string]*answer{}
+	}
+	if b.held[key] == nil {
+		b.held[key] = &answer{}
+	}
+	return b.held[key]
 }
 
 func read(output io.Reader) ([]Command, error) {
@@ -130,6 +141,9 @@ func AskClaude(ctx context.Context, spec terminal.Spec) (io.Reader, error) {
 	cmd.Dir, cmd.Env, cmd.Stdin = spec.Dir, spec.Env, strings.NewReader(question)
 	var output strings.Builder
 	cmd.Stdout = &output
+	// What Claude Code started can outlive it and hold its output.
+	proc.EndTree(cmd)
+	cmd.WaitDelay = time.Second
 	if err := cmd.Run(); err != nil && output.Len() == 0 {
 		return nil, err
 	}

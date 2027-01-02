@@ -34,32 +34,49 @@ var (
 
 // A net under the rules of the sessions and no wall: a script that does it goes through.
 func reservedForUser(text string, powershell bool) bool {
-	return slices.ContainsFunc(commandsIn(text, powershell), reserved)
+	return AnyCommand(text, powershell, reserved)
 }
 
-func reserved(words []string) bool {
+type Judge func(name string, args []string) bool
+
+// AnyCommand also judges what a wrapper, a shell or find starts.
+func AnyCommand(text string, powershell bool, judge Judge) bool {
+	return slices.ContainsFunc(commandsIn(text, powershell), judge.words)
+}
+
+func (judge Judge) words(words []string) bool {
 	words = afterAssignments(words)
 	if len(words) == 0 {
 		return false
 	}
 	name, args := program(words[0]), words[1:]
 	if withValue, wraps := wrappers[name]; wraps {
-		return wrapped(name, args, withValue)
+		return judge.wrapped(name, args, withValue)
 	}
 	switch {
 	case slices.Contains(shells, name):
-		return shellReserved(name, args)
+		return judge.shell(name, args)
 	case slices.Contains(evaluators, name):
-		return reservedForUser(strings.Join(args, " "), name != "eval")
+		return AnyCommand(strings.Join(args, " "), name != "eval", judge)
 	case slices.Contains(starters, name):
 		values := slices.DeleteFunc(slices.Clone(args), func(arg string) bool { return strings.HasPrefix(arg, "-") })
-		return reserved(strings.Fields(strings.ReplaceAll(strings.Join(values, " "), ",", " ")))
+		return judge.words(strings.Fields(strings.ReplaceAll(strings.Join(values, " "), ",", " ")))
+	case name == "find" && judge.find(args):
+		return true
+	case slices.Contains(packagers, name) && judge.packager(args):
+		return true
+	}
+	return judge(name, args)
+}
+
+func reserved(name string, args []string) bool {
+	switch {
 	case name == "git":
 		return gitReserved(args)
 	case name == "gh":
 		return ghReserved(args)
 	case name == "find":
-		return findReserved(args)
+		return slices.Contains(args, "-delete")
 	case slices.Contains(deleters, name):
 		return true
 	case slices.Contains(packagers, name):
@@ -100,7 +117,7 @@ func program(word string) string {
 	return extension.ReplaceAllString(word[strings.LastIndexAny(word, `/\`)+1:], "")
 }
 
-func wrapped(name string, args, withValue []string) bool {
+func (judge Judge) wrapped(name string, args, withValue []string) bool {
 	if name == "command" && containsAny(args[:min(1, len(args))], "-v", "-V") {
 		return false
 	}
@@ -108,25 +125,22 @@ func wrapped(name string, args, withValue []string) bool {
 	if name == "timeout" && len(args) > 0 {
 		args = args[1:]
 	}
-	return reserved(args)
+	return judge.words(args)
 }
 
-func shellReserved(name string, args []string) bool {
+func (judge Judge) shell(name string, args []string) bool {
 	run := slices.IndexFunc(args, func(arg string) bool { return runsText.MatchString(strings.ToLower(arg)) })
 	if run < 0 || run+1 == len(args) {
 		return false
 	}
 	if slices.Contains(posixShells, name) {
-		return reservedForUser(args[run+1], false)
+		return AnyCommand(args[run+1], false, judge)
 	}
-	return reservedForUser(strings.Join(args[run+1:], " "), true)
+	return AnyCommand(strings.Join(args[run+1:], " "), true, judge)
 }
 
-func findReserved(args []string) bool {
+func (judge Judge) find(args []string) bool {
 	for i := 0; i < len(args); i++ {
-		if args[i] == "-delete" {
-			return true
-		}
 		if !slices.Contains([]string{"-exec", "-execdir", "-ok", "-okdir"}, args[i]) {
 			continue
 		}
@@ -134,7 +148,7 @@ func findReserved(args []string) bool {
 		if end := slices.IndexFunc(run, func(arg string) bool { return arg == ";" || arg == "+" }); end >= 0 {
 			run = run[:end]
 		}
-		if reserved(run) {
+		if judge.words(run) {
 			return true
 		}
 		i += len(run)
@@ -142,17 +156,18 @@ func findReserved(args []string) bool {
 	return false
 }
 
-func packagerReserved(args []string) bool {
+func (judge Judge) packager(args []string) bool {
 	rest := afterOptions(args, packageOptions...)
 	if len(rest) == 0 {
 		return false
 	}
 	if containsAny(rest[:1], "dlx", "exec", "x") {
-		return reserved(afterOptions(rest[1:], packageOptions...))
+		return judge.words(afterOptions(rest[1:], packageOptions...))
 	}
-	if slices.Contains(deployers, program(rest[0])) {
-		return reserved(rest)
-	}
+	return slices.Contains(deployers, program(rest[0])) && judge.words(rest)
+}
+
+func packagerReserved(args []string) bool {
 	return slices.Contains(args, "publish") && !slices.Contains(args, "run")
 }
 

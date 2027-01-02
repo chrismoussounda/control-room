@@ -53,6 +53,8 @@ func TestSend(t *testing.T) {
 		{"an interrupt", []session.Original{busy}, Request{Choice: interrupt, Since: since}, []string{"\x1b"}, nil},
 		{"the waiting messages at once", []session.Original{busy}, Request{Choice: now, Since: since}, []string{"\x18\x13"}, nil},
 		{"the waiting messages at rest", []session.Original{idle}, Request{Choice: now, Since: since}, nil, ErrNotAtWork},
+		{"a command sent to the background", []session.Original{busy}, Request{Choice: "background", Since: since}, []string{"\x02"}, nil},
+		{"nothing to send to the background", []session.Original{idle}, Request{Choice: "background", Since: since}, nil, ErrNotAtWork},
 		{"an interrupt of earlier work", []session.Original{busy}, Request{Choice: interrupt, Since: since.Add(-time.Second)}, nil, ErrNotAtWork},
 		{"an interrupt at rest", []session.Original{idle}, Request{Choice: interrupt, Since: since}, nil, ErrNotAtWork},
 		{"an interrupt under a question", []session.Original{waiting}, Request{Choice: interrupt, Since: since}, nil, ErrNotAtWork},

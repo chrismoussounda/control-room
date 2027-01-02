@@ -1,54 +1,49 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { sessionsApi } from "@/lib/api";
-import { useAsideStore } from "@/stores/asides";
-import type { AsideExchange } from "@/lib/aside-schema";
+import { ApiError, sessionsApi } from "@/lib/api";
+import { queryKeys } from "@/lib/query-keys";
 
 const lookEvery = 1_000;
-const longestAnswer = 180_000;
-const none: AsideExchange[] = [];
-
-const wait = (time: number) =>
-  new Promise((resolve) => setTimeout(resolve, time));
 
 export function useAside(machine: string, session: string) {
-  const key = `${machine}/${session}`;
-  const exchanges = useAsideStore((state) => state.exchanges[key] ?? none);
-  const { add, settle } = useAsideStore.getState();
+  const client = useQueryClient();
+  const queryKey = queryKeys.asides(machine, session);
   const [open, setOpen] = useState(false);
-
+  const { data: exchanges = [] } = useQuery({
+    queryKey,
+    queryFn: () => sessionsApi.asides({ machine, session }),
+    enabled: ({ state }) => open || state.data?.at(-1)?.state === "answering",
+    refetchInterval: ({ state }) =>
+      state.data?.at(-1)?.state === "answering" ? lookEvery : false,
+  });
   const ask = useMutation({
-    mutationFn: async ({ question }: { id: number; question: string }) => {
-      await sessionsApi.ask({ machine, session, question });
-      for (const since = Date.now(); Date.now() - since < longestAnswer;) {
-        await wait(lookEvery);
-        const aside = await sessionsApi.aside({ machine, session });
-        if (aside.state !== "answering") return aside;
-      }
-      throw new Error("no answer in time");
-    },
-    onMutate: ({ id, question }) =>
-      add(key, { id, question, state: "answering", answer: "" }),
-    onSuccess: (aside, { id }) => settle(key, id, aside),
-    onError: (_, { id }) => settle(key, id, { state: "failed" }),
+    mutationFn: (question: string) =>
+      sessionsApi.ask({ machine, session, question }),
+    onSettled: () => client.invalidateQueries({ queryKey }),
   });
-  const close = useMutation({
-    mutationFn: () => sessionsApi.closeAside({ machine, session }),
-  });
-  const isAnswering = exchanges.at(-1)?.state === "answering";
+  const isAnswering = ask.isPending || exchanges.at(-1)?.state === "answering";
 
   return {
     exchanges,
     open,
     isAnswering,
+    asking: ask.isPending ? ask.variables : undefined,
+    failure: ask.isError
+      ? {
+          question: ask.variables,
+          why:
+            ask.error instanceof ApiError && ask.error.status === 409
+              ? ("held" as const)
+              : ("failed" as const),
+        }
+      : undefined,
     show: () => setOpen(true),
+    hide: () => setOpen(false),
     ask(question: string) {
       setOpen(true);
-      if (question && !isAnswering) ask.mutate({ id: Date.now(), question });
-    },
-    hide() {
-      setOpen(false);
-      if (exchanges.length > 0 && !isAnswering) close.mutate();
+      if (isAnswering) return false;
+      if (question) ask.mutate(question);
+      return true;
     },
   };
 }

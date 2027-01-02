@@ -61,10 +61,15 @@ function projectsAnswer({
 }
 
 const session = {
+  profile: "main",
+  pid: 1,
+  contextTokens: 0,
   id: "s1",
   name: "Pay by card",
   cwd: "C:\\work\\shop\\web",
   status: "busy",
+  statusSince: minutesAgo(1),
+  startedAt: minutesAgo(20),
 };
 
 it("shows where each project stands, the last one worked on first", async () => {
@@ -77,6 +82,7 @@ it("shows where each project stands, the last one worked on first", async () => 
     .getAllByRole("link")
     .map((link) => link.textContent);
   expect(names).toEqual(["notes", "shop"]);
+  expect(await within(list).findByText("1 open session")).toBeVisible();
   expect(await within(list).findByText("1 pull request")).toBeVisible();
   expect(within(list).getByText("checks failed")).toBeVisible();
   expect(within(list).getByText("feat/pay")).toBeVisible();
@@ -84,7 +90,7 @@ it("shows where each project stands, the last one worked on first", async () => 
   expect(within(list).getByText("no branch")).toBeVisible();
 });
 
-it("opens a project on what is left to do, then on the whole handoff", async () => {
+it("opens a project on what is left to do, then on the rest of the handoff", async () => {
   hubAnswers();
   projectsAnswer();
   const user = userEvent.setup();
@@ -99,10 +105,53 @@ it("opens a project on what is left to do, then on the whole handoff", async () 
   expect(within(pulls).getAllByRole("link")).toHaveLength(1);
   expect(within(pulls).getByRole("link")).toHaveAttribute("href", pay.url);
 
-  await user.click(
-    screen.getByRole("button", { name: "Read the whole handoff" }),
-  );
+  await user.click(screen.getByText("Rules"));
   expect(screen.getByText("never on Friday")).toBeVisible();
+
+  await user.type(
+    screen.getByRole("searchbox", { name: "Search the handoff" }),
+    "friday",
+  );
+  expect(await screen.findByText("1 part found")).toBeVisible();
+  await user.clear(screen.getByRole("searchbox"));
+  await user.click(screen.getByRole("link", { name: "All projects" }));
+  expect(await screen.findByRole("link", { name: "shop" })).toBeVisible();
+});
+
+it("lists a project of two machines once and switches between them", async () => {
+  hubAnswers({
+    machines: [desk, { ...laptop, online: true }],
+    sessions: { m1: [session] },
+  });
+  projectsAnswer({
+    projects: {
+      m1: [shop],
+      [laptop.id]: [{ ...shop, handoffAt: minutesAgo(3) }],
+    },
+  });
+  server.use(
+    http.get(`*/api/machines/${laptop.id}/projects/shop/handoff`, () =>
+      HttpResponse.json({
+        file: "HANDOFF.md",
+        at: minutesAgo(3),
+        current: { title: "Open now", text: "refund" },
+        whole: "## Open now\n\nrefund",
+      }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp("/projects");
+
+  await user.click(await screen.findByRole("link", { name: "shop" }));
+  expect(await screen.findByText("refund")).toBeVisible();
+  expect(
+    await screen.findByRole("link", { name: /Pay by card/ }),
+  ).toHaveAttribute("href", "/machines/m1/sessions/s1");
+  const places = screen.getByRole("navigation", {
+    name: "Machines of this project",
+  });
+  await user.click(within(places).getByRole("link", { name: /desk/ }));
+  expect(await screen.findByText("pay", { selector: "strong" })).toBeVisible();
 });
 
 it("still shows the projects when GitHub cannot be read", async () => {
@@ -120,6 +169,24 @@ it("still shows the projects when GitHub cannot be read", async () => {
     await screen.findByText("The pull requests could not be read."),
   ).toBeVisible();
   expect(screen.getByRole("link", { name: "shop" })).toBeVisible();
+});
+
+it("keeps an older part that has the title of the current one", async () => {
+  hubAnswers();
+  projectsAnswer({
+    handoff: {
+      file: "HANDOFF.md",
+      at: minutesAgo(1),
+      current: { title: "Open now", text: "new" },
+      whole: "## Open now\nnew\n## Open now\nolder",
+    },
+  });
+  renderApp("/machines/m1/projects/shop");
+
+  const rest = await screen.findByRole("region", {
+    name: "The rest of the handoff",
+  });
+  expect(within(rest).getAllByText("Open now")).toHaveLength(1);
 });
 
 it("says so when a handoff has no part for what is left", async () => {

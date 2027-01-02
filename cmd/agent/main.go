@@ -13,11 +13,13 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/chrismoussounda/control-room/internal/agent"
 	"github.com/chrismoussounda/control-room/internal/approvals"
+	"github.com/chrismoussounda/control-room/internal/aside"
 	"github.com/chrismoussounda/control-room/internal/autostart"
 	"github.com/chrismoussounda/control-room/internal/background"
 	"github.com/chrismoussounda/control-room/internal/browser"
@@ -46,7 +48,7 @@ const (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|question-hook|ask|check|best-profile|message> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: agent [-version] <sessions|serve|enrol|connect|autostart|status-line|busy-hook|run|turn|turn-hook|question-hook|rules-hook|ask|check|best-profile|message> [flags]")
 	}
 	flag.Parse()
 	if *showVersion {
@@ -56,6 +58,16 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	var err error
+	if strings.HasSuffix(flag.Arg(0), "-hook") && os.Getenv(aside.Marker) != "" {
+		if flag.Arg(0) == "aside-hook" {
+			err = json.NewEncoder(os.Stdout).Encode(aside.Refusal())
+		}
+		stop()
+		if err != nil {
+			os.Exit(2)
+		}
+		return
+	}
 	switch flag.Arg(0) {
 	case "sessions":
 		err = printSessions(ctx)
@@ -73,6 +85,8 @@ func main() {
 		err = busyHook(flag.Args()[1:], os.Stdin, os.Stdout)
 	case "run":
 		err = runInTurn(ctx, flag.Args()[1:])
+	case "rules-hook":
+		err = rulesHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "question-hook":
 		err = questionHook(ctx, flag.Args()[1:], os.Stdin, os.Stdout)
 	case "turn-hook":
@@ -252,13 +266,14 @@ func newDeps(ctx context.Context, config string, finder projects.Finder) (deps s
 			return load.Read(lister.Home, open)
 		},
 		Takeover:  &takeover.Service{Find: lister.Original, End: session.End, Launcher: launcher, Terminals: terminals},
-		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen, Grow: terminals.Grow},
+		Reply:     &reply.Service{Find: lister.Original, Type: terminals.Type, Screen: terminals.Screen},
 		Launcher:  launcher,
 		Terminals: terminals,
 		Busy:      busy.Beside(config),
 		Turns:     openBook(config),
 		Approvals: requests,
 		Questions: asked,
+		Aside:     sideQuestions(lister, launcher.Spec),
 		Checks:    openResults(config),
 		Browser:   browser.New(),
 		Commands:  &commands.Book{Sessions: lister.List, Spec: launcher.Spec, Ask: commands.AskClaude},
@@ -336,7 +351,16 @@ func enrol(ctx context.Context, args []string) error {
 func projectFlags(flags *flag.FlagSet) func() projects.Finder {
 	root := flags.String("projects", "", "folder that holds your projects, to show their handoff, branch and pull requests; none without it")
 	only := flags.String("only", "", "names of the only projects to show, separated by commas")
-	return func() projects.Finder { return projects.Finder{Root: *root, Only: projects.Names(*only)} }
+	return func() projects.Finder {
+		names := projects.Names(*only)
+		flags.Visit(func(given *flag.Flag) {
+			// Given without a name, by a variable that is not set for example, it must not show everything.
+			if given.Name == "only" && len(names) == 0 {
+				names = []string{""}
+			}
+		})
+		return projects.Finder{Root: *root, Only: names}
+	}
 }
 
 func connectFlags() (flags *flag.FlagSet, config *string, quiet *bool, finder func() projects.Finder) {
