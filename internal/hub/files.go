@@ -19,6 +19,9 @@ func (h *Hub) fileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/files", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, path(r, "/files"))
 	})
+	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/search", func(w http.ResponseWriter, r *http.Request) {
+		h.relay(w, r, "/api/projects/"+url.PathEscape(r.PathValue("project"))+"/search?"+url.Values{"for": {r.URL.Query().Get("for")}}.Encode())
+	})
 	mux.HandleFunc("GET /api/machines/{machine}/projects/{project}/changes", func(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, path(r, "/changes"))
 	})
